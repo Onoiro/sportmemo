@@ -6,11 +6,13 @@
 {% endblock %}
 
 {% block content %}
+{% url 'core:terms' as terms_url %}
+{% url 'core:privacy' as privacy_url %}
 <div class="container">
     <header class="page-header">
         <h1 class="page-header__title">{% trans "Правила сервиса" %}</h1>
         <p class="page-header__lead">
-            {% trans "Коротко о том, что здесь можно и чего нельзя. Полное пользовательское соглашение появится позже." %}
+            {% blocktranslate %}Коротко о том, что здесь можно и чего нельзя. Полные условия — в <a href="{{ terms_url }}">пользовательском соглашении</a> и <a href="{{ privacy_url }}">политике конфиденциальности</a>.{% endblocktranslate %}
         </p>
     </header>
 
@@ -71,6 +73,9 @@
             </p>
             <p>
                 {% trans "На странице фото, команды или события есть ссылка «Сообщить об ошибке». Жалоба не требует регистрации: укажите причину и пояснение, если оно нужно." %}
+            </p>
+            <p>
+                {% blocktranslate %}Порядок разбора жалоб и ответственность сторон описаны в <a href="{{ terms_url }}">пользовательском соглашении</a>.{% endblocktranslate %}
             </p>
         </div>
         {% comment %}

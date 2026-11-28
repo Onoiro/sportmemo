@@ -398,6 +398,15 @@ LOGGING = {
 SPORTMEMO_PRIVACY_POLICY_VERSION = env("PRIVACY_POLICY_VERSION", default="2026-10-01")
 SPORTMEMO_TERMS_VERSION = env("TERMS_VERSION", default="2026-10-01")
 SPORTMEMO_CONSENT_PD_VERSION = env("CONSENT_PD_VERSION", default="2026-10-01")
+# Оператор персональных данных — физическое лицо. ФИО живёт в env, а не
+# в шаблоне: хардкод переживёт смену оператора и попадёт в git. Контакт
+# оператора — `SPORTMEMO_CONTACT_EMAIL` выше, второй адрес не заводим.
+SPORTMEMO_LEGAL_OPERATOR_NAME = env("LEGAL_OPERATOR_NAME", default="")
+# Неутверждённые юридические тексты: баннер «черновик», `noindex` и запрет
+# открывать регистрацию (`check --deploy` в `apps/accounts/checks.py`).
+# Дефолт — True, то есть безопасный: забыть выключить черновик менее
+# опасно, чем показать непроверенный документ как действующий.
+SPORTMEMO_LEGAL_DRAFT = env.bool("LEGAL_DRAFT", default=True)
 # Регистрация. На стейдже выключена: сервер в Нидерландах, и реальные
 # ПДн россиян там хранить нельзя, а без пароля зарегистрируется кто угодно.
 SPORTMEMO_SIGNUP_OPEN = env.bool("SIGNUP_OPEN", default=True)

@@ -11,6 +11,14 @@ def project_info(request):
         # Ссылка «Зарегистрироваться» на странице входа ведёт в тупик,
         # когда регистрация закрыта: страница отвечает «Регистрация закрыта».
         "SPORTMEMO_SIGNUP_OPEN": settings.SPORTMEMO_SIGNUP_OPEN,
+        # Юридический контур: реквизиты оператора и версии документов
+        # приходят из настроек, чтобы шаблон не держал ФИО и дату у себя.
+        "SPORTMEMO_LEGAL_OPERATOR_NAME": settings.SPORTMEMO_LEGAL_OPERATOR_NAME,
+        "SPORTMEMO_LEGAL_CONTACT_EMAIL": settings.SPORTMEMO_CONTACT_EMAIL,
+        "SPORTMEMO_LEGAL_DRAFT": settings.SPORTMEMO_LEGAL_DRAFT,
+        "SPORTMEMO_PRIVACY_POLICY_VERSION": settings.SPORTMEMO_PRIVACY_POLICY_VERSION,
+        "SPORTMEMO_TERMS_VERSION": settings.SPORTMEMO_TERMS_VERSION,
+        "SPORTMEMO_CONSENT_PD_VERSION": settings.SPORTMEMO_CONSENT_PD_VERSION,
     }
 
 

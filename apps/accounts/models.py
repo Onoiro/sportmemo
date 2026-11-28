@@ -73,6 +73,14 @@ class User(AbstractBaseUser, PermissionsMixin):
     consent_pd_version = models.CharField(
         _("версия согласия на ПД"), max_length=20, blank=True
     )
+    # Версия каждого документа фиксируется отдельно: в профиле видно, какой
+    # редакции человек согласился, и аудит не ограничен одним документом.
+    terms_accepted_version = models.CharField(
+        _("версия соглашения"), max_length=20, blank=True
+    )
+    privacy_accepted_version = models.CharField(
+        _("версия политики"), max_length=20, blank=True
+    )
 
     is_active = models.BooleanField(_("активен"), default=True)
     is_staff = models.BooleanField(_("доступ в админку"), default=False)

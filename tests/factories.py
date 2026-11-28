@@ -32,6 +32,8 @@ class UserFactory(factory.django.DjangoModelFactory):
     terms_accepted_at = factory.LazyFunction(timezone.now)
     privacy_accepted_at = factory.LazyFunction(timezone.now)
     consent_pd_at = factory.LazyFunction(timezone.now)
+    terms_accepted_version = "2026-10-01"
+    privacy_accepted_version = "2026-10-01"
     consent_pd_version = "2026-10-01"
 
     @factory.post_generation

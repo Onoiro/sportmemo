@@ -8,6 +8,7 @@
 зависимость `core` → `catalog`/`photos` (правило `shortcuts.py`).
 """
 
+from django.conf import settings
 from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
 
@@ -17,17 +18,24 @@ class StaticSitemap(Sitemap):
 
     Даты изменения у них нет: содержимое собирается из других объектов,
     и «когда обновилась главная» — не факт, а догадка.
+
+    Юридические страницы попадают в карту только вне режима черновика:
+    текст, который ещё не утверждён, поисковику показывать незачем,
+    хотя по ссылке он открывается свободно.
     """
 
     i18n = False
 
     def items(self):
-        return [
+        items = [
             "core:home",
             "catalog:team_list",
             "catalog:event_list",
             "core:year_list",
         ]
+        if not settings.SPORTMEMO_LEGAL_DRAFT:
+            items += ["core:privacy", "core:terms", "core:data_deletion"]
+        return items
 
     def location(self, item):
         return reverse(item)

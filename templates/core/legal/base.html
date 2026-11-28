@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% comment %}
+Каркас юридических страниц: заголовок, баннер черновика, оговорка
+о русском тексте и реквизиты оператора. Текст самих документов лежит
+в дочерних шаблонах обычным русским текстом, без `{% trans %}`:
+перевод юридического документа создаёт второй документ с другим смыслом
+(план 5.5, §4.10). Через gettext идут только заголовки и подписи.
+{% endcomment %}
+
+{% block breadcrumbs %}
+    {% include "partials/breadcrumbs.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <header class="page-header">
+        <h1 class="page-header__title">{% block legal_title %}{% endblock %}</h1>
+        <p class="page-header__lead">{% block legal_lead %}{% endblock %}</p>
+        {% block legal_version %}{% endblock %}
+    </header>
+
+    {% if SPORTMEMO_LEGAL_DRAFT %}
+        <div class="alert alert-warning" role="status">
+            <strong>{% trans "Черновик документа" %}</strong>
+            {% trans "Текст ещё не утверждён юристом и может измениться." %}
+        </div>
+    {% endif %}
+
+    {% get_current_language as LEGAL_LANGUAGE %}
+    {% if LEGAL_LANGUAGE != "ru" %}
+        {% comment %}
+        Английские тексты документов не делаются осознанно: машинный
+        перевод юридического текста — это второй документ с другим
+        смыслом. Английская локаль получает оговорку о силе оригинала.
+        Язык берётся тегом `get_current_language`, а не `LANGUAGE_CODE`
+        из контекстного процессора: процессор смотрит на заголовок
+        запроса, а активный язык может быть переопределён (например,
+        в тестах через `translation.override`).
+        {% endcomment %}
+        <div class="alert alert-secondary" role="note">
+            {% trans "Документ составлен на русском языке. Юридическую силу имеет русский текст." %}
+        </div>
+    {% endif %}
+
+    <section class="detail-section">
+        <h2 class="h4 section-title">{% trans "Оператор" %}</h2>
+        <div class="detail-section__text">
+            {% include "core/legal/_requisites.html" %}
+        </div>
+    </section>
+
+    {% block legal_body %}{% endblock %}
+</div>
+{% endblock %}

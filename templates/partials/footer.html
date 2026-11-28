@@ -24,6 +24,17 @@
             </div>
         </div>
         <hr>
+        <ul class="list-inline mb-2 site-footer__legal">
+            <li class="list-inline-item">
+                <a href="{% url 'core:privacy' %}">{% trans "Политика конфиденциальности" %}</a>
+            </li>
+            <li class="list-inline-item">
+                <a href="{% url 'core:terms' %}">{% trans "Пользовательское соглашение" %}</a>
+            </li>
+            <li class="list-inline-item">
+                <a href="{% url 'core:data_deletion' %}">{% trans "Удаление данных" %}</a>
+            </li>
+        </ul>
         <p class="mb-0 site-footer__version">
             {{ SPORTMEMO_SITE_NAME|default:"SportMemo" }}{% if SPORTMEMO_VERSION %} v{{ SPORTMEMO_VERSION }}{% endif %}
         </p>

@@ -1330,4 +1330,34 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   `api.telegram.org` is reachable from staging directly. With a proxy in the staging `.env`
   the alert never arrives, even though the bot is live and the token is valid. Found at the
   5.4 gate.
+- **Legal texts are Russian only and do not go through `gettext`.** The bodies of
+  `/privacy/`, `/terms/` and `/data-deletion/` are plain Russian text in the templates; only
+  headings, breadcrumbs, the draft banner and link labels use `gettext`. Reason: machine
+  translation of a legal text creates a second document with a different meaning, and the
+  project would answer for both. With the English locale a line above the document says the
+  Russian text is the legally binding one.
+- **Operator details and contact come from settings, not from a template.**
+  `SPORTMEMO_LEGAL_OPERATOR_NAME` and `SPORTMEMO_CONTACT_EMAIL` reach templates through the
+  context processor. A name typed into markup would survive an operator change and land in
+  git; a second address for the contact role is not created — `CONTACT_EMAIL` is already a
+  live mailbox. An empty operator name prints a visible note, not an empty line inside the
+  document.
+- **An unapproved document means a banner, `noindex` and closed registration.** The
+  `SPORTMEMO_LEGAL_DRAFT` flag (default `True`) adds the banner, sets `noindex` and drops the
+  pages from the sitemap; `check --deploy` reports `accounts.E001` as an error, not a warning,
+  when registration is open. Consent under a document marked "draft" is not informed, and
+  152-FZ does not protect it. Links work while the draft is on: a person reads the document
+  before giving consent.
+- **A document version is the date a lawyer approved it.** `PRIVACY_POLICY_VERSION`,
+  `TERMS_VERSION` and `CONSENT_PD_VERSION` are set in `.env` at publication; changing the
+  text bumps the version, otherwise a person stays bound to a different document. Accepted
+  versions are written by `SignupForm.save()` (all three, one line per document) and shown by
+  `consent_rows()` (`apps/accounts/consents.py`), not by a template: the current version is a
+  setting. An empty accepted version means "unknown", not "outdated": old accounts have
+  nothing to compare.
+- **A link to a legal document appears only together with the document.** The "no broken
+  links" rule covers the legal side too: `/data-deletion/` describes account removal by email
+  and does not link to `/accounts/delete/`, which does not exist yet (it arrives in 5.6).
+  Likewise the footer and the signup form link through `{% url %}` to real routes, never by a
+  literal path.
 

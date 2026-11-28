@@ -127,6 +127,71 @@ def rules(request):
     return render(request, "core/rules.html", context)
 
 
+def _legal_page(request, template, *, title, description):
+    """Общее для трёх юридических страниц: метатеги и крошки.
+
+    Пока текст не утверждён юристом (`SPORTMEMO_LEGAL_DRAFT`), страница
+    закрыта от индексации: черновик документа не должен попасть в выдачу,
+    но по ссылке из формы регистрации открывается свободно — человек читает
+    документ до того, как даёт согласие.
+    """
+    context = {
+        "meta": page_meta(
+            request,
+            title=title,
+            description=description,
+            noindex=settings.SPORTMEMO_LEGAL_DRAFT,
+        ),
+        "breadcrumbs": [
+            {"url": reverse("core:home"), "label": _("Главная")},
+            {"label": title},
+        ],
+    }
+    return render(request, template, context)
+
+
+@require_GET
+def privacy(request):
+    """Политика конфиденциальности, включая раздел согласия `#consent`."""
+    return _legal_page(
+        request,
+        "core/privacy.html",
+        title=_("Политика конфиденциальности"),
+        description=_(
+            "Как SportMemo обрабатывает персональные данные, зачем они нужны "
+            "и что вы можете потребовать."
+        ),
+    )
+
+
+@require_GET
+def terms(request):
+    """Пользовательское соглашение: права на фото и правила сервиса."""
+    return _legal_page(
+        request,
+        "core/terms.html",
+        title=_("Пользовательское соглашение"),
+        description=_(
+            "Правила пользования SportMemo: что можно загружать, какие права "
+            "вы передаёте и как принимаются решения."
+        ),
+    )
+
+
+@require_GET
+def data_deletion(request):
+    """Удаление данных: что удаляется, что остаётся и как потребовать."""
+    return _legal_page(
+        request,
+        "core/data_deletion.html",
+        title=_("Удаление данных"),
+        description=_(
+            "Что происходит с данными после удаления аккаунта и как "
+            "потребовать удаления конкретного снимка или имени."
+        ),
+    )
+
+
 @require_GET
 def year_list(request):
     """Годы архива: только те, в которых есть видимые фото.

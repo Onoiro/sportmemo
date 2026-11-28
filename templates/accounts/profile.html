@@ -105,14 +105,24 @@
             <section class="profile-section">
                 <h2 class="section-title h5">{% trans "Согласия" %}</h2>
                 <dl class="profile-facts">
-                    <dt>{% trans "Пользовательское соглашение" %}</dt>
-                    <dd>{{ user.terms_accepted_at|date:"j E Y"|default:"—" }}</dd>
-                    <dt>{% trans "Политика конфиденциальности" %}</dt>
-                    <dd>{{ user.privacy_accepted_at|date:"j E Y"|default:"—" }}</dd>
-                    <dt>{% trans "Обработка персональных данных" %}</dt>
-                    <dd>{{ user.consent_pd_at|date:"j E Y"|default:"—" }}</dd>
-                    <dt>{% trans "Версия согласия" %}</dt>
-                    <dd>{{ user.consent_pd_version|default:"—" }}</dd>
+                    {% for row in consent_rows %}
+                        <dt><a href="{{ row.url }}">{{ row.title }}</a></dt>
+                        <dd>
+                            {{ row.accepted_at|date:"j E Y"|default:"—" }}
+                            {% if row.accepted_version %}
+                                <span class="text-muted">
+                                    {% trans "версия" %} {{ row.accepted_version }}
+                                </span>
+                            {% endif %}
+                        </dd>
+                        {% if row.is_outdated %}
+                            <dd class="text-warning">
+                                {% blocktrans with current=row.current_version trimmed %}
+                                    Документ обновлён, ознакомьтесь. Текущая версия: {{ current }}.
+                                {% endblocktrans %}
+                            </dd>
+                        {% endif %}
+                    {% endfor %}
                 </dl>
             </section>
 

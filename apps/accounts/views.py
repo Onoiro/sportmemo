@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
 
+from apps.accounts.consents import consent_rows
 from apps.accounts.forms import ProfileForm
 from apps.core.seo import page_meta
 
@@ -31,6 +32,7 @@ def profile(request):
     context = {
         "profile_form": form,
         "person": request.user.person,
+        "consent_rows": consent_rows(request.user),
         # Личный кабинет в поиске не нужен: он доступен только владельцу,
         # и в выдаче выглядел бы как ошибка.
         "meta": page_meta(request, title=_("Профиль"), noindex=True, nofollow=True),

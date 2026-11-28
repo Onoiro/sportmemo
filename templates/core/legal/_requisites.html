@@ -1,0 +1,26 @@
+{% load i18n %}
+{% comment %}
+Реквизиты оператора берутся из настроек, а не пишутся в шаблоне: ФИО
+переживёт смену оператора и попадёт в git (решение владельца 5.5, §3 п. 1).
+ИНН и домашний адрес для физического лица на сайте не публикуются —
+достаточно полного имени и контактного адреса (§3 п. 2 и §6.2).
+
+Домен берётся из запроса, а не хардкодится: на стейдже и в dev адрес
+другой, и документ должен называть тот сайт, на котором он открыт.
+{% endcomment %}
+<dl class="attribute-list">
+    <dt>{% trans "Имя оператора" %}</dt>
+    <dd>
+        {% if SPORTMEMO_LEGAL_OPERATOR_NAME %}
+            {{ SPORTMEMO_LEGAL_OPERATOR_NAME }}
+        {% else %}
+            <span class="text-danger">{% trans "оператор не указан" %}</span>
+        {% endif %}
+    </dd>
+    <dt>{% trans "Контактный адрес" %}</dt>
+    <dd>
+        <a href="mailto:{{ SPORTMEMO_LEGAL_CONTACT_EMAIL }}">{{ SPORTMEMO_LEGAL_CONTACT_EMAIL }}</a>
+    </dd>
+    <dt>{% trans "Сайт" %}</dt>
+    <dd>{{ request.get_host }}</dd>
+</dl>
