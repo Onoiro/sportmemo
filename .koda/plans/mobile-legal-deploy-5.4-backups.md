@@ -795,7 +795,7 @@ restore-check: ## Проверить восстановление из посл�
 Файлы: `scripts/systemd/sportmemo-backup.service`,
 `scripts/systemd/sportmemo-backup.timer`, `Makefile`
 
-### 7. [ ] Действия владельца
+### 7. [x] Действия владельца
 
 Выполняется **владельцем** по §4 этого плана; агент только проверяет
 результат командами.
