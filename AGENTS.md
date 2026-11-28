@@ -226,7 +226,7 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.34.10; development branch `master`; 1837 tests passing on Python 3.12
+- Version: 0.35.0; development branch `master`; 1882 tests passing on Python 3.12
   and 3.13 (`make test`); linter clean (`make lint`). Version 0.29.1 fixed
   `collectstatic` (the `sourceMappingURL` lines of the vendor Bootstrap files are gone),
   and 0.29.2 removed the word "archive" from the cabinet: the tabs now read "Published"
@@ -315,6 +315,12 @@ constructor". Legal pages and SMTP are stage 5.
   `root` role, and `TELEGRAM_PROXY` on staging broke delivery (tinyproxy allows the
   production IP only). Details are in
   [`plans/mobile-legal-deploy-5.4-backups.md`](.koda/plans/mobile-legal-deploy-5.4-backups.md).
+  Sub-stage 5.5 (0.35.0) is closed: `/privacy/`, `/terms/` and `/data-deletion/`
+  show the operator details from the environment, the three signup consents link
+  to the texts, and every document version is stored at signup and shown in the
+  profile. While `LEGAL_DRAFT=True` the pages carry a draft banner and are hidden
+  from search, and the `accounts.E001` check stops signup from opening. Next is
+  5.6 (account deletion).
 
 ### Public UI
 
