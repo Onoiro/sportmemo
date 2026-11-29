@@ -226,7 +226,7 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.35.0; development branch `master`; 1882 tests passing on Python 3.12
+- Version: 0.36.0; development branch `master`; 1922 tests passing on Python 3.12
   and 3.13 (`make test`); linter clean (`make lint`). Version 0.29.1 fixed
   `collectstatic` (the `sourceMappingURL` lines of the vendor Bootstrap files are gone),
   and 0.29.2 removed the word "archive" from the cabinet: the tabs now read "Published"
@@ -319,8 +319,13 @@ constructor". Legal pages and SMTP are stage 5.
   show the operator details from the environment, the three signup consents link
   to the texts, and every document version is stored at signup and shown in the
   profile. While `LEGAL_DRAFT=True` the pages carry a draft banner and are hidden
-  from search, and the `accounts.E001` check stops signup from opening. Next is
-  5.6 (account deletion).
+  from search, and the `accounts.E001` check stops signup from opening. Sub-stage
+  5.6 (account deletion) is closed: `/accounts/delete/` with password and checkbox
+  confirmation, `anonymize_user()` as the only place that erases data, a letter to
+  the old address queued as a background task, `User.__str__` for an anonymised
+  account returns "Удалённый пользователь" (P5-19), and the admin forbids physical
+  deletion in favour of the "Анонимизировать аккаунт" action. Next is 5.7
+  (production).
 
 ### Public UI
 
@@ -1362,8 +1367,45 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   setting. An empty accepted version means "unknown", not "outdated": old accounts have
   nothing to compare.
 - **A link to a legal document appears only together with the document.** The "no broken
-  links" rule covers the legal side too: `/data-deletion/` describes account removal by email
-  and does not link to `/accounts/delete/`, which does not exist yet (it arrives in 5.6).
-  Likewise the footer and the signup form link through `{% url %}` to real routes, never by a
-  literal path.
+  links" rule covers the legal side too: `/data-deletion/` links to `/accounts/delete/`
+  through `{% url %}`, because the page exists since 5.6. Likewise the footer and the signup
+  form link through `{% url %}` to real routes, never by a literal path.
+- **Account deletion means anonymisation, and it has one entry point: `anonymize_user()`**
+  (`apps/accounts/services.py`). Deleting the `User` row is impossible (`Comment.author`
+  and `ModerationAction.moderator` are `PROTECT`) and not needed (invariant 9): the row
+  stays as an anchor for relations, and only identifying fields are erased. The view and
+  the admin action only call the service; a local `user.email = …; user.save()` sequence
+  would create a second copy of the rule and leave part of the data behind.
+- **`allauth.EmailAddress` is deleted together with the account.** It is a separate table,
+  and changing `User.email` does not touch it: without an explicit delete the old address
+  would stay in the database and be found by an `EmailAddress` lookup. There is no need to
+  search for other copies of the address first — the delete goes by `user`, not by string.
+- **`User.__str__` of an anonymised account returns "Удалённый пользователь"** (`P5-19`):
+  the comment template prints the author as is, and the service address `deleted-…@invalid`
+  would land in public text. The label is built from `is_anonymized`, not by comparing the
+  email with the `deleted-` prefix: the prefix is an incidental format detail, the field
+  `anonymized_at` is the fact.
+- **`Photo.uploaded_by` is not nulled by anonymisation.** The `SET_NULL` behaviour fires
+  only on a physical `DELETE`, which never happens: the link stays and only
+  `display_name` changes. The personal archive label is built by `source_display()` from
+  `uploaded_by.display_name` and already returns "Из личного архива автора" after the name
+  is erased — no code change is needed. The phrase "after anonymisation `uploaded_by` is
+  empty" is wrong.
+- **Consents of an anonymised account are kept.** Document dates and versions are proof
+  that processing was lawful before the withdrawal; without email and name the record does
+  not identify the subject. Erasing them together with the profile would destroy the
+  ground for processing that already happened.
+- **The confirmation email is queued after anonymisation, and its failure does not cancel
+  the deletion.** The address is already gone from the database, so the service returns a
+  snapshot of the old email and `enqueue_account_deleted_email()` queues a background task.
+  If Redis or SMTP is down, the person sees a message with the contact address instead of a
+  promise that may not be kept: leaving the service is a person's right, not a service that
+  depends on mail.
+- **Deletion by email is a manual admin action.** There is no automatic deletion on an
+  incoming message: the sender can be forged, and anonymisation cannot be undone. The owner
+  checks the identity and clicks "Анонимизировать аккаунт"; no email is sent in that case,
+  because the person is already in the conversation.
+- **Physical deletion in the admin is forbidden** (`has_delete_permission()` returns
+  `False`). Before, trying to delete a user with a comment crashed on `ProtectedError`; the
+  ban removes both the crash and the temptation.
 

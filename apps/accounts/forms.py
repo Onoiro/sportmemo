@@ -26,6 +26,40 @@ class ProfileForm(BootstrapFormMixin, forms.ModelForm):
         widgets = {"display_name": forms.TextInput(attrs={"autocomplete": "name"})}
 
 
+class DeleteAccountForm(BootstrapFormMixin, forms.Form):
+    """Подтверждение удаления аккаунта: чекбокс и текущий пароль.
+
+    Пароль спрашивается, чтобы удаление с чужого открытого устройства
+    не сработало по одной кнопке. У аккаунта, созданного в админке,
+    пароля нет (`has_usable_password()` ложно), и требовать его значило бы
+    запереть человека: поле в этом случае убирается совсем.
+    """
+
+    confirm = forms.BooleanField(
+        label=_("Я понимаю, что аккаунт нельзя восстановить"),
+        required=True,
+    )
+    password = forms.CharField(
+        label=_("Текущий пароль"),
+        required=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
+
+    def __init__(self, *args, user, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+        if user.has_usable_password():
+            self.fields["password"].required = True
+        else:
+            self.fields.pop("password")
+
+    def clean_password(self):
+        password = self.cleaned_data.get("password")
+        if password and not self.user.check_password(password):
+            raise forms.ValidationError(_("Неверный пароль."))
+        return password
+
+
 class LoginForm(BootstrapFormMixin, allauth_forms.LoginForm):
     """Форма входа без подсказки сброса под полем пароля.
 

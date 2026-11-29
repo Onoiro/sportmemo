@@ -133,6 +133,20 @@
                     <a href="{% url 'account_email' %}">{% trans "Изменить адрес почты" %}</a>
                 </div>
             </section>
+
+            {% comment %}
+            Последний блок: удаление — не частое действие, и стоять выше
+            смены пароля оно не должно. В меню ссылки нет по той же причине.
+            {% endcomment %}
+            <section class="profile-section">
+                <h2 class="section-title h5">{% trans "Удаление аккаунта" %}</h2>
+                <p>
+                    {% trans "Аккаунт удаляется безвозвратно. Фотографии и комментарии остаются в архиве без указания имени автора." %}
+                </p>
+                <a class="btn btn-outline-danger" href="{% url 'accounts:delete' %}">
+                    {% trans "Удалить аккаунт" %}
+                </a>
+            </section>
         </div>
     </div>
 </div>

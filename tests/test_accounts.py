@@ -2,6 +2,7 @@
 
 import pytest
 from django.db import IntegrityError
+from django.utils import timezone
 
 from apps.accounts.models import User, UserRole
 from config.settings import cookie_name
@@ -69,6 +70,21 @@ class TestUserProperties:
 
     def test_str_falls_back_to_email(self):
         assert str(User(email="test@example.com")) == "test@example.com"
+
+    def test_str_hides_anonymized_account(self):
+        user = User(
+            email="deleted-abc@invalid",
+            anonymized_at=timezone.now(),
+        )
+
+        assert str(user) == "Удалённый пользователь"
+
+    def test_is_anonymized_reads_field(self, user):
+        assert not user.is_anonymized
+
+        user.anonymized_at = timezone.now()
+
+        assert user.is_anonymized
 
     def test_regular_user_is_not_moderator(self, user):
         assert not user.is_moderator

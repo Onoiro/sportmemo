@@ -259,10 +259,16 @@ class TestDataDeletionPage:
 
         assert f"mailto:{CONTACT}" in html
 
-    def test_page_does_not_link_to_missing_delete_view(self, client, legal_settings):
+    def test_page_links_to_delete_account_view(self, client, legal_settings):
+        """Страница удаления существует, и документ ведёт на неё.
+
+        Обратное правило («ссылки нет, пока страницы нет») держалось
+        в 5.5; в 5.6 страница появилась, и документ обязан на неё
+        ссылаться: иначе человек ищет форму удаления в переписке.
+        """
         html = client.get(reverse("core:data_deletion")).content.decode()
 
-        assert "/accounts/delete/" not in html
+        assert f'href="{reverse("accounts:delete")}"' in html
 
 
 class TestEnglishLocale:

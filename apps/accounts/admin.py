@@ -1,10 +1,12 @@
 """Админка пользователей."""
 
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 
 from apps.accounts.models import User, UserRole
+from apps.accounts.services import anonymize_user
 
 
 @admin.register(User)
@@ -20,17 +22,26 @@ class UserAdmin(DjangoUserAdmin):
         "is_staff",
         "date_joined",
     )
-    list_filter = ("role", "is_trusted", "moderated_sports", "is_active", "is_staff")
+    list_filter = (
+        "role",
+        "is_trusted",
+        "moderated_sports",
+        "is_active",
+        "is_staff",
+        "anonymized_at",
+    )
     search_fields = ("email", "display_name", "person__last_name", "person__first_name")
     ordering = ("-date_joined",)
     filter_horizontal = ("moderated_sports", "groups", "user_permissions")
     readonly_fields = (
         "date_joined",
         "last_login",
+        "anonymized_at",
         "terms_accepted_at",
         "privacy_accepted_at",
         "consent_pd_at",
     )
+    actions = ("anonymize_accounts",)
 
     fieldsets = (
         (None, {"fields": ("email", "password")}),
@@ -62,7 +73,7 @@ class UserAdmin(DjangoUserAdmin):
                 )
             },
         ),
-        (_("Даты"), {"fields": ("last_login", "date_joined")}),
+        (_("Даты"), {"fields": ("last_login", "date_joined", "anonymized_at")}),
     )
 
     add_fieldsets = (
@@ -104,4 +115,35 @@ class UserAdmin(DjangoUserAdmin):
         return request is not None and request.user.is_superuser
 
     def has_delete_permission(self, request, obj=None):
-        return request is not None and request.user.is_superuser
+        """Физическое удаление аккаунта запрещено.
+
+        Строку `User` нельзя удалить: `Comment.author` и
+        `ModerationAction.moderator` объявлены `PROTECT`, и архив важнее
+        аккаунта (инвариант № 9). Вместо удаления есть действие
+        «Анонимизировать аккаунт»: админка не должна падать на
+        `ProtectedError`, а соблазна удалить строку быть не должно.
+        """
+        return False
+
+    @admin.action(description=_("Анонимизировать аккаунт"))
+    def anonymize_accounts(self, request, queryset):
+        """Стереть персональные данные выбранных аккаунтов.
+
+        Это путь удаления по письму: владелец проверил личность и жмёт
+        действие. Письмо не отправляется — обращение уже идёт
+        перепиской, и ответ уйдёт на живой адрес.
+        """
+        anonymized = 0
+        for user in queryset:
+            if anonymize_user(user) is not None:
+                anonymized += 1
+        self.message_user(
+            request,
+            ngettext(
+                "%(count)d аккаунт анонимизирован.",
+                "%(count)d аккаунтов анонимизировано.",
+                anonymized,
+            )
+            % {"count": anonymized},
+            messages.SUCCESS,
+        )

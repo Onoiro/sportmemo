@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 22:16+0300\n"
+"POT-Creation-Date: 2026-11-29 01:52+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,43 +17,54 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: apps/accounts/admin.py:37 apps/accounts/views.py:38
-#: apps/accounts/views.py:41 templates/accounts/profile.html:11
-#: templates/partials/navbar.html:104
+#: apps/accounts/admin.py:48 apps/accounts/views.py:43
+#: apps/accounts/views.py:46 apps/accounts/views.py:105
+#: templates/accounts/profile.html:11 templates/partials/navbar.html:104
 msgid "Профиль"
 msgstr "Profile"
 
-#: apps/accounts/admin.py:39
+#: apps/accounts/admin.py:50
 msgid "Модерация"
 msgstr "Moderation"
 
-#: apps/accounts/admin.py:43 templates/accounts/profile.html:108
+#: apps/accounts/admin.py:54 templates/accounts/profile.html:108
 msgid "Согласия"
 msgstr "Consents"
 
-#: apps/accounts/admin.py:54 apps/photos/admin.py:189
+#: apps/accounts/admin.py:65 apps/photos/admin.py:189
 msgid "Права"
 msgstr "Rights"
 
-#: apps/accounts/admin.py:65
+#: apps/accounts/admin.py:76
 msgid "Даты"
 msgstr "Dates"
 
-#: apps/accounts/admin.py:78 apps/core/models.py:297
+#: apps/accounts/admin.py:89 apps/core/models.py:297
 msgid "виды спорта"
 msgstr "sports"
 
-#: apps/accounts/admin.py:87
+#: apps/accounts/admin.py:98
 msgid "все"
 msgstr "all"
 
+#: apps/accounts/admin.py:128
+msgid "Анонимизировать аккаунт"
+msgstr "Anonymize account"
+
+#: apps/accounts/admin.py:143
+#, python-format
+msgid "%(count)d аккаунт анонимизирован."
+msgid_plural "%(count)d аккаунтов анонимизировано."
+msgstr[0] "%(count)d account anonymized."
+msgstr[1] "%(count)d accounts anonymized."
+
 #: apps/accounts/consents.py:44 apps/core/views.py:173
-#: templates/core/terms.html:14 templates/partials/footer.html:32
+#: templates/core/terms.html:18 templates/partials/footer.html:32
 msgid "Пользовательское соглашение"
 msgstr "Terms of use"
 
 #: apps/accounts/consents.py:51 apps/core/views.py:159
-#: templates/core/privacy.html:12 templates/partials/footer.html:29
+#: templates/core/privacy.html:15 templates/partials/footer.html:29
 msgid "Политика конфиденциальности"
 msgstr "Privacy policy"
 
@@ -61,38 +72,54 @@ msgstr "Privacy policy"
 msgid "Обработка персональных данных"
 msgstr "Personal data processing"
 
-#: apps/accounts/forms.py:25 apps/accounts/forms.py:76
+#: apps/accounts/emails.py:25
+msgid "Аккаунт SportMemo удалён"
+msgstr "SportMemo account deleted"
+
+#: apps/accounts/forms.py:25 apps/accounts/forms.py:110
 msgid "Как к вам обращаться"
 msgstr "How should we address you"
 
-#: apps/accounts/forms.py:97 apps/accounts/forms.py:102
+#: apps/accounts/forms.py:39
+msgid "Я понимаю, что аккаунт нельзя восстановить"
+msgstr "I understand that the account cannot be restored"
+
+#: apps/accounts/forms.py:43
+msgid "Текущий пароль"
+msgstr "Current password"
+
+#: apps/accounts/forms.py:59
+msgid "Неверный пароль."
+msgstr "Wrong password."
+
+#: apps/accounts/forms.py:131 apps/accounts/forms.py:136
 msgid "Я принимаю {}"
 msgstr "I accept the {}"
 
-#: apps/accounts/forms.py:98
+#: apps/accounts/forms.py:132
 msgid "пользовательское соглашение"
 msgstr "terms of use"
 
-#: apps/accounts/forms.py:103
+#: apps/accounts/forms.py:137
 msgid "политику конфиденциальности"
 msgstr "privacy policy"
 
-#: apps/accounts/forms.py:107
+#: apps/accounts/forms.py:141
 msgid "Я даю {}"
 msgstr "I consent to {}"
 
-#: apps/accounts/forms.py:108
+#: apps/accounts/forms.py:142
 msgid "согласие на обработку персональных данных"
 msgstr "personal data processing"
 
-#: apps/accounts/forms.py:112
+#: apps/accounts/forms.py:146
 msgid ""
 "Отозвать согласие можно письмом на {} с адреса, указанного при регистрации."
 msgstr ""
 "You can withdraw your consent by writing to {} from the address you used to "
 "sign up."
 
-#: apps/accounts/models.py:12 apps/accounts/models.py:95
+#: apps/accounts/models.py:12 apps/accounts/models.py:102
 msgid "пользователь"
 msgstr "user"
 
@@ -174,28 +201,56 @@ msgstr "admin access"
 msgid "дата регистрации"
 msgstr "date joined"
 
-#: apps/accounts/models.py:96
+#: apps/accounts/models.py:93
+msgid "аккаунт анонимизирован"
+msgstr "account anonymized"
+
+#: apps/accounts/models.py:103
 msgid "пользователи"
 msgstr "users"
 
-#: apps/accounts/views.py:27
+#: apps/accounts/models.py:114
+msgid "Удалённый пользователь"
+msgstr "Deleted user"
+
+#: apps/accounts/views.py:32
 msgid "Профиль обновлён"
 msgstr "Profile updated"
 
-#: apps/accounts/views.py:40 apps/catalog/views.py:244
-#: apps/catalog/views.py:269 apps/catalog/views.py:348
-#: apps/catalog/views.py:388 apps/catalog/views.py:460
-#: apps/catalog/views.py:524 apps/catalog/views.py:566
-#: apps/catalog/views.py:597 apps/catalog/views.py:661
-#: apps/catalog/views.py:703 apps/catalog/views.py:730 apps/core/views.py:123
-#: apps/core/views.py:146 apps/core/views.py:219 apps/core/views.py:268
-#: apps/moderation/views.py:142 apps/moderation/views.py:189
-#: apps/moderation/views.py:346 apps/moderation/views.py:475
-#: apps/photos/views.py:171 apps/photos/views.py:245 apps/photos/views.py:378
-#: apps/photos/views.py:423 apps/photos/views.py:514 apps/search/views.py:40
+#: apps/accounts/views.py:45 apps/accounts/views.py:104
+#: apps/catalog/views.py:244 apps/catalog/views.py:269
+#: apps/catalog/views.py:348 apps/catalog/views.py:388
+#: apps/catalog/views.py:460 apps/catalog/views.py:524
+#: apps/catalog/views.py:566 apps/catalog/views.py:597
+#: apps/catalog/views.py:661 apps/catalog/views.py:703
+#: apps/catalog/views.py:730 apps/core/views.py:123 apps/core/views.py:146
+#: apps/core/views.py:219 apps/core/views.py:268 apps/moderation/views.py:142
+#: apps/moderation/views.py:189 apps/moderation/views.py:346
+#: apps/moderation/views.py:475 apps/photos/views.py:171
+#: apps/photos/views.py:245 apps/photos/views.py:378 apps/photos/views.py:423
+#: apps/photos/views.py:514 apps/search/views.py:40
 #: templates/partials/footer.html:20
 msgid "Главная"
 msgstr "Home"
+
+#: apps/accounts/views.py:70
+msgid "Аккаунт удалён."
+msgstr "Account deleted."
+
+#: apps/accounts/views.py:78
+msgid "Подтверждение отправлено на прежний адрес почты."
+msgstr "A confirmation has been sent to your previous email address."
+
+#: apps/accounts/views.py:83
+#, python-format
+msgid "Подтверждение отправить не удалось. Напишите на %(email)s."
+msgstr "We could not send the confirmation. Write to %(email)s."
+
+#: apps/accounts/views.py:99 apps/accounts/views.py:106
+#: templates/accounts/delete_account.html:11
+#: templates/accounts/profile.html:145
+msgid "Удаление аккаунта"
+msgstr "Account deletion"
 
 #: apps/catalog/admin.py:69 apps/catalog/admin.py:179
 msgid "Содержание"
@@ -1146,7 +1201,7 @@ msgstr ""
 "What SportMemo publishes, what will not be in the archive, and how to report "
 "an error or a rights violation."
 
-#: apps/core/views.py:161 templates/core/privacy.html:15
+#: apps/core/views.py:161 templates/core/privacy.html:18
 msgid ""
 "Как SportMemo обрабатывает персональные данные, зачем они нужны и что вы "
 "можете потребовать."
@@ -1154,7 +1209,7 @@ msgstr ""
 "How SportMemo processes personal data, why it needs it and what you can "
 "request."
 
-#: apps/core/views.py:175 templates/core/terms.html:17
+#: apps/core/views.py:175 templates/core/terms.html:21
 msgid ""
 "Правила пользования SportMemo: что можно загружать, какие права вы передаёте "
 "и как принимаются решения."
@@ -1162,12 +1217,12 @@ msgstr ""
 "SportMemo rules: what you can upload, what rights you grant and how "
 "decisions are made."
 
-#: apps/core/views.py:187 templates/core/data_deletion.html:14
+#: apps/core/views.py:187 templates/core/data_deletion.html:10
 #: templates/partials/footer.html:35
 msgid "Удаление данных"
 msgstr "Data deletion"
 
-#: apps/core/views.py:189 templates/core/data_deletion.html:17
+#: apps/core/views.py:189 templates/core/data_deletion.html:13
 msgid ""
 "Что происходит с данными после удаления аккаунта и как потребовать удаления "
 "конкретного снимка или имени."
@@ -2415,6 +2470,7 @@ msgid "Сохранить пароль"
 msgstr "Save password"
 
 #: templates/account/password_reset_from_key.html:34
+#: templates/accounts/delete_account.html:78
 #: templates/admin/core/merge_form.html:48
 #: templates/admin/moderation/reject_form.html:47
 #: templates/admin/moderation/report_decide.html:52
@@ -2483,6 +2539,83 @@ msgstr "No email? Look in the spam folder. Sometimes it goes there."
 msgid "Вернуться на главную"
 msgstr "Back to the home page"
 
+#: templates/accounts/delete_account.html:13
+msgid ""
+"Аккаунт удаляется безвозвратно: восстановить его нельзя. Архив при этом "
+"остаётся."
+msgstr "The account is deleted permanently: it cannot be restored. The archive "
+"stays."
+
+#: templates/accounts/delete_account.html:20
+msgid ""
+"Это аккаунт с полным доступом. После удаления вы потеряете вход в админку."
+msgstr "This account has full access. After deletion you will lose access to "
+"the admin site."
+
+#: templates/accounts/delete_account.html:25
+msgid "Что будет удалено"
+msgstr "What will be deleted"
+
+#: templates/accounts/delete_account.html:27
+msgid "Адрес почты."
+msgstr "Email address."
+
+#: templates/accounts/delete_account.html:28
+msgid "Имя или псевдоним."
+msgstr "Name or nickname."
+
+#: templates/accounts/delete_account.html:29
+msgid "Пароль."
+msgstr "Password."
+
+#: templates/accounts/delete_account.html:30
+msgid "Связь «это я» с человеком в архиве."
+msgstr "The “this is me” link to a person in the archive."
+
+#: templates/accounts/delete_account.html:31
+msgid "Данные профиля."
+msgstr "Profile data."
+
+#: templates/accounts/delete_account.html:36
+msgid "Что останется"
+msgstr "What will stay"
+
+#: templates/accounts/delete_account.html:38
+msgid "Загруженные фотографии и комментарии — без указания имени автора."
+msgstr "Uploaded photos and comments — without the author's name."
+
+#: templates/accounts/delete_account.html:39
+msgid "Журнал решений модератора."
+msgstr "The moderator decision log."
+
+#: templates/accounts/delete_account.html:42
+msgid "Подробнее о том, что происходит с данными"
+msgstr "More about what happens to the data"
+
+#: templates/accounts/delete_account.html:47
+msgid "Подтверждение"
+msgstr "Confirmation"
+
+#: templates/accounts/delete_account.html:75
+#: templates/accounts/profile.html:150
+msgid "Удалить аккаунт"
+msgstr "Delete account"
+
+#: templates/accounts/email/account_deleted.txt:1
+msgid "Ваш аккаунт SportMemo удалён."
+msgstr "Your SportMemo account has been deleted."
+
+#: templates/accounts/email/account_deleted.txt:3
+msgid ""
+"Адрес почты, имя и пароль удалены. Загруженные фотографии\n"
+"и комментарии остались в архиве без указания имени автора."
+msgstr "The email address, name and password are deleted. Uploaded photos\nand "
+"comments stay in the archive without the author's name."
+
+#: templates/accounts/email/account_deleted.txt:6
+msgid "Если вы не удаляли аккаунт, напишите на"
+msgstr "If you did not delete the account, write to"
+
 #: templates/accounts/profile.html:17
 msgid "Аккаунт"
 msgstr "Account"
@@ -2536,6 +2669,13 @@ msgstr "Security"
 #: templates/accounts/profile.html:135
 msgid "Изменить адрес почты"
 msgstr "Change email address"
+
+#: templates/accounts/profile.html:147
+msgid ""
+"Аккаунт удаляется безвозвратно. Фотографии и комментарии остаются в архиве "
+"без указания имени автора."
+msgstr "The account is deleted permanently. Photos and comments stay in the "
+"archive without the author's name."
 
 #: templates/admin/core/merge_form.html:6
 #: templates/admin/moderation/reject_form.html:6
@@ -3134,7 +3274,7 @@ msgstr ""
 msgid "Оператор"
 msgstr "Operator"
 
-#: templates/core/privacy.html:20 templates/core/terms.html:22
+#: templates/core/privacy.html:23 templates/core/terms.html:26
 #, python-format
 msgid "Редакция от %(version)s"
 msgstr "Revision of %(version)s"

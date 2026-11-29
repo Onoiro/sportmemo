@@ -86,6 +86,13 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_staff = models.BooleanField(_("доступ в админку"), default=False)
     date_joined = models.DateTimeField(_("дата регистрации"), default=timezone.now)
 
+    # Признак анонимизации (подэтап 5.6). Отдельное поле, а не проверка
+    # префикса в email: признак нужен сервису для идемпотентности, подписям
+    # и админке, а сравнение строки сломалось бы при первой же правке формата.
+    anonymized_at = models.DateTimeField(
+        _("аккаунт анонимизирован"), null=True, blank=True, db_index=True
+    )
+
     objects = UserManager()
 
     USERNAME_FIELD = "email"
@@ -97,7 +104,20 @@ class User(AbstractBaseUser, PermissionsMixin):
         ordering = ["-date_joined"]
 
     def __str__(self):
+        """Подпись пользователя в интерфейсе и в админке.
+
+        Анонимизированный аккаунт подписан нейтрально (P5-19): шаблон
+        комментария печатает автора как есть, и служебный адрес
+        `deleted-…@invalid` попал бы в публичный текст.
+        """
+        if self.is_anonymized:
+            return str(_("Удалённый пользователь"))
         return self.display_name or self.email
+
+    @property
+    def is_anonymized(self) -> bool:
+        """Аккаунт анонимизирован: персональные данные стёрты, строка жива."""
+        return self.anonymized_at is not None
 
     @property
     def is_moderator(self) -> bool:

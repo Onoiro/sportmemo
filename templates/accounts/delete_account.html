@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+    {% include "partials/breadcrumbs.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <header class="page-header">
+        <h1 class="page-header__title">{% trans "Удаление аккаунта" %}</h1>
+        <p class="page-header__lead">
+            {% trans "Аккаунт удаляется безвозвратно: восстановить его нельзя. Архив при этом остаётся." %}
+        </p>
+    </header>
+
+    <div class="auth-shell">
+        {% if is_superuser %}
+            <div class="alert alert-warning" role="alert">
+                {% trans "Это аккаунт с полным доступом. После удаления вы потеряете вход в админку." %}
+            </div>
+        {% endif %}
+
+        <section class="profile-section">
+            <h2 class="section-title h5">{% trans "Что будет удалено" %}</h2>
+            <ul>
+                <li>{% trans "Адрес почты." %}</li>
+                <li>{% trans "Имя или псевдоним." %}</li>
+                <li>{% trans "Пароль." %}</li>
+                <li>{% trans "Связь «это я» с человеком в архиве." %}</li>
+                <li>{% trans "Данные профиля." %}</li>
+            </ul>
+        </section>
+
+        <section class="profile-section">
+            <h2 class="section-title h5">{% trans "Что останется" %}</h2>
+            <ul>
+                <li>{% trans "Загруженные фотографии и комментарии — без указания имени автора." %}</li>
+                <li>{% trans "Журнал решений модератора." %}</li>
+            </ul>
+            <p class="mb-0">
+                <a href="{% url 'core:data_deletion' %}">{% trans "Подробнее о том, что происходит с данными" %}</a>
+            </p>
+        </section>
+
+        <section class="profile-section">
+            <h2 class="section-title h5">{% trans "Подтверждение" %}</h2>
+            <form class="auth-form" method="post" action="{% url 'accounts:delete' %}">
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+                {% endif %}
+
+                {% if has_password %}
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.password.id_for_label }}">
+                            {{ form.password.label }}
+                        </label>
+                        {{ form.password }}
+                        {{ form.password.errors }}
+                    </div>
+                {% endif %}
+
+                <div class="form-check mb-3">
+                    {{ form.confirm }}
+                    <label class="form-check-label" for="{{ form.confirm.id_for_label }}">
+                        {{ form.confirm.label }}
+                    </label>
+                    {{ form.confirm.errors }}
+                </div>
+
+                <div class="auth-actions">
+                    <button class="btn btn-danger" type="submit">
+                        {% trans "Удалить аккаунт" %}
+                    </button>
+                    <a class="btn btn-outline-secondary" href="{% url 'accounts:profile' %}">
+                        {% trans "Отмена" %}
+                    </a>
+                </div>
+            </form>
+        </section>
+    </div>
+</div>
+{% endblock %}
