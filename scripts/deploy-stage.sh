@@ -84,9 +84,13 @@ $DC up -d web worker
 # «Контейнер запущен» — не «сайт работает». `/healthz/` проверяет и
 # приложение, и соединение с БД, поэтому отвечает 503, если база не
 # поднялась; обращаемся к loopback-порту, минуя nginx и basic auth.
+# `Host` обязателен: `ALLOWED_HOSTS` содержит домен стейджа, и без
+# заголовка Django отвечает 400 `DisallowedHost`, а не 200.
+STAGE_HOST="${STAGE_HOST:-stage.sportmemo.ru}"
 healthy=0
 for _ in $(seq 1 15); do
-  if curl -sf -o /dev/null http://127.0.0.1:8005/healthz/; then
+  if curl -sf -o /dev/null -H "Host: ${STAGE_HOST}" \
+      http://127.0.0.1:8005/healthz/; then
     healthy=1
     break
   fi

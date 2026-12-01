@@ -1314,6 +1314,9 @@ chosen automatically. The DNS zone and its gotchas are in the README section
 - **`build-essential` is not needed in the image.** All dependencies come as wheels
   (`psycopg[binary]`, Pillow, numpy, pillow-heif). The compiler cost ~250 MB in the image and as
   much in the build cache.
+- **The deploy `/healthz/` check sends a `Host` header.** `ALLOWED_HOSTS` on the stage holds
+  only the domain, and a request to `127.0.0.1` without the header gets 400 `DisallowedHost` —
+  the deploy failed on a live site.
 - **The stage is closed by nginx basic auth and `X-Robots-Tag: noindex`.** Access and indexing
   are set on the server, not in page code: `NoindexAllMiddleware` adds the header to every
   response when `SPORTMEMO_NOINDEX_ALL` is on, and `robots.txt` returns `Disallow: /`. A flag in

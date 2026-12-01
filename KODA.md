@@ -1321,6 +1321,9 @@ Postbox (`postbox.cloud.yandex.net:465`, `EMAIL_USE_SSL=True`). Postbox
 - **`build-essential` в образе не нужен.** Все зависимости приходят колёсами
   (`psycopg[binary]`, Pillow, numpy, pillow-heif). Компилятор стоил ~250 МБ
   в образе и столько же в кеше сборки.
+- **Проверка `/healthz/` в деплое идёт с заголовком `Host`.** `ALLOWED_HOSTS`
+  на стейдже содержит только домен, и запрос на `127.0.0.1` без заголовка
+  получает 400 `DisallowedHost` — деплой падал на живом сайте.
 - **Стейдж закрыт basic auth в nginx и `X-Robots-Tag: noindex`.** Доступ
   и индексация задаются на сервере, а не в коде страниц: middleware
   `NoindexAllMiddleware` ставит заголовок на все ответы при `SPORTMEMO_NOINDEX_ALL`,
