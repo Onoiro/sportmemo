@@ -1301,6 +1301,19 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   works "by inheritance" from a neighbour site on the same port disappears silently when the
   neighbour is removed. The reference config lives in the repository, the server holds a copy:
   edit the repository, and `grep` the file on the server **before** `cp`, or the old one is copied.
+- **The stage deploys from `master` only.** `make stage-deploy` switches the branch on the server
+  itself, and `deploy-stage.sh` fails on any other branch. The server once stayed on
+  `feature/backups`, and `git pull` in the current branch pulled old code: the deploy "passed",
+  but the stage ran code that was two weeks old.
+- **The Docker build cache is cleaned before the build and on exit, not only at the end.**
+  The server has 15 GB, and the cache takes as much as the image (1.6 GB). `docker builder
+  prune -f` gives nothing back: the records are marked as used, only `-af` frees them. Cleaning
+  only after a successful build leaves 1.6 GB after a failed attempt, and the next attempt starts
+  worse — the deploy fails in a loop. That is why there is `trap ... EXIT` and a free-space check
+  with a 3000 MB threshold.
+- **`build-essential` is not needed in the image.** All dependencies come as wheels
+  (`psycopg[binary]`, Pillow, numpy, pillow-heif). The compiler cost ~250 MB in the image and as
+  much in the build cache.
 - **The stage is closed by nginx basic auth and `X-Robots-Tag: noindex`.** Access and indexing
   are set on the server, not in page code: `NoindexAllMiddleware` adds the header to every
   response when `SPORTMEMO_NOINDEX_ALL` is on, and `robots.txt` returns `Disallow: /`. A flag in

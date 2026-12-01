@@ -11,6 +11,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 #   libgl1, libglib2.0-0 — OpenCV (этап 3, но образ готовим сразу)
 #   libjpeg62-turbo, zlib1g — Pillow
 #   curl — healthcheck
+#
+# `build-essential` здесь нет: все зависимости приходят колёсами
+# (psycopg[binary], Pillow, numpy, pillow-heif), компилятор не нужен.
+# В образе он стоил ~250 МБ, и столько же занимал его слой в кеше
+# сборки — на сервере стейджа с 15 ГБ это было лишним.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libpq5 \
         postgresql-client \
@@ -19,7 +24,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libjpeg62-turbo \
         zlib1g \
         curl \
-        build-essential \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/

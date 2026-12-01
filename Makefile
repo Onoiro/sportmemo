@@ -163,8 +163,10 @@ ps: ## Показать статус сервисов
 
 # `--ff-only` намеренно: если на сервере правка, сделанная руками,
 # деплой должен остановиться, а не сливать ветки вслепую.
+# Ветка задана явно: сервер остался на `feature/backups` после работ
+# по бэкапам, и `git pull` в текущей ветке деплоил бы старый код.
 stage-deploy: ## Задеплоить стейдж (git pull + сборка + миграции)
-	ssh taskman-stage 'cd ~/sportmemo && git pull --ff-only && ./scripts/deploy-stage.sh'
+	ssh taskman-stage 'cd ~/sportmemo && git fetch origin && git switch master && git pull --ff-only && ./scripts/deploy-stage.sh'
 
 # ======================================================================
 # Бэкапы
