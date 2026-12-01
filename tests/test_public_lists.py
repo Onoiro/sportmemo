@@ -284,7 +284,7 @@ class TestYearDetail:
         response = client.get(reverse("core:year_detail", args=[1994]))
 
         assert response.status_code == 200
-        assert "1994 год" in response.content.decode()
+        assert "Сезон 1994" in response.content.decode()
 
     def test_shows_only_photos_of_the_year(self, client):
         shown = PhotoFactory(year=1994, title="Фото 1994")

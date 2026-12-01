@@ -2374,3 +2374,9 @@ html[data-bs-theme="dark"] {
         margin-left: 0.75rem;
     }
 }
+
+/* Шов-разделитель из разметки виден только в бейсбольной теме:
+   в сепии разметка та же, а лишней линии нет. Вид задаёт theme-baseball.css. */
+.stitch-divider {
+    display: none;
+}

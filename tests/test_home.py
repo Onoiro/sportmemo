@@ -117,6 +117,7 @@ class TestBaseTemplate:
         assert "vendor/alpine/alpine.min.js" in html
         assert "js/gallery.js" in html
         assert "css/sportmemo.css" in html
+        assert "css/theme-baseball.css" in html
         assert "js/theme.js" in html
 
     def test_gallery_script_loads_after_htmx(self, client):
@@ -129,6 +130,23 @@ class TestBaseTemplate:
         html = client.get(reverse("core:home")).content.decode()
 
         assert html.index("sportmemo-theme") < html.index("</head>")
+
+    def test_style_script_runs_before_head_end(self, client):
+        """Вторая ось читается до отрисовки: иначе бейсбол мигнёт сепией."""
+        html = client.get(reverse("core:home")).content.decode()
+
+        assert html.index("sportmemo-style") < html.index("</head>")
+
+    def test_scoreboard_script_is_loaded(self, client):
+        """Перелистывание цифр — единственная анимация на скрипте.
+
+        Без него табло просто показывает числа, поэтому проверяем
+        подключение, а не разметку класса: классы ставит сам скрипт.
+        """
+        html = client.get(reverse("core:home")).content.decode()
+
+        assert "js/scoreboard.js" in html
+        assert "data-scoreboard" in html
 
     def test_navbar_has_links(self, client):
         html = client.get(reverse("core:home")).content.decode()

@@ -1,0 +1,451 @@
+/* SportMemo — тема «Бейсбол».
+ *
+ * Оформление — вторая ось рядом с режимом: класс .theme-baseball на <html>
+ * при data-bs-theme="light" или "dark". Подключается после sportmemo.css,
+ * потому что общий тёмный блок сепии написан без класса и должен уступить
+ * бейсбольному вечеру.
+ *
+ * Палитра взята из свода решений (.koda/plans/baseball-theme-design.md § 2):
+ * цвета замерены по фотографии стадиона, контрасты проверены по WCAG AA.
+ * Шов --sm-stitch — только декор и акцент: разрушительные действия идут
+ * через --bs-danger кирпичного оттенка, иначе красный путал бы смыслы.
+ */
+
+/* --- Дневной матч --- */
+
+html[data-bs-theme="light"].theme-baseball {
+    --bs-body-bg: #f4efe2;
+    --bs-body-color: #23291f;
+    --bs-emphasis-color: #141a12;
+    --bs-secondary-color: #5a5f50;
+    --bs-secondary-bg: #eae4d3;
+    --bs-tertiary-bg: #e0d8c4;
+    --bs-border-color: #cfc6ae;
+    --bs-border-color-translucent: rgba(35, 41, 31, 0.15);
+    --bs-heading-color: #2f4a38;
+    --bs-link-color: #7a2a2f;
+    --bs-link-hover-color: #5c1e22;
+    --bs-link-color-rgb: 122, 42, 47;
+    --bs-link-hover-color-rgb: 92, 30, 34;
+    --bs-primary: #4a6b4e;
+    --bs-primary-rgb: 74, 107, 78;
+    --bs-primary-bg-subtle: #dde5d8;
+    --bs-primary-border-subtle: #b9c9ae;
+    --bs-primary-text-emphasis: #2f4a38;
+    --bs-focus-ring-color: rgba(74, 107, 78, 0.35);
+    --bs-code-color: #7a2a2f;
+    --bs-danger: #8e3b22;
+    --bs-danger-rgb: 142, 59, 34;
+    --bs-danger-bg-subtle: #f2ddd3;
+    --bs-danger-border-subtle: #d9b3a2;
+    --bs-danger-text-emphasis: #6f2b17;
+    --sm-photo-bg: #fbf7ec;
+    --sm-photo-border: #ddd4bf;
+    --sm-photo-shadow: 0 1px 2px rgba(35, 41, 31, 0.12);
+    --sm-stitch: #b3262e;
+    --sm-dirt: #b08d63;
+    --sm-dirt-light: #d9c6a4;
+    --sm-field-deep: #2f4a38;
+    --sm-on-primary: #fffdf8;
+    --sm-primary-strong: #3d5a41;
+    --sm-danger-text: #8e3b22;
+    /* Табло: тёмная плашка живёт и в дневном матче — так оно читается
+       как отдельный прибор, а не как часть страницы. */
+    --sm-board-bg: #2f4a38;
+    --sm-board-text: #f4efe2;
+    --sm-board-label: #d9c6a4;
+    /* Мяч-спиннер: картинка живёт в переменной, потому что цвет шва
+       в url() не подставить. Два режима — два рисунка. */
+    --sm-ball: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.4' fill='%23fbf7ec' stroke='%23b3262e' stroke-width='1.4'/%3E%3Cpath d='M4.6 4.4c3 3 3 12.2 0 15.2M19.4 4.4c-3 3-3 12.2 0 15.2' fill='none' stroke='%23b3262e' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* --- Вечерний матч --- */
+
+html[data-bs-theme="dark"].theme-baseball {
+    --bs-body-bg: #171a12;
+    --bs-body-color: #e8e4d6;
+    --bs-emphasis-color: #f6f3e8;
+    --bs-secondary-color: #a9ab97;
+    --bs-secondary-bg: #1f2419;
+    --bs-tertiary-bg: #262c20;
+    --bs-border-color: #3a4232;
+    --bs-border-color-translucent: rgba(232, 228, 214, 0.15);
+    --bs-heading-color: #e8e4d6;
+    --bs-link-color: #d9c6a4;
+    --bs-link-hover-color: #eadcc4;
+    --bs-link-color-rgb: 217, 198, 164;
+    --bs-link-hover-color-rgb: 234, 220, 196;
+    --bs-primary: #6e8a66;
+    --bs-primary-rgb: 110, 138, 102;
+    --bs-primary-bg-subtle: #26311f;
+    --bs-primary-border-subtle: #3d4f33;
+    --bs-primary-text-emphasis: #a9c39f;
+    --bs-focus-ring-color: rgba(110, 138, 102, 0.35);
+    --bs-code-color: #d9c6a4;
+    --bs-danger: #a94f33;
+    --bs-danger-rgb: 169, 79, 51;
+    --bs-danger-bg-subtle: #33211a;
+    --bs-danger-border-subtle: #5b382b;
+    --bs-danger-text-emphasis: #e09279;
+    --sm-photo-bg: #1d2117;
+    --sm-photo-border: #333a2b;
+    --sm-photo-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    --sm-stitch: #e4696f;
+    --sm-dirt: #a88a63;
+    --sm-dirt-light: #d9c6a4;
+    --sm-field-light: #6e8a66;
+    --sm-on-primary: #171a12;
+    --sm-primary-strong: #86a17c;
+    --sm-danger-text: #e09279;
+    --sm-board-bg: #1f2a1b;
+    --sm-board-text: #e8e4d6;
+    --sm-board-label: #d9c6a4;
+    --sm-ball: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.4' fill='%23e8e4d6' stroke='%23e4696f' stroke-width='1.4'/%3E%3Cpath d='M4.6 4.4c3 3 3 12.2 0 15.2M19.4 4.4c-3 3-3 12.2 0 15.2' fill='none' stroke='%23e4696f' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* Кнопки. Основное действие — заливка, опасное — контур: рядом их
+ * различает не только оттенок, но и вес. Ночью акцент светлый, поэтому
+ * текст на кнопке тёмный, а не белый. */
+
+html.theme-baseball .btn-primary {
+    --bs-btn-bg: var(--bs-primary);
+    --bs-btn-border-color: var(--bs-primary);
+    --bs-btn-hover-bg: var(--sm-primary-strong);
+    --bs-btn-hover-border-color: var(--sm-primary-strong);
+    --bs-btn-active-bg: var(--sm-primary-strong);
+    --bs-btn-active-border-color: var(--sm-primary-strong);
+    --bs-btn-disabled-bg: var(--bs-primary);
+    --bs-btn-disabled-border-color: var(--bs-primary);
+    --bs-btn-color: var(--sm-on-primary);
+    --bs-btn-hover-color: var(--sm-on-primary);
+    --bs-btn-active-color: var(--sm-on-primary);
+    --bs-btn-disabled-color: var(--sm-on-primary);
+}
+
+html.theme-baseball .btn-outline-primary {
+    --bs-btn-color: var(--bs-primary);
+    --bs-btn-border-color: var(--bs-primary);
+    --bs-btn-hover-bg: var(--bs-primary);
+    --bs-btn-hover-border-color: var(--bs-primary);
+    --bs-btn-hover-color: var(--sm-on-primary);
+    --bs-btn-active-bg: var(--bs-primary);
+    --bs-btn-active-border-color: var(--bs-primary);
+    --bs-btn-active-color: var(--sm-on-primary);
+}
+
+html.theme-baseball .btn-danger {
+    --bs-btn-color: var(--sm-danger-text);
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: var(--bs-danger);
+    --bs-btn-hover-bg: var(--bs-danger);
+    --bs-btn-hover-border-color: var(--bs-danger);
+    --bs-btn-hover-color: #fffdf8;
+    --bs-btn-active-bg: var(--bs-danger);
+    --bs-btn-active-border-color: var(--bs-danger);
+    --bs-btn-active-color: #fffdf8;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: var(--bs-danger);
+    --bs-btn-disabled-color: var(--sm-danger-text);
+}
+
+/* --- Декор шага 2 ---
+ *
+ * Всё ниже действует только под .theme-baseball: в сепии разметка
+ * и вид остаются прежними. Классы в шаблонах ставятся всегда, вид
+ * появляется вместе с темой, поэтому переключение оформления ничего
+ * не перестраивает.
+ */
+
+/* Шов-разделитель. Маска, а не фон: цвет шва берётся из переменной
+ * темы, поэтому дневной и вечерний шов различаются сами.
+ * Ставится точечно — `<hr class="stitch-divider">`, а не на все `<hr>`:
+ * `dropdown-divider` в меню должен остаться тонкой линией. */
+.theme-baseball .stitch-divider {
+    display: block;
+    height: 12px;
+    margin: 2rem 0;
+    border: 0;
+    background-color: var(--sm-stitch);
+    opacity: 0.85;
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='12' viewBox='0 0 36 12'%3E%3Cpath d='M0 6h36' stroke='%23000' stroke-width='1'/%3E%3Cpath d='M3 2l4 8 4-8M15 2l4 8 4-8M27 2l4 8 4-8' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='12' viewBox='0 0 36 12'%3E%3Cpath d='M0 6h36' stroke='%23000' stroke-width='1'/%3E%3Cpath d='M3 2l4 8 4-8M15 2l4 8 4-8M27 2l4 8 4-8' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
+    -webkit-mask-repeat: repeat-x;
+    mask-repeat: repeat-x;
+    -webkit-mask-position: 0 50%;
+    mask-position: 0 50%;
+    -webkit-mask-size: 36px 12px;
+    mask-size: 36px 12px;
+}
+
+/* Мяч вместо штатного спиннера. Класс `ball-spinner` ставится рядом
+ * с `spinner-border`, поэтому в сепии остаётся обычный круг. */
+.theme-baseball .ball-spinner {
+    width: 1.1rem;
+    height: 1.1rem;
+    border: 0;
+    border-radius: 50%;
+    background-color: transparent;
+    background-image: var(--sm-ball);
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+    animation: baseball-ball-spin 1s linear infinite;
+}
+
+/* Плашка «Обрабатывается» в кабинете: тот же мяч, но вписанный
+ * в строку бейджа. Разметка не меняется — состояние по-прежнему
+ * печатает `status_badge.html`. Контекст ограничен кабинетом и страницей
+ * правки: класс `badge-status--processing` в разборе жалоб означает
+ * «новая жалоба», и крутящийся мяч там был бы неправдой. */
+.theme-baseball .upload-card .badge-status--processing::before,
+.theme-baseball .photo-details .badge-status--processing::before {
+    content: "";
+    display: inline-block;
+    width: 0.85em;
+    height: 0.85em;
+    margin-right: 0.35em;
+    vertical-align: -0.12em;
+    background-image: var(--sm-ball);
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+    animation: baseball-ball-spin 1s linear infinite;
+}
+
+@keyframes baseball-ball-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Ромб-маркер. Только у списков с классом `diamond-list`, а не у всех
+ * `ul` подряд: маркер-ромб в составе команды или в меню был бы шумом.
+ * `::marker` не используется — он стилизуется по-разному в браузерах. */
+.theme-baseball ul.diamond-list {
+    list-style: none;
+    padding-left: 1.15em;
+}
+
+.theme-baseball ul.diamond-list > li {
+    position: relative;
+}
+
+.theme-baseball ul.diamond-list > li::before {
+    content: "";
+    position: absolute;
+    left: -1.05em;
+    top: 0.5em;
+    width: 0.42em;
+    height: 0.42em;
+    background-color: var(--sm-stitch);
+    transform: rotate(45deg);
+}
+
+/* Подскок карточки при наведении. Базовое правило уже поднимает
+ * карточку, здесь добавляется тень темы и защита от залипания:
+ * на тач-устройствах `:hover` остаётся после тапа. */
+.theme-baseball .photo-card {
+    transition:
+        border-color 0.15s ease-in-out,
+        transform 0.15s ease-in-out,
+        box-shadow 0.15s ease-in-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .theme-baseball .photo-card:hover,
+    .theme-baseball .photo-card:focus-visible {
+        box-shadow: 0 6px 18px rgba(35, 41, 31, 0.18);
+    }
+}
+
+@media (hover: none), (pointer: coarse) {
+    .theme-baseball .photo-card:hover,
+    .theme-baseball .photo-card:focus {
+        transform: none;
+        box-shadow: var(--sm-photo-shadow, none);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .theme-baseball .photo-card {
+        transition:
+            border-color 0.15s ease-in-out,
+            box-shadow 0.15s ease-in-out;
+    }
+
+    .theme-baseball .photo-card:hover,
+    .theme-baseball .photo-card:focus {
+        transform: none;
+    }
+
+    .theme-baseball .ball-spinner,
+    .theme-baseball .upload-card .badge-status--processing::before,
+    .theme-baseball .photo-details .badge-status--processing::before {
+        animation: none;
+    }
+}
+
+/* --- Табло статистики на главной ---
+ *
+ * Блок остаётся тем же: три числа и подписи. Меняется только вид —
+ * тёмная плашка и «окна» с цифрами, как на механическом табло.
+ * `tabular-nums` в базовом правиле уже стоит, поэтому ширина не дёргается.
+ */
+
+.theme-baseball .archive-stats {
+    gap: 1rem 1.5rem;
+    padding: 1.25rem 1.5rem;
+    border: 0;
+    border-radius: calc(var(--sm-radius) + 2px);
+    background-color: var(--sm-board-bg);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.1),
+        0 6px 18px rgba(20, 26, 18, 0.22);
+}
+
+.theme-baseball .archive-stats__item {
+    min-width: 5.5rem;
+}
+
+.theme-baseball .archive-stats__value {
+    display: inline-block;
+    min-width: 2.4em;
+    padding: 0.08em 0.4em 0.12em;
+    border-radius: 4px;
+    background-color: rgba(0, 0, 0, 0.32);
+    box-shadow:
+        inset 0 2px 4px rgba(0, 0, 0, 0.5),
+        0 1px 0 rgba(255, 255, 255, 0.08);
+    color: var(--sm-board-text);
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    letter-spacing: 0.02em;
+}
+
+.theme-baseball .archive-stats__label {
+    color: var(--sm-board-label);
+}
+
+/* Перелистывание. Класс `archive-stats--armed` ставит scoreboard.js
+ * до появления блока во вьюпорте, `--rolled` запускает анимацию.
+ * Без скрипта и при reduced motion классов нет, и цифры видны сразу:
+ * скрывать данные без уверенности, что их покажут, нельзя. */
+.theme-baseball .archive-stats--armed .archive-stats__value {
+    opacity: 0;
+    transform: translateY(-0.5em);
+}
+
+.theme-baseball .archive-stats--rolled .archive-stats__value {
+    animation: scoreboard-roll 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.theme-baseball .archive-stats--rolled .archive-stats__item:nth-child(2) .archive-stats__value {
+    animation-delay: 0.1s;
+}
+
+.theme-baseball .archive-stats--rolled .archive-stats__item:nth-child(3) .archive-stats__value {
+    animation-delay: 0.2s;
+}
+
+@keyframes scoreboard-roll {
+    from {
+        opacity: 0;
+        transform: translateY(-0.6em);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* --- Страница человека как коллекционная карточка ---
+ *
+ * Рамка и уголок — только псевдоэлементы: текст остаётся текстом,
+ * ссылки и кнопки не попадают под `clip-path`, и фокус виден.
+ */
+
+.theme-baseball .person-sheet {
+    position: relative;
+    padding: 1.75rem 1.75rem 1.5rem;
+    border: 1px solid var(--sm-photo-border);
+    border-radius: calc(var(--sm-radius) + 2px);
+    background-color: var(--sm-photo-bg);
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+        0 2px 10px rgba(35, 41, 31, 0.1);
+}
+
+/* Срезанный верхний правый угол: за ним виден фон страницы,
+   по диагонали — полоска глины. */
+.theme-baseball .person-sheet::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-top-right-radius: calc(var(--sm-radius) + 2px);
+    background: linear-gradient(
+        225deg,
+        var(--bs-body-bg) 0 44%,
+        var(--sm-dirt) 44% 52%,
+        var(--sm-photo-bg) 52% 100%
+    );
+}
+
+/* «Ленточка» у имени: вертикальная полоса, а не подложка под текстом.
+   Так она не мешает переносу длинного имени и не красит фон под буквами. */
+.theme-baseball .person-sheet .person-header__title {
+    position: relative;
+    padding-left: 0.9rem;
+}
+
+.theme-baseball .person-sheet .person-header__title::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.12em;
+    bottom: 0.12em;
+    width: 0.32rem;
+    border-radius: 2px;
+    background-color: var(--sm-dirt);
+}
+
+/* --- Печать ---
+ *
+ * На бумаге фон и тени съедают тонер и мешают читать. Остаётся рамка,
+ * которая держит карточку, и текст. */
+@media print {
+    .theme-baseball .person-sheet {
+        background: none;
+        box-shadow: none;
+    }
+
+    .theme-baseball .person-sheet::before,
+    .theme-baseball .person-sheet .person-header__title::after {
+        display: none;
+    }
+
+    .theme-baseball .archive-stats {
+        border: 1px solid #000;
+        background: none;
+        box-shadow: none;
+    }
+
+    .theme-baseball .archive-stats__value {
+        background: none;
+        box-shadow: none;
+        color: #000;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .theme-baseball .archive-stats--armed .archive-stats__value {
+        opacity: 1;
+        transform: none;
+    }
+
+    .theme-baseball .archive-stats--rolled .archive-stats__value {
+        animation: none;
+    }
+}

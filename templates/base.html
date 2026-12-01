@@ -3,24 +3,39 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    {# Тема выбирается до отрисовки: иначе при загрузке мигнёт светлый фон. #}
+    {% comment %}
+    Оформление и режим выбираются до отрисовки: иначе при загрузке
+    мигнёт светлый фон. Оси две: sportmemo-style (sepia | baseball)
+    и sportmemo-theme (light | dark).
+    {% endcomment %}
     <script>
         (function () {
-            var theme = null;
-            try {
-                theme = window.localStorage.getItem("sportmemo-theme");
-            } catch (error) {
-                theme = null;
+            function stored(key) {
+                try {
+                    return window.localStorage.getItem(key);
+                } catch (error) {
+                    return null;
+                }
             }
-            if (theme !== "sepia" && theme !== "dark") {
-                theme = window.matchMedia
+            var mode = stored("sportmemo-theme");
+            var style = stored("sportmemo-style");
+            /* "sepia" is the old single-switch value for an explicit light mode. */
+            if (mode === "sepia") {
+                mode = "light";
+            }
+            if (mode !== "light" && mode !== "dark") {
+                mode = window.matchMedia
                     && window.matchMedia("(prefers-color-scheme: dark)").matches
                     ? "dark"
-                    : "sepia";
+                    : "light";
+            }
+            if (style !== "sepia" && style !== "baseball") {
+                style = "sepia";
             }
             var root = document.documentElement;
-            root.setAttribute("data-bs-theme", theme === "dark" ? "dark" : "light");
-            root.classList.toggle("theme-sepia", theme !== "dark");
+            root.setAttribute("data-bs-theme", mode);
+            root.classList.toggle("theme-sepia", style === "sepia");
+            root.classList.toggle("theme-baseball", style === "baseball");
         })();
     </script>
     <title>{% block title %}{{ meta.title|default:SPORTMEMO_SITE_NAME }}{% endblock %}</title>
@@ -30,6 +45,7 @@
     <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
     <link rel="stylesheet" href="{% static 'css/sportmemo.css' %}">
+    <link rel="stylesheet" href="{% static 'css/theme-baseball.css' %}">
     {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -53,6 +69,7 @@
     <script src="{% static 'js/comments.js' %}"></script>
     <script src="{% static 'vendor/alpine/alpine.min.js' %}" defer></script>
     <script src="{% static 'js/theme.js' %}"></script>
+    <script src="{% static 'js/scoreboard.js' %}"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

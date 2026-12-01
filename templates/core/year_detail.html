@@ -9,7 +9,7 @@
 <div class="container">
     <header class="page-header">
         <h1 class="page-header__title">
-            {% blocktranslate with year=year %}{{ year }} год{% endblocktranslate %}
+            {% blocktranslate with year=year %}Сезон {{ year }}{% endblocktranslate %}
         </h1>
         <p class="page-header__lead">
             {% blocktranslate count counter=page_obj.paginator.count %}Найдена {{ counter }} фотография{% plural %}Найдено {{ counter }} фотографий{% endblocktranslate %}

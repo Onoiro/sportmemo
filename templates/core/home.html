@@ -22,7 +22,7 @@
             </div>
         </form>
 
-        <div class="archive-stats">
+        <div class="archive-stats" data-scoreboard>
             <div class="archive-stats__item">
                 <div class="archive-stats__value">{{ stats.teams }}</div>
                 <div class="archive-stats__label">{% trans "команд" %}</div>
@@ -37,6 +37,12 @@
             </div>
         </div>
     </section>
+
+    {% comment %}
+    Шов-разделитель виден только в бейсбольной теме: в сепии его нет,
+    и блок плиток начинается как раньше.
+    {% endcomment %}
+    <hr class="stitch-divider">
 
     <section class="entry-tiles">
         {% comment %}

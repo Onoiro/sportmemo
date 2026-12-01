@@ -22,7 +22,7 @@
                href="{% querystring page=page_obj.next_page_number %}"
                hx-get="{% url 'photos:grid' %}{% querystring gallery_query|default:request.GET page=page_obj.next_page_number %}"
                hx-target="#photo-grid" hx-swap="beforeend">
-                <span class="spinner-border spinner-border-sm htmx-indicator me-1" aria-hidden="true"></span>
+                <span class="spinner-border spinner-border-sm ball-spinner htmx-indicator me-1" aria-hidden="true"></span>
                 {% trans "Показать ещё" %}
             </a>
         {% endif %}

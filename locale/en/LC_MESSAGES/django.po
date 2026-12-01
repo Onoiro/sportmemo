@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 01:52+0300\n"
+"POT-Creation-Date: 2026-12-01 00:18+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -19,7 +19,7 @@ msgstr ""
 
 #: apps/accounts/admin.py:48 apps/accounts/views.py:43
 #: apps/accounts/views.py:46 apps/accounts/views.py:105
-#: templates/accounts/profile.html:11 templates/partials/navbar.html:104
+#: templates/accounts/profile.html:11 templates/partials/navbar.html:110
 msgid "Профиль"
 msgstr "Profile"
 
@@ -750,7 +750,7 @@ msgstr "Teams"
 #: apps/catalog/views.py:237 apps/catalog/views.py:245
 #: apps/catalog/views.py:349 apps/catalog/views.py:525
 #: apps/catalog/views.py:567 apps/search/services.py:103
-#: templates/catalog/team_list.html:11 templates/core/home.html:52
+#: templates/catalog/team_list.html:11 templates/core/home.html:59
 #: templates/partials/footer.html:12 templates/partials/navbar.html:14
 msgid "Команды"
 msgstr "Teams"
@@ -822,7 +822,7 @@ msgstr "Edit"
 
 #: apps/catalog/views.py:592 apps/catalog/views.py:598
 #: templates/accounts/profile.html:59 templates/accounts/profile.html:65
-#: templates/catalog/my_teams.html:11 templates/partials/navbar.html:95
+#: templates/catalog/my_teams.html:11 templates/partials/navbar.html:101
 msgid "Мои команды"
 msgstr "My teams"
 
@@ -845,7 +845,7 @@ msgstr "Edit event"
 
 #: apps/catalog/views.py:725 apps/catalog/views.py:731
 #: templates/accounts/profile.html:70 templates/accounts/profile.html:76
-#: templates/catalog/my_events.html:11 templates/partials/navbar.html:98
+#: templates/catalog/my_events.html:11 templates/partials/navbar.html:104
 msgid "Мои события"
 msgstr "My events"
 
@@ -1179,7 +1179,7 @@ msgstr "sort order"
 msgid "Фотография"
 msgstr "Photo"
 
-#: apps/core/seo.py:19 templates/base.html:27
+#: apps/core/seo.py:19 templates/base.html:43
 msgid "Публичный архив спортивных фотографий: команды, события, люди"
 msgstr "A public archive of sports photos: teams, events, people"
 
@@ -1231,7 +1231,7 @@ msgstr ""
 "or a name to be removed."
 
 #: apps/core/views.py:213 apps/core/views.py:220 apps/core/views.py:269
-#: apps/photos/views.py:517 templates/core/home.html:61
+#: apps/photos/views.py:517 templates/core/home.html:68
 #: templates/core/year_list.html:11 templates/partials/footer.html:14
 #: templates/partials/navbar.html:20
 msgid "Годы"
@@ -1242,7 +1242,6 @@ msgid "Хронология архива SportMemo: годы и фотограф
 msgstr "The SportMemo archive timeline: years and the photos of each year."
 
 #: apps/core/views.py:263 apps/core/views.py:270 apps/photos/views.py:520
-#: templates/core/year_detail.html:12
 #, python-format
 msgid "%(year)s год"
 msgstr "%(year)s"
@@ -1529,7 +1528,7 @@ msgstr "Unknown action"
 
 #: apps/moderation/views.py:341 apps/moderation/views.py:347
 #: apps/search/services.py:115 templates/moderation/people.html:11
-#: templates/partials/navbar.html:84
+#: templates/partials/navbar.html:90
 msgid "Люди"
 msgstr "People"
 
@@ -1542,7 +1541,7 @@ msgid "Человек отклонён, автор увидит причину."
 msgstr "The person is rejected, the author will see the reason."
 
 #: apps/moderation/views.py:470 apps/moderation/views.py:476
-#: templates/moderation/report_list.html:11 templates/partials/navbar.html:90
+#: templates/moderation/report_list.html:11 templates/partials/navbar.html:96
 msgid "Жалобы"
 msgstr "Reports"
 
@@ -2171,7 +2170,7 @@ msgid "Данные фотографии"
 msgstr "Photo details"
 
 #: apps/photos/views.py:246 apps/photos/views.py:379 apps/photos/views.py:418
-#: apps/photos/views.py:424 templates/partials/navbar.html:101
+#: apps/photos/views.py:424 templates/partials/navbar.html:107
 #: templates/photos/my_photos.html:13 templates/photos/photo_details.html:132
 #: templates/photos/photo_form.html:130
 msgid "Мои фото"
@@ -2378,7 +2377,7 @@ msgstr "Sign in"
 
 #: templates/account/login.html:21
 #: templates/account/password_reset_from_key_done.html:12
-#: templates/account/signup_closed.html:14 templates/partials/navbar.html:116
+#: templates/account/signup_closed.html:14 templates/partials/navbar.html:122
 msgid "Войти"
 msgstr "Log in"
 
@@ -2407,7 +2406,7 @@ msgid "Выйти из аккаунта?"
 msgstr "Do you want to sign out?"
 
 #: templates/account/logout.html:20 templates/accounts/profile.html:82
-#: templates/partials/navbar.html:111
+#: templates/partials/navbar.html:117
 msgid "Выйти"
 msgstr "Log out"
 
@@ -2417,7 +2416,7 @@ msgid "Смена пароля"
 msgstr "Change password"
 
 #: templates/account/password_change.html:20
-#: templates/accounts/profile.html:134 templates/partials/navbar.html:107
+#: templates/accounts/profile.html:134 templates/partials/navbar.html:113
 msgid "Сменить пароль"
 msgstr "Change password"
 
@@ -2543,14 +2542,15 @@ msgstr "Back to the home page"
 msgid ""
 "Аккаунт удаляется безвозвратно: восстановить его нельзя. Архив при этом "
 "остаётся."
-msgstr "The account is deleted permanently: it cannot be restored. The archive "
-"stays."
+msgstr ""
+"The account is deleted permanently: it cannot be restored. The archive stays."
 
 #: templates/accounts/delete_account.html:20
 msgid ""
 "Это аккаунт с полным доступом. После удаления вы потеряете вход в админку."
-msgstr "This account has full access. After deletion you will lose access to "
-"the admin site."
+msgstr ""
+"This account has full access. After deletion you will lose access to the "
+"admin site."
 
 #: templates/accounts/delete_account.html:25
 msgid "Что будет удалено"
@@ -2609,8 +2609,9 @@ msgstr "Your SportMemo account has been deleted."
 msgid ""
 "Адрес почты, имя и пароль удалены. Загруженные фотографии\n"
 "и комментарии остались в архиве без указания имени автора."
-msgstr "The email address, name and password are deleted. Uploaded photos\nand "
-"comments stay in the archive without the author's name."
+msgstr ""
+"The email address, name and password are deleted. Uploaded photos\n"
+"and comments stay in the archive without the author's name."
 
 #: templates/accounts/email/account_deleted.txt:6
 msgid "Если вы не удаляли аккаунт, напишите на"
@@ -2674,8 +2675,9 @@ msgstr "Change email address"
 msgid ""
 "Аккаунт удаляется безвозвратно. Фотографии и комментарии остаются в архиве "
 "без указания имени автора."
-msgstr "The account is deleted permanently. Photos and comments stay in the "
-"archive without the author's name."
+msgstr ""
+"The account is deleted permanently. Photos and comments stay in the archive "
+"without the author's name."
 
 #: templates/admin/core/merge_form.html:6
 #: templates/admin/moderation/reject_form.html:6
@@ -3210,32 +3212,32 @@ msgstr "photos"
 msgid "лет в архиве"
 msgstr "years in the archive"
 
-#: templates/core/home.html:54
+#: templates/core/home.html:61
 msgid "Состав по годам, города и история клубов."
 msgstr "Rosters by year, cities and club history."
 
-#: templates/core/home.html:63
+#: templates/core/home.html:70
 msgid "Хронология архива: что происходило в каждом году."
 msgstr "Archive timeline: what happened in each year."
 
-#: templates/core/home.html:71 templates/partials/navbar.html:29
+#: templates/core/home.html:78 templates/partials/navbar.html:29
 #: templates/photos/my_photos.html:162
 msgid "Загрузить фото"
 msgstr "Upload a photo"
 
-#: templates/core/home.html:73
+#: templates/core/home.html:80
 msgid "Оцифруйте снимок из бумажного альбома — архив пополнится."
 msgstr "Digitize a photo from a paper album and the archive will grow."
 
-#: templates/core/home.html:82
+#: templates/core/home.html:89
 msgid "Последние фотографии"
 msgstr "Latest photos"
 
-#: templates/core/home.html:88
+#: templates/core/home.html:95
 msgid "Архив пока пуст"
 msgstr "The archive is empty for now"
 
-#: templates/core/home.html:90
+#: templates/core/home.html:97
 msgid "Фотографии появятся здесь, когда их добавят и опубликуют."
 msgstr "Photos will appear here once they are added and published."
 
@@ -3438,6 +3440,11 @@ msgstr ""
 msgid "Найти фото, команду или событие в архиве"
 msgstr "Find a photo, team or event in the archive"
 
+#: templates/core/year_detail.html:12
+#, python-format
+msgid "Сезон %(year)s"
+msgstr "Season %(year)s"
+
 #: templates/core/year_detail.html:15
 #, python-format
 msgid "Найдена %(counter)s фотография"
@@ -3637,11 +3644,15 @@ msgstr "Search"
 msgid "Переключить тему"
 msgstr "Switch theme"
 
-#: templates/partials/navbar.html:60
+#: templates/partials/navbar.html:57 templates/partials/navbar.html:59
+msgid "Оформление: архив / бейсбол"
+msgstr "Style: archive / baseball"
+
+#: templates/partials/navbar.html:66
 msgid "Меню пользователя"
 msgstr "User menu"
 
-#: templates/partials/navbar.html:78
+#: templates/partials/navbar.html:84
 msgid "Очередь"
 msgstr "Queue"
 
