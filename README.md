@@ -401,6 +401,23 @@ radio_andrews, tinyproxy на том же демоне). Поэтому в ск�
 Код внутрь контейнера не монтируется: в образе лежит то, что задеплоено, и правка
 файла на хосте не меняет работающий сайт. Изменения — только через `git pull` и деплой.
 
+### Логи и статус стейджа
+
+На сервере нужны цели с префиксом `stage-`, а не `make ps` и `make logs`:
+
+```bash
+make stage-ps       # статус контейнеров
+make stage-logs     # логи (слежение, Ctrl+C для выхода)
+make stage-shell    # Django shell внутри web
+make stage-restart  # перезапустить web и worker
+```
+
+`make ps` и `make logs` относятся к локальной разработке: они вызывают
+`docker compose` без `-f`, compose берёт `docker-compose.yml` и ищет проект
+с именем каталога (`sportmemo`). Контейнеры стейджа принадлежат другому проекту
+(`sportmemo-stage`, задан полем `name:` в `docker-compose.stage.yml`), поэтому
+эти цели на сервере печатают пустую таблицу — это не сбой, а другой проект.
+
 ### Сжатие статики в nginx
 
 `gzip_static` в конфиге сайта **обязателен**. `whitenoise` при `collectstatic`

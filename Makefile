@@ -4,7 +4,7 @@ DC := docker compose
 .PHONY: help install lint format format-check test test-cov migrate migrations shell superuser \
         run collectstatic messages compile i18n seed-demo seed-demo-flush search-reindex \
         photos-backfill photos-previews up down down-clean restart build rebuild logs ps \
-        stage-deploy backup restore-check \
+        stage-deploy stage-ps stage-logs stage-shell stage-restart backup restore-check \
         plan-list plan-dry plan-step plan-from plan-all
 
 help: ## Показать доступные команды
@@ -167,6 +167,24 @@ ps: ## Показать статус сервисов
 # по бэкапам, и `git pull` в текущей ветке деплоил бы старый код.
 stage-deploy: ## Задеплоить стейдж (git pull + сборка + миграции)
 	ssh taskman-stage 'cd ~/sportmemo && git fetch origin && git switch master && git pull --ff-only && ./scripts/deploy-stage.sh'
+
+# Стейдж — отдельный compose-файл и отдельное имя проекта
+# (`sportmemo-stage`). Без `-f` compose читает `docker-compose.yml`
+# и ищет проект `sportmemo`, где контейнеров нет: `make ps` и `make logs`
+# на сервере печатали пустую таблицу, хотя сайт работал.
+STAGE_DC := docker compose -f docker-compose.stage.yml
+
+stage-ps: ## Показать статус контейнеров стейджа (на сервере)
+	$(STAGE_DC) ps
+
+stage-logs: ## Показать логи контейнеров стейджа (на сервере)
+	$(STAGE_DC) logs -f
+
+stage-shell: ## Открыть Django shell на стейдже (на сервере)
+	$(STAGE_DC) exec web python manage.py shell
+
+stage-restart: ## Перезапустить контейнеры стейджа (на сервере)
+	$(STAGE_DC) restart web worker
 
 # ======================================================================
 # Бэкапы
