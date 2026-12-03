@@ -226,7 +226,7 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.36.0; development branch `master`; 1922 tests passing on Python 3.12
+- Version: 0.38.0; development branch `master`; 1924 tests passing on Python 3.12
   and 3.13 (`make test`); linter clean (`make lint`). Version 0.29.1 fixed
   `collectstatic` (the `sourceMappingURL` lines of the vendor Bootstrap files are gone),
   and 0.29.2 removed the word "archive" from the cabinet: the tabs now read "Published"
@@ -326,6 +326,11 @@ constructor". Legal pages and SMTP are stage 5.
   account returns "Удалённый пользователь" (P5-19), and the admin forbids physical
   deletion in favour of the "Анонимизировать аккаунт" action. Next is 5.7
   (production).
+- Baseball theme, step 4A (0.38.0): the seam divider is cut from a real photo of
+  a baseball (14 px) and the home page is denser, so the tiles stay on the first
+  screen. Steps B–D of
+  [`plans/baseball-theme-4-hero-language.md`](.koda/plans/baseball-theme-4-hero-language.md)
+  (ball spinner, hero, language switch) are not started.
 
 ### Public UI
 
@@ -339,6 +344,16 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   so there is no flash. Frontend libraries are vendored in `static/vendor/` (Bootstrap 5,
   Bootstrap Icons, htmx, Alpine.js). No CDN: versions, licences and checksums are in
   `static/vendor/README.md`.
+- A third theme is "Baseball" (`theme-baseball`, `static/css/theme-baseball.css`). Two
+  independent axes: `theme-sepia` / `theme-baseball` on `<html>` plus `data-bs-theme`;
+  the "Style: archive / baseball" switch lives in the menu. All theme styling sits under
+  `.theme-baseball`, the markup is shared, so switching rebuilds nothing. The seam divider
+  `<hr class="stitch-divider">` is a tile cut from a real photo of a baseball
+  (`static/img/seam-tile{,-night}.png`, 2x, six periods); its height comes from
+  `--sm-seam-height: 14px` and the width is recalculated. Drawn masks were rejected by
+  the owner. The seam is hidden in sepia. The home page is denser in the baseball theme
+  (`home-hero`, `archive-stats`, `entry-tiles`): otherwise the scoreboard and the seam
+  pushed the Teams and Years tiles below the first phone screen.
 - Progressive enhancement: `static/js/gallery.js` and `static/js/comments.js` add `aria-busy`
   and live-region messages. Without JavaScript the "show more" button stays a plain link
   `?page=N`, and the comment form is sent as a plain POST with a redirect back.
