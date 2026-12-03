@@ -14,6 +14,11 @@ db.sqlite3-journal
 /backups/
 .env
 .env.local
+# Резервные копии `.env`: `.env.bak-20261124` не попадал под правило
+# `.env` и висел untracked в `git status`. Исключение для примера:
+# `.env.example` — часть репозитория.
+.env.*
+!.env.example
 
 # Тесты и покрытие
 .pytest_cache/
