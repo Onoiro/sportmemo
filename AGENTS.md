@@ -1301,6 +1301,10 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   works "by inheritance" from a neighbour site on the same port disappears silently when the
   neighbour is removed. The reference config lives in the repository, the server holds a copy:
   edit the repository, and `grep` the file on the server **before** `cp`, or the old one is copied.
+- **On the server, use `stage-ps` / `stage-logs` / `stage-shell` to look at containers.**
+  `make ps` and `make logs` call `docker compose` without `-f`, read `docker-compose.yml` and look
+  for the `sportmemo` project, while the containers belong to `sportmemo-stage` (the `name:`
+  field). These targets print an empty table on the server — not a failure, just another project.
 - **The stage deploys from `master` only.** `make stage-deploy` switches the branch on the server
   itself, and `deploy-stage.sh` fails on any other branch. The server once stayed on
   `feature/backups`, and `git pull` in the current branch pulled old code: the deploy "passed",
