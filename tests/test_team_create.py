@@ -406,13 +406,19 @@ class TestTeamCreateNext:
         assert response["Location"] == team.get_absolute_url()
 
     def test_unsafe_next_is_not_rendered(self, client, user, baseball):
+        """Чужой адрес не становится значением поля `next` формы команды.
+
+        В шапке теперь есть своё поле `next` для переключателя языка —
+        это текущий путь страницы, и он начинается с косой черты. Поэтому
+        проверяется само значение чужого адреса, а не наличие поля.
+        """
         log_in(client, user)
 
         html = client.get(
             CREATE_URL, {"next": "https://evil.example/phish"}
         ).content.decode()
 
-        assert 'name="next"' not in html
+        assert 'value="https://evil.example/phish"' not in html
 
     def test_photo_details_links_to_team_create(self, client, user, baseball):
         """Ссылка живёт на втором шаге: команду заводят из полей снимка."""

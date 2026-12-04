@@ -11,6 +11,7 @@ from django.urls import reverse
 
 from apps.catalog.models import Person
 from apps.core.models import Status
+from tests.utils import without_language_switcher
 
 pytestmark = pytest.mark.django_db
 
@@ -280,6 +281,7 @@ class TestLocalization:
         html = client.get(
             PROFILE_URL, headers={"accept-language": "en"}
         ).content.decode()
+        html = without_language_switcher(html)
 
         assert "Account" in html
         assert "Save" in html
@@ -289,6 +291,7 @@ class TestLocalization:
         log_in(client, user)
 
         html = client.get("/", headers={"accept-language": "en"}).content.decode()
+        html = without_language_switcher(html)
 
         assert "User menu" in html
         assert not any("а" <= char <= "я" for char in html)

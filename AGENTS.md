@@ -226,7 +226,7 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.38.0; development branch `master`; 1924 tests passing on Python 3.12
+- Version: 0.40.0; development branch `master`; 1942 tests passing on Python 3.12
   and 3.13 (`make test`); linter clean (`make lint`). Version 0.29.1 fixed
   `collectstatic` (the `sourceMappingURL` lines of the vendor Bootstrap files are gone),
   and 0.29.2 removed the word "archive" from the cabinet: the tabs now read "Published"
@@ -333,7 +333,9 @@ constructor". Legal pages and SMTP are stage 5.
   photo behind the hero and the tiles; day and night are separate
   frames, and the home `og:image` is a crop of the day frame. The owner confirmed
   the photo rights (it is not a RIA Novosti shot). Step B (ball spinner) is
-  postponed by the owner, step D (language switch) is not started — see
+  postponed by the owner. Step 4D (0.40.0): a language switch in the navbar —
+  `POST /i18n/setlang/` with a hidden `next`, and language names are never
+  translated; dev uses its own language cookie (`sportmemo_language`). See
   [`plans/baseball-theme-4-hero-language.md`](.koda/plans/baseball-theme-4-hero-language.md).
 
 ### Public UI
@@ -348,6 +350,14 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   so there is no flash. Frontend libraries are vendored in `static/vendor/` (Bootstrap 5,
   Bootstrap Icons, htmx, Alpine.js). No CDN: versions, licences and checksums are in
   `static/vendor/README.md`.
+- The language switches in the navbar: `<form method="post" action="{% url 'set_language' %}">`
+  with `bi-translate` and a hidden `next` that carries the current address. It is a form,
+  not a link, because `set_language` sets a cookie and redirects. Language names are never
+  translated ("Русский" / "English"): a person looks for their own language in their own
+  language. URLs have no language prefix, so only `path("i18n/", include(...))` is mounted,
+  not `i18n_patterns`. On phones the menu is aligned to the button's left edge
+  (`data-bs-display="static"` plus a rule in `sportmemo.css`), because Popper pushed it off
+  screen.
 - A third theme is "Baseball" (`theme-baseball`, `static/css/theme-baseball.css`). Two
   independent axes: `theme-sepia` / `theme-baseball` on `<html>` plus `data-bs-theme`;
   the "Style: archive / baseball" switch lives in the menu. All theme styling sits under
@@ -1278,6 +1288,20 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   neighbouring project on another port erases our session — it does not find the key in its own
   database and clears the cookie (`Max-Age=0`). On the server the name stays default: the site is
   alone there, and renaming would sign everyone out. Both values can be overridden by env.
+- **`LANGUAGE_COOKIE_NAME` goes through the same `cookie_name()`.** The language lives in a
+  cookie, and a neighbour on `localhost` would otherwise change the language in our project;
+  dev uses `sportmemo_language`, the server keeps the default `django_language`. URLs have no
+  language prefix: only `path("i18n/", include(...))` is mounted, not `i18n_patterns`,
+  otherwise every address would be duplicated once per language.
+- **Language names are never translated.** The switch items read "Русский" and "English" in
+  every locale: a person looks for their own language in their own language. That is why the
+  "no Cyrillic on an English page" checks strip the switcher markup first
+  (`without_language_switcher()` in `tests/utils.py`); otherwise they would forbid the very
+  feature.
+- **The switcher's `next` is the current address, not an input parameter.** The value comes
+  from `request.get_full_path`, and Django itself drops a foreign host
+  (`url_has_allowed_host_and_scheme` inside `set_language`). A check of our own would add a
+  second rule next to the built-in one.
 - **Two rules for mail errors stand next to each other and differ on purpose.**
   `send_user_email()` (`apps/core/emails.py`) **does not swallow** an error: a letter to a person
   is the only channel that tells them the decision, and losing it silently is worse than sending

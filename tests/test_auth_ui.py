@@ -13,6 +13,7 @@ from django.core import mail
 from django.urls import reverse
 
 from apps.accounts.models import User
+from tests.utils import without_language_switcher
 
 pytestmark = pytest.mark.django_db
 
@@ -303,6 +304,7 @@ class TestPasswordChange:
 class TestLocalization:
     def test_english_pages_have_no_russian_text(self, client):
         html = client.get(LOGIN_URL, headers={"accept-language": "en"}).content.decode()
+        html = without_language_switcher(html)
 
         assert "Sign in" in html
         assert not any("а" <= char <= "я" for char in html)

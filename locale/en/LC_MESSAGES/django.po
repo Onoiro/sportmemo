@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 23:16+0300\n"
+"POT-Creation-Date: 2026-12-04 16:14+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -19,7 +19,7 @@ msgstr ""
 
 #: apps/accounts/admin.py:48 apps/accounts/views.py:43
 #: apps/accounts/views.py:46 apps/accounts/views.py:105
-#: templates/accounts/profile.html:11 templates/partials/navbar.html:110
+#: templates/accounts/profile.html:11 templates/partials/navbar.html:143
 msgid "Профиль"
 msgstr "Profile"
 
@@ -750,8 +750,8 @@ msgstr "Teams"
 #: apps/catalog/views.py:237 apps/catalog/views.py:245
 #: apps/catalog/views.py:349 apps/catalog/views.py:525
 #: apps/catalog/views.py:567 apps/search/services.py:103
-#: templates/catalog/team_list.html:11 templates/core/home.html:110
-#: templates/partials/footer.html:12 templates/partials/navbar.html:14
+#: templates/catalog/team_list.html:11 templates/core/home.html:114
+#: templates/partials/footer.html:12 templates/partials/navbar.html:15
 msgid "Команды"
 msgstr "Teams"
 
@@ -763,7 +763,7 @@ msgstr "Teams in the SportMemo archive: cities, founding years and photos."
 #: apps/catalog/views.py:389 apps/catalog/views.py:662
 #: apps/catalog/views.py:704 apps/search/services.py:109
 #: templates/catalog/event_list.html:11 templates/partials/footer.html:13
-#: templates/partials/navbar.html:17
+#: templates/partials/navbar.html:18
 msgid "События"
 msgstr "Events"
 
@@ -822,7 +822,7 @@ msgstr "Edit"
 
 #: apps/catalog/views.py:592 apps/catalog/views.py:598
 #: templates/accounts/profile.html:59 templates/accounts/profile.html:65
-#: templates/catalog/my_teams.html:11 templates/partials/navbar.html:101
+#: templates/catalog/my_teams.html:11 templates/partials/navbar.html:134
 msgid "Мои команды"
 msgstr "My teams"
 
@@ -845,7 +845,7 @@ msgstr "Edit event"
 
 #: apps/catalog/views.py:725 apps/catalog/views.py:731
 #: templates/accounts/profile.html:70 templates/accounts/profile.html:76
-#: templates/catalog/my_events.html:11 templates/partials/navbar.html:104
+#: templates/catalog/my_events.html:11 templates/partials/navbar.html:137
 msgid "Мои события"
 msgstr "My events"
 
@@ -1187,7 +1187,7 @@ msgstr "A public archive of sports photos: teams, events, people"
 msgid "архив спортивных фотографий"
 msgstr "sports photo archive"
 
-#: apps/core/views.py:99 templates/core/home.html:34
+#: apps/core/views.py:99 templates/core/home.html:37
 msgid "Бейсбольный стадион МГУ в Москве"
 msgstr "MSU baseball stadium in Moscow"
 
@@ -1235,9 +1235,9 @@ msgstr ""
 "or a name to be removed."
 
 #: apps/core/views.py:215 apps/core/views.py:222 apps/core/views.py:271
-#: apps/photos/views.py:517 templates/core/home.html:119
+#: apps/photos/views.py:517 templates/core/home.html:123
 #: templates/core/year_list.html:11 templates/partials/footer.html:14
-#: templates/partials/navbar.html:20
+#: templates/partials/navbar.html:21
 msgid "Годы"
 msgstr "Years"
 
@@ -1532,7 +1532,7 @@ msgstr "Unknown action"
 
 #: apps/moderation/views.py:341 apps/moderation/views.py:347
 #: apps/search/services.py:115 templates/moderation/people.html:11
-#: templates/partials/navbar.html:90
+#: templates/partials/navbar.html:123
 msgid "Люди"
 msgstr "People"
 
@@ -1545,7 +1545,7 @@ msgid "Человек отклонён, автор увидит причину."
 msgstr "The person is rejected, the author will see the reason."
 
 #: apps/moderation/views.py:470 apps/moderation/views.py:476
-#: templates/moderation/report_list.html:11 templates/partials/navbar.html:96
+#: templates/moderation/report_list.html:11 templates/partials/navbar.html:129
 msgid "Жалобы"
 msgstr "Reports"
 
@@ -2174,7 +2174,7 @@ msgid "Данные фотографии"
 msgstr "Photo details"
 
 #: apps/photos/views.py:246 apps/photos/views.py:379 apps/photos/views.py:418
-#: apps/photos/views.py:424 templates/partials/navbar.html:107
+#: apps/photos/views.py:424 templates/partials/navbar.html:140
 #: templates/photos/my_photos.html:13 templates/photos/photo_details.html:132
 #: templates/photos/photo_form.html:130
 msgid "Мои фото"
@@ -2242,7 +2242,7 @@ msgid "Человек"
 msgstr "Person"
 
 #: apps/search/views.py:38 apps/search/views.py:41
-#: templates/partials/footer.html:21 templates/partials/navbar.html:39
+#: templates/partials/footer.html:21 templates/partials/navbar.html:40
 #: templates/search/index.html:21
 msgid "Поиск"
 msgstr "Search"
@@ -2381,7 +2381,7 @@ msgstr "Sign in"
 
 #: templates/account/login.html:21
 #: templates/account/password_reset_from_key_done.html:12
-#: templates/account/signup_closed.html:14 templates/partials/navbar.html:122
+#: templates/account/signup_closed.html:14 templates/partials/navbar.html:155
 msgid "Войти"
 msgstr "Log in"
 
@@ -2410,7 +2410,7 @@ msgid "Выйти из аккаунта?"
 msgstr "Do you want to sign out?"
 
 #: templates/account/logout.html:20 templates/accounts/profile.html:82
-#: templates/partials/navbar.html:117
+#: templates/partials/navbar.html:150
 msgid "Выйти"
 msgstr "Log out"
 
@@ -2420,7 +2420,7 @@ msgid "Смена пароля"
 msgstr "Change password"
 
 #: templates/account/password_change.html:20
-#: templates/accounts/profile.html:134 templates/partials/navbar.html:113
+#: templates/accounts/profile.html:134 templates/partials/navbar.html:146
 msgid "Сменить пароль"
 msgstr "Change password"
 
@@ -3183,11 +3183,11 @@ msgstr ""
 msgid "Войти и написать"
 msgstr "Log in and write"
 
-#: templates/core/home.html:52
+#: templates/core/home.html:55
 msgid "Бейсбольный стадион МГУ в Москве вечером"
 msgstr "MSU baseball stadium in Moscow at night"
 
-#: templates/core/home.html:59
+#: templates/core/home.html:63
 msgid ""
 "Архив спортивных фотографий: команды, турниры и люди. Бейсбол в России — от "
 "дворовых секций до ветеранских встреч."
@@ -3195,57 +3195,57 @@ msgstr ""
 "An archive of sports photos: teams, tournaments and people. Baseball in "
 "Russia — from yard teams to veteran games."
 
-#: templates/core/home.html:64 templates/partials/navbar.html:37
+#: templates/core/home.html:68 templates/partials/navbar.html:38
 #: templates/search/index.html:24
 msgid "Поиск по архиву"
 msgstr "Search the archive"
 
-#: templates/core/home.html:67 templates/search/index.html:27
+#: templates/core/home.html:71 templates/search/index.html:27
 msgid "Фамилия, команда, турнир"
 msgstr "Last name, team, tournament"
 
-#: templates/core/home.html:70 templates/search/index.html:31
+#: templates/core/home.html:74 templates/search/index.html:31
 msgid "Найти"
 msgstr "Find"
 
-#: templates/core/home.html:78
+#: templates/core/home.html:82
 msgid "команд"
 msgstr "teams"
 
-#: templates/core/home.html:82
+#: templates/core/home.html:86
 msgid "фотографий"
 msgstr "photos"
 
-#: templates/core/home.html:86
+#: templates/core/home.html:90
 msgid "лет в архиве"
 msgstr "years in the archive"
 
-#: templates/core/home.html:112
+#: templates/core/home.html:116
 msgid "Состав по годам, города и история клубов."
 msgstr "Rosters by year, cities and club history."
 
-#: templates/core/home.html:121
+#: templates/core/home.html:125
 msgid "Хронология архива: что происходило в каждом году."
 msgstr "Archive timeline: what happened in each year."
 
-#: templates/core/home.html:129 templates/partials/navbar.html:29
+#: templates/core/home.html:133 templates/partials/navbar.html:30
 #: templates/photos/my_photos.html:162
 msgid "Загрузить фото"
 msgstr "Upload a photo"
 
-#: templates/core/home.html:131
+#: templates/core/home.html:135
 msgid "Оцифруйте снимок из бумажного альбома — архив пополнится."
 msgstr "Digitize a photo from a paper album and the archive will grow."
 
-#: templates/core/home.html:140
+#: templates/core/home.html:145
 msgid "Последние фотографии"
 msgstr "Latest photos"
 
-#: templates/core/home.html:146
+#: templates/core/home.html:151
 msgid "Архив пока пуст"
 msgstr "The archive is empty for now"
 
-#: templates/core/home.html:148
+#: templates/core/home.html:153
 msgid "Фотографии появятся здесь, когда их добавят и опубликуют."
 msgstr "Photos will appear here once they are added and published."
 
@@ -3636,31 +3636,35 @@ msgstr "Not published"
 msgid "Видно только вам и модератору."
 msgstr "Visible only to you and the moderator."
 
-#: templates/partials/navbar.html:3
+#: templates/partials/navbar.html:4
 msgid "Основная навигация"
 msgstr "Main navigation"
 
-#: templates/partials/navbar.html:7
+#: templates/partials/navbar.html:8
 msgid "Показать меню"
 msgstr "Show menu"
 
-#: templates/partials/navbar.html:43
+#: templates/partials/navbar.html:44
 msgid "Искать"
 msgstr "Search"
 
-#: templates/partials/navbar.html:51 templates/partials/navbar.html:53
+#: templates/partials/navbar.html:52 templates/partials/navbar.html:54
 msgid "Переключить тему"
 msgstr "Switch theme"
 
-#: templates/partials/navbar.html:57 templates/partials/navbar.html:59
+#: templates/partials/navbar.html:58 templates/partials/navbar.html:60
 msgid "Оформление: архив / бейсбол"
 msgstr "Style: archive / baseball"
 
-#: templates/partials/navbar.html:66
+#: templates/partials/navbar.html:77 templates/partials/navbar.html:79
+msgid "Язык"
+msgstr "Language"
+
+#: templates/partials/navbar.html:99
 msgid "Меню пользователя"
 msgstr "User menu"
 
-#: templates/partials/navbar.html:84
+#: templates/partials/navbar.html:117
 msgid "Очередь"
 msgstr "Queue"
 

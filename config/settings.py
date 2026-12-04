@@ -67,6 +67,14 @@ CSRF_COOKIE_NAME = cookie_name(
     prod="csrftoken",
     dev="sportmemo_csrftoken",
 )
+# Язык тоже живёт в cookie, и у соседнего проекта на `localhost` она своя:
+# иначе переключение языка в одном проекте меняло бы язык в другом.
+LANGUAGE_COOKIE_NAME = cookie_name(
+    env("LANGUAGE_COOKIE_NAME", default=""),
+    debug=DEBUG,
+    prod="django_language",
+    dev="sportmemo_language",
+)
 
 # --- Приложения ---
 DJANGO_APPS = [

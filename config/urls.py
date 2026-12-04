@@ -41,6 +41,10 @@ urlpatterns = [
         {"sitemaps": SITEMAPS},
         name="django.contrib.sitemaps.views.sitemap",
     ),
+    # Переключатель языка: `set_language` меняет cookie и редиректит назад.
+    # Языковых префиксов в адресах нет, поэтому маршрут стоит отдельно
+    # от `i18n_patterns`, а не оборачивает остальные адреса.
+    path("i18n/", include("django.conf.urls.i18n")),
     path("", include("apps.core.urls")),
     path("", include("apps.catalog.urls")),
     path("", include("apps.photos.urls")),

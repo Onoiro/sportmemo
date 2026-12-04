@@ -1,9 +1,26 @@
 """Вспомогательные функции тестов."""
 
 import io
+import re
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import ExifTags, Image
+
+LANGUAGE_SWITCHER_RE = re.compile(
+    r'<form class="language-switcher".*?</form>', re.DOTALL
+)
+
+
+def without_language_switcher(html):
+    """Убрать из разметки переключатель языка.
+
+    Названия языков пишутся на своём языке: «Русский» стоит и на английской
+    странице, потому что человек ищет свой язык на своём языке, а не на
+    текущем. Проверки «на английской странице нет русского текста» должны
+    смотреть разметку без этого блока — иначе они запрещали бы сам приём.
+    """
+    return LANGUAGE_SWITCHER_RE.sub("", html)
+
 
 # Цвета квадрантов эталонной картинки. Проверка «какой участок вырезан»
 # идёт по ним: сравнивать пиксели проще, чем координаты.
