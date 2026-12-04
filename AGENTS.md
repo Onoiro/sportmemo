@@ -138,12 +138,14 @@ match), then delete with `git branch -D`.
 | 3 | Photo processing: user upload, frame correction, server pipeline, Celery, perceptual hash, duplicate merge | complete (0.23.0) |
 | 4 | Moderation in the public UI and trusted authors: moderator scope by sport, draft queue, reports | complete (0.28.0) |
 | 5 | Mobile PWA, legal layer, deployment, backups, monitoring | in progress (master plan [`plans/mobile-legal-deploy.md`](.koda/plans/mobile-legal-deploy.md)) |
+| 6 | Community contributions: filling empty fields, people on photos, corrections, "help identify" | in progress (master plan [`plans/community-contribution.md`](.koda/plans/community-contribution.md)) |
 
 Details in `.koda/plans/foundation-and-data-model.md` (stage 1),
 `.koda/plans/public-archive.md` (stage 2 master plan),
 `.koda/plans/photo-processing.md` (stage 3 master plan),
 `.koda/plans/moderation-ui.md` (stage 4 master plan),
-`.koda/plans/mobile-legal-deploy.md` (stage 5 master plan) and `.koda/backlog.md`.
+`.koda/plans/mobile-legal-deploy.md` (stage 5 master plan),
+`.koda/plans/community-contribution.md` (stage 6 master plan) and `.koda/backlog.md`.
 
 **Stage 2 is split into 16 sub-stages**, one session each (sub-stage 2.8 is split in two parts:
 2.8a — sign-up, login and password; 2.8b — user profile and menu). A sub-stage plan is created
@@ -187,6 +189,19 @@ when work on it starts (`plans/mobile-legal-deploy-5.N-<name>.md`). Gates: after
 check if the staging server and the current VPS are good enough; after 5.4 — check that a
 restore works; before 5.5 — the data-protection notice is filed and sign-up is closed on
 production; after 5.7 — the neighbouring projects are alive.
+
+**Stage 6 (community contributions) started on 2026-12-03 and runs before production.**
+The master plan is [`plans/community-contribution.md`](.koda/plans/community-contribution.md).
+The principle is asymmetry: **any signed-in user can fill an empty field of a published photo
+right away; changing a filled field stays with the author, a moderator or a trusted author.**
+There are no edit suggestions (`EditSuggestion`) at the start: nobody would approve them,
+and the queue would bring moderators back. A new person created by a regular user is saved
+as `draft` with `first_name_only`, so a minor's last name is not published without a
+moderator's decision. Sub-stages 6.1–6.4 do not change the schema, are tested on the
+staging server and should reach production from day one; 6.5–6.8 follow the first real
+data. A sub-stage plan is created as a separate file when work on it starts
+(`plans/community-contribution-6.N-<name>.md`). Former sub-stage 3.11 ("Do you know who
+this is?") moved into 6.2–6.3.
 
 **Stage 3 decisions that must not be broken:**
 
@@ -326,6 +341,13 @@ constructor". Legal pages and SMTP are stage 5.
   account returns "Удалённый пользователь" (P5-19), and the admin forbids physical
   deletion in favour of the "Анонимизировать аккаунт" action. Next is 5.7
   (production).
+- Stage 6 (0.40.0, 2026-12-03) is approved and starts before production: the
+  master plan is [`plans/community-contribution.md`](.koda/plans/community-contribution.md),
+  sub-stages 6.0–6.8. The core is 6.1 "Add details" (any signed-in user fills
+  empty fields of a published photo) and 6.2 "People on photos" (a new person is
+  saved as `draft` with `first_name_only`). Sub-stages 6.1–6.4 do not change the
+  schema, are tested on the staging server and go before 5.7; 6.5–6.8 follow the
+  first real data. Former sub-stage 3.11 moved into 6.2–6.3.
 - Baseball theme, step 4A (0.38.0): the seam divider is cut from a real photo of
   a baseball (14 px) and the home page is denser, so the tiles stay on the first
   screen. The seam was later removed from markup (2026-12-04), see below.
