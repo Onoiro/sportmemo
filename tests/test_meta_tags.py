@@ -127,14 +127,18 @@ class TestOpenGraph:
         assert meta_content(html, "property", "og:url") == "http://testserver/"
         assert meta_content(html, "name", "twitter:card") == "summary_large_image"
 
-    def test_home_uses_default_image(self, client):
+    def test_home_uses_hero_image(self, client):
+        """Главная отдаёт карточку со стадионом, а не общую заглушку."""
         html = client.get(reverse("core:home")).content.decode()
 
         assert meta_content(html, "property", "og:image") == (
-            "http://testserver/static/img/og-default.png"
+            "http://testserver/static/img/hero-og.jpg"
         )
         assert meta_content(html, "property", "og:image:width") == "1200"
         assert meta_content(html, "property", "og:image:height") == "630"
+        assert "Бейсбольный стадион МГУ" in meta_content(
+            html, "property", "og:image:alt"
+        )
 
     def test_og_locale_matches_language(self, client):
         html = client.get(reverse("core:home")).content.decode()

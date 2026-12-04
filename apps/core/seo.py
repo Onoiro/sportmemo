@@ -17,9 +17,11 @@ from django.utils.translation import gettext_lazy as _
 
 SITE_NAME = "SportMemo"
 DEFAULT_DESCRIPTION = _("Публичный архив спортивных фотографий: команды, события, люди")
-# Заглушка для страниц без своей картинки: списков, годов, главной.
+# Заглушка для страниц без своей картинки: списков, годов, команд без логотипа.
 OG_DEFAULT_IMAGE = "img/og-default.png"
 OG_DEFAULT_IMAGE_SIZE = (1200, 630)
+# Карточка ссылки на главную: кроп hero-кадра со стадионом МГУ.
+HOME_OG_IMAGE = "img/hero-og.jpg"
 DESCRIPTION_LIMIT = 160
 
 # `og:locale` требует полную форму с регионом, а `LANGUAGE_CODE` — короткую.
@@ -94,8 +96,14 @@ def image_meta(request: HttpRequest, image, alt: str = "") -> dict | None:
         return None
 
 
-def _default_image_meta(request: HttpRequest) -> dict:
-    """Заглушка `og:image` для страниц без своей картинки.
+def _static_image_meta(
+    request: HttpRequest,
+    path: str = OG_DEFAULT_IMAGE,
+    *,
+    alt: str = "",
+    size: tuple[int, int] = OG_DEFAULT_IMAGE_SIZE,
+) -> dict:
+    """Картинка из `static`: абсолютный адрес и размеры.
 
     Адрес собирается из `STATIC_URL`, а не через `{% static %}`: тег отдаёт
     имя с хэшем содержимого, и после каждого деплоя адрес картинки менялся бы.
@@ -103,12 +111,10 @@ def _default_image_meta(request: HttpRequest) -> dict:
     сохранённому адресу — стабильный путь работает лучше хэшированного.
     """
     return {
-        "url": absolute(
-            request, f"/{settings.STATIC_URL.lstrip('/')}{OG_DEFAULT_IMAGE}"
-        ),
-        "alt": str(_("архив спортивных фотографий")),
-        "width": OG_DEFAULT_IMAGE_SIZE[0],
-        "height": OG_DEFAULT_IMAGE_SIZE[1],
+        "url": absolute(request, f"/{settings.STATIC_URL.lstrip('/')}{path}"),
+        "alt": str(alt),
+        "width": size[0],
+        "height": size[1],
     }
 
 
@@ -125,6 +131,7 @@ def page_meta(
     description: str = "",
     image=None,
     image_alt: str = "",
+    image_path: str = "",
     og_type: str = "website",
     noindex: bool = False,
     nofollow: bool = False,
@@ -142,6 +149,9 @@ def page_meta(
     («SportMemo — архив спортивных фотографий»), а не в конце.
     `canonical_query` — нормализованные параметры для страниц, которые
     отбрасывают мусор из адреса (списки каталога).
+    `image_path` — картинка из `static` на замену заглушке (главная
+    с hero-кадром). Своя картинка объекта (`image`) важнее: `image_path`
+    работает только когда её нет.
     """
     if not title:
         title = SITE_NAME
@@ -155,9 +165,13 @@ def page_meta(
     if is_paginated_beyond_first(request):
         noindex = True
 
-    image_data = image_meta(request, image, alt=image_alt) or _default_image_meta(
-        request
-    )
+    image_data = image_meta(request, image, alt=image_alt)
+    if image_data is None:
+        image_data = _static_image_meta(
+            request,
+            image_path or OG_DEFAULT_IMAGE,
+            alt=image_alt or _("архив спортивных фотографий"),
+        )
 
     return {
         "title": title,

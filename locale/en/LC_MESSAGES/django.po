@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 00:18+0300\n"
+"POT-Creation-Date: 2026-12-03 23:16+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -58,12 +58,12 @@ msgid_plural "%(count)d аккаунтов анонимизировано."
 msgstr[0] "%(count)d account anonymized."
 msgstr[1] "%(count)d accounts anonymized."
 
-#: apps/accounts/consents.py:44 apps/core/views.py:173
+#: apps/accounts/consents.py:44 apps/core/views.py:175
 #: templates/core/terms.html:18 templates/partials/footer.html:32
 msgid "Пользовательское соглашение"
 msgstr "Terms of use"
 
-#: apps/accounts/consents.py:51 apps/core/views.py:159
+#: apps/accounts/consents.py:51 apps/core/views.py:161
 #: templates/core/privacy.html:15 templates/partials/footer.html:29
 msgid "Политика конфиденциальности"
 msgstr "Privacy policy"
@@ -223,8 +223,8 @@ msgstr "Profile updated"
 #: apps/catalog/views.py:460 apps/catalog/views.py:524
 #: apps/catalog/views.py:566 apps/catalog/views.py:597
 #: apps/catalog/views.py:661 apps/catalog/views.py:703
-#: apps/catalog/views.py:730 apps/core/views.py:123 apps/core/views.py:146
-#: apps/core/views.py:219 apps/core/views.py:268 apps/moderation/views.py:142
+#: apps/catalog/views.py:730 apps/core/views.py:125 apps/core/views.py:148
+#: apps/core/views.py:221 apps/core/views.py:270 apps/moderation/views.py:142
 #: apps/moderation/views.py:189 apps/moderation/views.py:346
 #: apps/moderation/views.py:475 apps/photos/views.py:171
 #: apps/photos/views.py:245 apps/photos/views.py:378 apps/photos/views.py:423
@@ -750,7 +750,7 @@ msgstr "Teams"
 #: apps/catalog/views.py:237 apps/catalog/views.py:245
 #: apps/catalog/views.py:349 apps/catalog/views.py:525
 #: apps/catalog/views.py:567 apps/search/services.py:103
-#: templates/catalog/team_list.html:11 templates/core/home.html:59
+#: templates/catalog/team_list.html:11 templates/core/home.html:110
 #: templates/partials/footer.html:12 templates/partials/navbar.html:14
 msgid "Команды"
 msgstr "Teams"
@@ -1183,17 +1183,21 @@ msgstr "Photo"
 msgid "Публичный архив спортивных фотографий: команды, события, люди"
 msgstr "A public archive of sports photos: teams, events, people"
 
-#: apps/core/seo.py:109
+#: apps/core/seo.py:173
 msgid "архив спортивных фотографий"
 msgstr "sports photo archive"
 
-#: apps/core/views.py:116 apps/core/views.py:124
+#: apps/core/views.py:99 templates/core/home.html:34
+msgid "Бейсбольный стадион МГУ в Москве"
+msgstr "MSU baseball stadium in Moscow"
+
+#: apps/core/views.py:118 apps/core/views.py:126
 #: templates/account/signup_closed.html:15 templates/core/rules.html:13
 #: templates/partials/footer.html:22
 msgid "Правила сервиса"
 msgstr "Service rules"
 
-#: apps/core/views.py:118
+#: apps/core/views.py:120
 msgid ""
 "Что публикует SportMemo, чего в архиве не будет и как сообщить об ошибке или "
 "нарушении прав."
@@ -1201,7 +1205,7 @@ msgstr ""
 "What SportMemo publishes, what will not be in the archive, and how to report "
 "an error or a rights violation."
 
-#: apps/core/views.py:161 templates/core/privacy.html:18
+#: apps/core/views.py:163 templates/core/privacy.html:18
 msgid ""
 "Как SportMemo обрабатывает персональные данные, зачем они нужны и что вы "
 "можете потребовать."
@@ -1209,7 +1213,7 @@ msgstr ""
 "How SportMemo processes personal data, why it needs it and what you can "
 "request."
 
-#: apps/core/views.py:175 templates/core/terms.html:21
+#: apps/core/views.py:177 templates/core/terms.html:21
 msgid ""
 "Правила пользования SportMemo: что можно загружать, какие права вы передаёте "
 "и как принимаются решения."
@@ -1217,12 +1221,12 @@ msgstr ""
 "SportMemo rules: what you can upload, what rights you grant and how "
 "decisions are made."
 
-#: apps/core/views.py:187 templates/core/data_deletion.html:10
+#: apps/core/views.py:189 templates/core/data_deletion.html:10
 #: templates/partials/footer.html:35
 msgid "Удаление данных"
 msgstr "Data deletion"
 
-#: apps/core/views.py:189 templates/core/data_deletion.html:13
+#: apps/core/views.py:191 templates/core/data_deletion.html:13
 msgid ""
 "Что происходит с данными после удаления аккаунта и как потребовать удаления "
 "конкретного снимка или имени."
@@ -1230,23 +1234,23 @@ msgstr ""
 "What happens to your data after account deletion and how to ask for a photo "
 "or a name to be removed."
 
-#: apps/core/views.py:213 apps/core/views.py:220 apps/core/views.py:269
-#: apps/photos/views.py:517 templates/core/home.html:68
+#: apps/core/views.py:215 apps/core/views.py:222 apps/core/views.py:271
+#: apps/photos/views.py:517 templates/core/home.html:119
 #: templates/core/year_list.html:11 templates/partials/footer.html:14
 #: templates/partials/navbar.html:20
 msgid "Годы"
 msgstr "Years"
 
-#: apps/core/views.py:215
+#: apps/core/views.py:217
 msgid "Хронология архива SportMemo: годы и фотографии каждого года."
 msgstr "The SportMemo archive timeline: years and the photos of each year."
 
-#: apps/core/views.py:263 apps/core/views.py:270 apps/photos/views.py:520
+#: apps/core/views.py:265 apps/core/views.py:272 apps/photos/views.py:520
 #, python-format
 msgid "%(year)s год"
 msgstr "%(year)s"
 
-#: apps/core/views.py:264
+#: apps/core/views.py:266
 #, python-format
 msgid "Фотографии %(year)s года в архиве SportMemo."
 msgstr "Photos from %(year)s in the SportMemo archive."
@@ -3179,7 +3183,11 @@ msgstr ""
 msgid "Войти и написать"
 msgstr "Log in and write"
 
-#: templates/core/home.html:9
+#: templates/core/home.html:52
+msgid "Бейсбольный стадион МГУ в Москве вечером"
+msgstr "MSU baseball stadium in Moscow at night"
+
+#: templates/core/home.html:59
 msgid ""
 "Архив спортивных фотографий: команды, турниры и люди. Бейсбол в России — от "
 "дворовых секций до ветеранских встреч."
@@ -3187,57 +3195,57 @@ msgstr ""
 "An archive of sports photos: teams, tournaments and people. Baseball in "
 "Russia — from yard teams to veteran games."
 
-#: templates/core/home.html:14 templates/partials/navbar.html:37
+#: templates/core/home.html:64 templates/partials/navbar.html:37
 #: templates/search/index.html:24
 msgid "Поиск по архиву"
 msgstr "Search the archive"
 
-#: templates/core/home.html:17 templates/search/index.html:27
+#: templates/core/home.html:67 templates/search/index.html:27
 msgid "Фамилия, команда, турнир"
 msgstr "Last name, team, tournament"
 
-#: templates/core/home.html:20 templates/search/index.html:31
+#: templates/core/home.html:70 templates/search/index.html:31
 msgid "Найти"
 msgstr "Find"
 
-#: templates/core/home.html:28
+#: templates/core/home.html:78
 msgid "команд"
 msgstr "teams"
 
-#: templates/core/home.html:32
+#: templates/core/home.html:82
 msgid "фотографий"
 msgstr "photos"
 
-#: templates/core/home.html:36
+#: templates/core/home.html:86
 msgid "лет в архиве"
 msgstr "years in the archive"
 
-#: templates/core/home.html:61
+#: templates/core/home.html:112
 msgid "Состав по годам, города и история клубов."
 msgstr "Rosters by year, cities and club history."
 
-#: templates/core/home.html:70
+#: templates/core/home.html:121
 msgid "Хронология архива: что происходило в каждом году."
 msgstr "Archive timeline: what happened in each year."
 
-#: templates/core/home.html:78 templates/partials/navbar.html:29
+#: templates/core/home.html:129 templates/partials/navbar.html:29
 #: templates/photos/my_photos.html:162
 msgid "Загрузить фото"
 msgstr "Upload a photo"
 
-#: templates/core/home.html:80
+#: templates/core/home.html:131
 msgid "Оцифруйте снимок из бумажного альбома — архив пополнится."
 msgstr "Digitize a photo from a paper album and the archive will grow."
 
-#: templates/core/home.html:89
+#: templates/core/home.html:140
 msgid "Последние фотографии"
 msgstr "Latest photos"
 
-#: templates/core/home.html:95
+#: templates/core/home.html:146
 msgid "Архив пока пуст"
 msgstr "The archive is empty for now"
 
-#: templates/core/home.html:97
+#: templates/core/home.html:148
 msgid "Фотографии появятся здесь, когда их добавят и опубликуют."
 msgstr "Photos will appear here once they are added and published."
 

@@ -12,7 +12,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from apps.core.schema import compact, website_schema
-from apps.core.seo import SITE_NAME, page_meta
+from apps.core.seo import HOME_OG_IMAGE, SITE_NAME, page_meta
 from apps.core.shortcuts import (
     PHOTO_ORDERING,
     PHOTO_PAGE_SIZE,
@@ -95,6 +95,8 @@ def home(request):
             request,
             title=f"{SITE_NAME} — {_('архив спортивных фотографий')}",
             append_site_name=False,
+            image_path=HOME_OG_IMAGE,
+            image_alt=_("Бейсбольный стадион МГУ в Москве"),
         ),
         "jsonld_blocks": compact(website_schema(request)),
     }

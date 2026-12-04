@@ -202,6 +202,13 @@ html[data-bs-theme="dark"] {
     margin: 0 auto;
 }
 
+/* Фото верхней сцены главной — только бейсбольная тема. В сепии блок
+ * скрыт, и картинки не скачиваются: у них `loading="lazy"`, а у скрытого
+ * элемента нет места в раскладке. */
+.home-stage__media {
+    display: none;
+}
+
 .archive-stats {
     display: flex;
     flex-wrap: wrap;

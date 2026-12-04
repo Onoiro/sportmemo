@@ -4,7 +4,10 @@
 чаще, чем смысл страницы.
 """
 
+from pathlib import Path
+
 import pytest
+from django.conf import settings
 from django.contrib.sites.models import Site
 from django.urls import reverse
 
@@ -103,6 +106,75 @@ class TestHome:
         assert reverse("search:index") in html
         assert reverse("catalog:team_list") in html
         assert reverse("core:year_list") in html
+
+
+class TestHomeHero:
+    """Сцена главной: фото стадиона под hero, швом и плитками.
+
+    Тему переключает кнопка (`data-bs-theme`), поэтому день и ночь —
+    два `<picture>`, а не `prefers-color-scheme`. Оба кадра с `srcset`,
+    иначе мобильный получил бы десктопный файл.
+    """
+
+    def test_day_and_night_frames_are_present(self, client):
+        html = client.get(reverse("core:home")).content.decode()
+
+        assert "home-stage__photo--day" in html
+        assert "home-stage__photo--night" in html
+        assert "hero-day-960.webp" in html
+        assert "hero-night-960.webp" in html
+
+    def test_photo_covers_hero_and_tiles(self, client):
+        """Фото — фон всей сцены, а не только заголовка.
+
+        Иначе кадр обрезался по небу и мачтам, и поля стадиона не было
+        видно. Проверяем порядок: сцена открывается раньше плиток.
+        """
+        html = client.get(reverse("core:home")).content.decode()
+
+        assert html.index('class="home-stage"') < html.index("home-stage__media")
+        assert html.index("home-stage__media") < html.index('class="entry-tiles"')
+
+    def test_images_have_srcset_and_sizes(self, client):
+        html = client.get(reverse("core:home")).content.decode()
+
+        assert "hero-day-640.webp 640w" in html
+        assert "hero-day-1576.webp 1576w" in html
+        assert "hero-day-1200.avif" in html
+        assert 'sizes="(min-width: 1320px) 1320px, 100vw"' in html
+
+    def test_image_has_alt_and_dimensions(self, client):
+        html = client.get(reverse("core:home")).content.decode()
+
+        assert "Бейсбольный стадион МГУ в Москве" in html
+        assert 'width="1576" height="998"' in html
+
+    def test_images_are_lazy(self, client):
+        """Lazy не даёт скачать кадр в сепии, где сцена скрыта.
+
+        Фото — фон, а не контент: `fetchpriority` на lazy-картинке
+        не действует, а `eager` тянул бы десятки килобайт в сепии,
+        где фотографии нет вовсе.
+        """
+        html = client.get(reverse("core:home")).content.decode()
+
+        assert html.count('loading="lazy"') >= 2
+        assert "fetchpriority" not in html
+
+    def test_theme_selectors_target_the_same_html_element(self):
+        """`theme-baseball` висит на `<html>`, а не внутри него.
+
+        Селектор `html[data-bs-theme="light"] .theme-baseball` (с пробелом)
+        не совпадает ни с чем: день и ночь показывались одновременно,
+        и поверх дневного кадра оставался ночной. Ошибка уже случалась,
+        поэтому проверяем слитную запись.
+        """
+        css = (Path(settings.BASE_DIR) / "static/css/theme-baseball.css").read_text()
+
+        assert 'html[data-bs-theme="light"].theme-baseball' in css
+        assert 'html[data-bs-theme="dark"].theme-baseball' in css
+        assert 'html[data-bs-theme="light"] .theme-baseball' not in css
+        assert 'html[data-bs-theme="dark"] .theme-baseball' not in css
 
 
 class TestBaseTemplate:

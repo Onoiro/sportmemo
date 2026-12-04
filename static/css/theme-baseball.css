@@ -14,14 +14,18 @@
 /* --- Дневной матч --- */
 
 html[data-bs-theme="light"].theme-baseball {
-    --bs-body-bg: #f4efe2;
-    --bs-body-color: #23291f;
+    /* Светлый матч отличается от сепии не только акцентами, но и фоном:
+       у сепии тёплая бумага (#f6f1e7), здесь — прохладный светлый газон.
+       Без этого переключение оформления почти не читалось: фон, текст
+       и границы были одного оттенка, а разницу давали только кнопки. */
+    --bs-body-bg: #eef2e6;
+    --bs-body-color: #1f2a1c;
     --bs-emphasis-color: #141a12;
-    --bs-secondary-color: #5a5f50;
-    --bs-secondary-bg: #eae4d3;
-    --bs-tertiary-bg: #e0d8c4;
-    --bs-border-color: #cfc6ae;
-    --bs-border-color-translucent: rgba(35, 41, 31, 0.15);
+    --bs-secondary-color: #55604c;
+    --bs-secondary-bg: #e5ebda;
+    --bs-tertiary-bg: #dae2cd;
+    --bs-border-color: #c6d2b6;
+    --bs-border-color-translucent: rgba(31, 42, 28, 0.15);
     --bs-heading-color: #2f4a38;
     --bs-link-color: #7a2a2f;
     --bs-link-hover-color: #5c1e22;
@@ -39,9 +43,9 @@ html[data-bs-theme="light"].theme-baseball {
     --bs-danger-bg-subtle: #f2ddd3;
     --bs-danger-border-subtle: #d9b3a2;
     --bs-danger-text-emphasis: #6f2b17;
-    --sm-photo-bg: #fbf7ec;
-    --sm-photo-border: #ddd4bf;
-    --sm-photo-shadow: 0 1px 2px rgba(35, 41, 31, 0.12);
+    --sm-photo-bg: #f8fbf2;
+    --sm-photo-border: #d5dfc7;
+    --sm-photo-shadow: 0 1px 2px rgba(31, 42, 28, 0.12);
     --sm-stitch: #b3262e;
     --sm-dirt: #b08d63;
     --sm-dirt-light: #d9c6a4;
@@ -157,6 +161,10 @@ html.theme-baseball .btn-danger {
  */
 
 /* Шов-разделитель — тайл с настоящего фото мяча, а не нарисованная маска.
+ *
+ * **В разметке сейчас не используется:** владелец счёл его чужеродным
+ * на главной с фото стадиона (2026-12-04). Правило и тайлы оставлены,
+ * чтобы поставить шов в другом месте, если найдётся подходящее.
  *
  * Файл `static/img/seam-tile.png` хранится в 2x (370×80), чтобы на retina
  * шов не мылился. Высота задаётся переменной `--sm-seam-height`: при 14 px
@@ -302,28 +310,109 @@ html[data-bs-theme="dark"].theme-baseball .stitch-divider {
     }
 }
 
-/* --- Плотность главной ---
+/* --- Сцена главной: фото стадиона под hero, швом и плитками ---
  *
- * Табло с тремя числами высокое, а под ним ещё шов и отступ плиток.
- * На телефоне плитки Teams и Years уезжали ниже первого экрана, поэтому
- * в бейсбольной теме вертикальные поля главной ужаты. Сепия не меняется:
- * правила действуют только под .theme-baseball.
+ * Фото покрывает весь верхний блок, а не только заголовок: под заголовком
+ * в кадре оставались небо и мачты, а поле стадиона срезалось. Высоту
+ * по-прежнему задаёт содержимое, поэтому сцена не растягивается на весь
+ * экран и не ломает плотность, принятую на шаге A.
  */
 
+.theme-baseball .home-stage {
+    position: relative;
+    overflow: hidden;
+    padding: 0 1.25rem 1.25rem;
+    border-radius: calc(var(--sm-radius) + 4px);
+    background-color: #171a12;
+    color: #fffdf8;
+}
+
+/* Всё, кроме фона, лежит выше фотографии. */
+.theme-baseball .home-stage > :not(.home-stage__media) {
+    position: relative;
+    z-index: 1;
+}
+
+.theme-baseball .home-stage__media {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+}
+
+.theme-baseball .home-stage__photo {
+    position: absolute;
+    inset: 0;
+}
+
+.theme-baseball .home-stage__photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    /* Не центр: кадр выше блока, и центр оставил бы небо и шпиль,
+       срезав поле. 55% опускает окно к газону, но не срезает шпиль. */
+    object-position: center 55%;
+}
+
+/* День и ночь — два кадра, показывается один. Селектор обязан стоять
+ * без пробела: `theme-baseball` висит на том же `<html>`, а не внутри. */
+html[data-bs-theme="light"].theme-baseball .home-stage__photo--night,
+html[data-bs-theme="dark"].theme-baseball .home-stage__photo--day {
+    display: none;
+}
+
+/* Затемнение разное для дня и ночи: дневное небо светлое (183/255),
+ * и без него контраст заголовка зависел бы от облаков, но сильная
+ * заливка превращает день в ночь. Ночью кадр сам тёмный, и градиент
+ * только держит плитки читаемыми. */
+.theme-baseball .home-stage__media::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        180deg,
+        rgba(23, 26, 18, 0.55) 0%,
+        rgba(23, 26, 18, 0.3) 45%,
+        rgba(23, 26, 18, 0.12) 72%,
+        rgba(23, 26, 18, 0.35) 100%
+    );
+}
+
+html[data-bs-theme="dark"].theme-baseball .home-stage__media::after {
+    background: linear-gradient(
+        180deg,
+        rgba(23, 26, 18, 0.6) 0%,
+        rgba(23, 26, 18, 0.35) 45%,
+        rgba(23, 26, 18, 0.2) 72%,
+        rgba(23, 26, 18, 0.45) 100%
+    );
+}
+
 .theme-baseball .home-hero {
-    padding: 1.25rem 0 0.75rem;
+    padding: 2.25rem 0 1.5rem;
 }
 
 .theme-baseball .home-hero__title {
     margin-bottom: 0.375rem;
+    color: #fffdf8;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
 .theme-baseball .home-hero__lead {
     margin-bottom: 0.875rem;
+    color: rgba(255, 253, 248, 0.92);
 }
 
-.theme-baseball .entry-tiles {
-    margin: 0.75rem 0 1.75rem;
+/* Плитки стоят на фото, а не на странице: отступ снизу держит сцена,
+ * иначе между последней плиткой и краем карточки была бы пустая полоса. */
+.theme-baseball .home-stage .entry-tiles {
+    margin: 0.75rem 0 0.25rem;
+}
+
+/* Сцена — тёмная карточка: без отступа заголовок «Последние фотографии»
+ * прилипал к её нижнему краю. */
+.theme-baseball .home-latest {
+    margin-top: 1.75rem;
 }
 
 /* --- Табло статистики на главной ---
@@ -371,8 +460,18 @@ html[data-bs-theme="dark"].theme-baseball .stitch-divider {
  * вдвое выше, и плитки Teams и Years уходили за первый экран. Ужимаем
  * «окна» и промежутки, чтобы все три числа встали в один ряд. */
 @media (max-width: 575.98px) {
+    .theme-baseball .home-stage {
+        padding: 0 0.875rem 1rem;
+    }
+
+    /* На узком кадре центр оставляет только газон: здание стоит слева,
+       а кадр режется по ширине сильнее, чем по высоте. */
+    .theme-baseball .home-stage__photo img {
+        object-position: 28% 55%;
+    }
+
     .theme-baseball .home-hero {
-        padding: 1rem 0 0.5rem;
+        padding: 1.5rem 0 1rem;
     }
 
     .theme-baseball .home-hero__title {
@@ -383,7 +482,7 @@ html[data-bs-theme="dark"].theme-baseball .stitch-divider {
         margin-bottom: 0.75rem;
     }
 
-    .theme-baseball .entry-tiles {
+    .theme-baseball .home-stage .entry-tiles {
         margin-top: 0.5rem;
     }
 

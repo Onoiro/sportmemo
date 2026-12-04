@@ -1,89 +1,144 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block content %}
 <div class="container">
-    <section class="home-hero">
-        <h1 class="home-hero__title">{{ SPORTMEMO_SITE_NAME }}</h1>
-        <p class="home-hero__lead">
-            {% trans "Архив спортивных фотографий: команды, турниры и люди. Бейсбол в России — от дворовых секций до ветеранских встреч." %}
-        </p>
+    {% comment %}
+    Верхний блок главной — одна «сцена»: фото стадиона лежит фоном под
+    hero, швом и плитками, а не только под заголовком. Иначе кадр
+    обрезался по небу и мачтам, и самого поля не было видно. Высоту
+    по-прежнему задаёт содержимое, поэтому блок не растягивается
+    на весь экран.
 
-        <form class="home-hero__search" role="search" method="get"
-              action="{% url 'search:index' %}">
-            <label class="visually-hidden" for="home-search">{% trans "Поиск по архиву" %}</label>
-            <div class="input-group">
-                <input class="form-control" type="search" id="home-search" name="q"
-                       placeholder="{% trans "Фамилия, команда, турнир" %}" autocomplete="off">
-                <button class="btn btn-primary" type="submit">
-                    <i class="bi bi-search" aria-hidden="true"></i>
-                    <span class="ms-1">{% trans "Найти" %}</span>
-                </button>
-            </div>
-        </form>
+    Фото — только бейсбольная тема: в сепии `home-stage__media` скрыт,
+    и `loading="lazy"` не даёт браузеру скачать картинки. День и ночь —
+    два <picture>, потому что тему переключает кнопка (data-bs-theme),
+    а не системная настройка: `prefers-color-scheme` здесь не подходит.
+    {% endcomment %}
+    <section class="home-stage">
+        <div class="home-stage__media">
+            <picture class="home-stage__photo home-stage__photo--day">
+                <source type="image/avif"
+                        sizes="(min-width: 1320px) 1320px, 100vw"
+                        srcset="{% static 'img/hero/hero-day-640.avif' %} 640w,
+                                {% static 'img/hero/hero-day-960.avif' %} 960w,
+                                {% static 'img/hero/hero-day-1200.avif' %} 1200w,
+                                {% static 'img/hero/hero-day-1440.avif' %} 1440w,
+                                {% static 'img/hero/hero-day-1576.avif' %} 1576w">
+                <img src="{% static 'img/hero/hero-day-960.webp' %}"
+                     srcset="{% static 'img/hero/hero-day-640.webp' %} 640w,
+                             {% static 'img/hero/hero-day-960.webp' %} 960w,
+                             {% static 'img/hero/hero-day-1200.webp' %} 1200w,
+                             {% static 'img/hero/hero-day-1440.webp' %} 1440w,
+                             {% static 'img/hero/hero-day-1576.webp' %} 1576w"
+                     sizes="(min-width: 1320px) 1320px, 100vw"
+                     width="1576" height="998" loading="lazy" decoding="async"
+                     alt="{% trans "Бейсбольный стадион МГУ в Москве" %}">
+            </picture>
+            <picture class="home-stage__photo home-stage__photo--night">
+                <source type="image/avif"
+                        sizes="(min-width: 1320px) 1320px, 100vw"
+                        srcset="{% static 'img/hero/hero-night-640.avif' %} 640w,
+                                {% static 'img/hero/hero-night-960.avif' %} 960w,
+                                {% static 'img/hero/hero-night-1200.avif' %} 1200w,
+                                {% static 'img/hero/hero-night-1440.avif' %} 1440w,
+                                {% static 'img/hero/hero-night-1576.avif' %} 1576w">
+                <img src="{% static 'img/hero/hero-night-960.webp' %}"
+                     srcset="{% static 'img/hero/hero-night-640.webp' %} 640w,
+                             {% static 'img/hero/hero-night-960.webp' %} 960w,
+                             {% static 'img/hero/hero-night-1200.webp' %} 1200w,
+                             {% static 'img/hero/hero-night-1440.webp' %} 1440w,
+                             {% static 'img/hero/hero-night-1576.webp' %} 1576w"
+                     sizes="(min-width: 1320px) 1320px, 100vw"
+                     width="1576" height="998" loading="lazy" decoding="async"
+                     alt="{% trans "Бейсбольный стадион МГУ в Москве вечером" %}">
+            </picture>
+        </div>
 
-        <div class="archive-stats" data-scoreboard>
-            <div class="archive-stats__item">
-                <div class="archive-stats__value">{{ stats.teams }}</div>
-                <div class="archive-stats__label">{% trans "команд" %}</div>
-            </div>
-            <div class="archive-stats__item">
-                <div class="archive-stats__value">{{ stats.photos }}</div>
-                <div class="archive-stats__label">{% trans "фотографий" %}</div>
-            </div>
-            <div class="archive-stats__item">
-                <div class="archive-stats__value">{{ stats.years }}</div>
-                <div class="archive-stats__label">{% trans "лет в архиве" %}</div>
+        <div class="home-hero">
+            <div class="home-hero__content">
+                <h1 class="home-hero__title">{{ SPORTMEMO_SITE_NAME }}</h1>
+                <p class="home-hero__lead">
+                    {% trans "Архив спортивных фотографий: команды, турниры и люди. Бейсбол в России — от дворовых секций до ветеранских встреч." %}
+                </p>
+
+                <form class="home-hero__search" role="search" method="get"
+                      action="{% url 'search:index' %}">
+                    <label class="visually-hidden" for="home-search">{% trans "Поиск по архиву" %}</label>
+                    <div class="input-group">
+                        <input class="form-control" type="search" id="home-search" name="q"
+                               placeholder="{% trans "Фамилия, команда, турнир" %}" autocomplete="off">
+                        <button class="btn btn-primary" type="submit">
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                            <span class="ms-1">{% trans "Найти" %}</span>
+                        </button>
+                    </div>
+                </form>
+
+                <div class="archive-stats" data-scoreboard>
+                    <div class="archive-stats__item">
+                        <div class="archive-stats__value">{{ stats.teams }}</div>
+                        <div class="archive-stats__label">{% trans "команд" %}</div>
+                    </div>
+                    <div class="archive-stats__item">
+                        <div class="archive-stats__value">{{ stats.photos }}</div>
+                        <div class="archive-stats__label">{% trans "фотографий" %}</div>
+                    </div>
+                    <div class="archive-stats__item">
+                        <div class="archive-stats__value">{{ stats.years }}</div>
+                        <div class="archive-stats__label">{% trans "лет в архиве" %}</div>
+                    </div>
+                </div>
             </div>
         </div>
-    </section>
 
-    {% comment %}
-    Шов-разделитель виден только в бейсбольной теме: в сепии его нет,
-    и блок плиток начинается как раньше.
-    {% endcomment %}
-    <hr class="stitch-divider">
-
-    <section class="entry-tiles">
         {% comment %}
-        Вошедшему видна третья плитка — «Загрузить фото», поэтому ширина
-        плиток зависит от их числа: три по половине экрана оставили бы
-        пустую половину ряда.
+        Шов-разделитель намеренно не выводится: на фоне фото стадиона он
+        читался как чужеродная полоса. Класс и тайлы остались в CSS —
+        их можно поставить в другом месте.
         {% endcomment %}
-        <div class="row g-3">
-            <div class="col-12 {% if user.is_authenticated %}col-md-4{% else %}col-md-6{% endif %}">
-                <a class="entry-tile" href="{% url 'catalog:team_list' %}">
-                    <i class="bi bi-people entry-tile__icon" aria-hidden="true"></i>
-                    <p class="entry-tile__title">{% trans "Команды" %}</p>
-                    <p class="entry-tile__text">
-                        {% trans "Состав по годам, города и история клубов." %}
-                    </p>
-                </a>
-            </div>
-            <div class="col-12 {% if user.is_authenticated %}col-md-4{% else %}col-md-6{% endif %}">
-                <a class="entry-tile" href="{% url 'core:year_list' %}">
-                    <i class="bi bi-calendar3 entry-tile__icon" aria-hidden="true"></i>
-                    <p class="entry-tile__title">{% trans "Годы" %}</p>
-                    <p class="entry-tile__text">
-                        {% trans "Хронология архива: что происходило в каждом году." %}
-                    </p>
-                </a>
-            </div>
-            {% if user.is_authenticated %}
-                <div class="col-12 col-md-4">
-                    <a class="entry-tile" href="{% url 'photos:photo_upload' %}">
-                        <i class="bi bi-cloud-arrow-up entry-tile__icon" aria-hidden="true"></i>
-                        <p class="entry-tile__title">{% trans "Загрузить фото" %}</p>
+
+        <section class="entry-tiles">
+            {% comment %}
+            Вошедшему видна третья плитка — «Загрузить фото», поэтому ширина
+            плиток зависит от их числа: три по половине экрана оставили бы
+            пустую половину ряда.
+            {% endcomment %}
+            <div class="row g-3">
+                <div class="col-12 {% if user.is_authenticated %}col-md-4{% else %}col-md-6{% endif %}">
+                    <a class="entry-tile" href="{% url 'catalog:team_list' %}">
+                        <i class="bi bi-people entry-tile__icon" aria-hidden="true"></i>
+                        <p class="entry-tile__title">{% trans "Команды" %}</p>
                         <p class="entry-tile__text">
-                            {% trans "Оцифруйте снимок из бумажного альбома — архив пополнится." %}
+                            {% trans "Состав по годам, города и история клубов." %}
                         </p>
                     </a>
                 </div>
-            {% endif %}
-        </div>
+                <div class="col-12 {% if user.is_authenticated %}col-md-4{% else %}col-md-6{% endif %}">
+                    <a class="entry-tile" href="{% url 'core:year_list' %}">
+                        <i class="bi bi-calendar3 entry-tile__icon" aria-hidden="true"></i>
+                        <p class="entry-tile__title">{% trans "Годы" %}</p>
+                        <p class="entry-tile__text">
+                            {% trans "Хронология архива: что происходило в каждом году." %}
+                        </p>
+                    </a>
+                </div>
+                {% if user.is_authenticated %}
+                    <div class="col-12 col-md-4">
+                        <a class="entry-tile" href="{% url 'photos:photo_upload' %}">
+                            <i class="bi bi-cloud-arrow-up entry-tile__icon" aria-hidden="true"></i>
+                            <p class="entry-tile__title">{% trans "Загрузить фото" %}</p>
+                            <p class="entry-tile__text">
+                                {% trans "Оцифруйте снимок из бумажного альбома — архив пополнится." %}
+                            </p>
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </section>
     </section>
 
-    <section class="mb-5">
+    <section class="home-latest mb-5">
         <h2 class="h4 mb-3">{% trans "Последние фотографии" %}</h2>
         {% if latest_photos %}
             {% include "photos/partials/grid.html" with photos=latest_photos %}

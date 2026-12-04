@@ -328,9 +328,13 @@ constructor". Legal pages and SMTP are stage 5.
   (production).
 - Baseball theme, step 4A (0.38.0): the seam divider is cut from a real photo of
   a baseball (14 px) and the home page is denser, so the tiles stay on the first
-  screen. Steps B–D of
-  [`plans/baseball-theme-4-hero-language.md`](.koda/plans/baseball-theme-4-hero-language.md)
-  (ball spinner, hero, language switch) are not started.
+  screen. The seam was later removed from markup (2026-12-04), see below.
+  Step 4C (0.39.0): the top of the home page is a "stage" with a stadium
+  photo behind the hero and the tiles; day and night are separate
+  frames, and the home `og:image` is a crop of the day frame. The owner confirmed
+  the photo rights (it is not a RIA Novosti shot). Step B (ball spinner) is
+  postponed by the owner, step D (language switch) is not started — see
+  [`plans/baseball-theme-4-hero-language.md`](.koda/plans/baseball-theme-4-hero-language.md).
 
 ### Public UI
 
@@ -351,9 +355,27 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   `<hr class="stitch-divider">` is a tile cut from a real photo of a baseball
   (`static/img/seam-tile{,-night}.png`, 2x, six periods); its height comes from
   `--sm-seam-height: 14px` and the width is recalculated. Drawn masks were rejected by
-  the owner. The seam is hidden in sepia. The home page is denser in the baseball theme
-  (`home-hero`, `archive-stats`, `entry-tiles`): otherwise the scoreboard and the seam
-  pushed the Teams and Years tiles below the first phone screen.
+  the owner. **Since 2026-12-04 the seam is not rendered in markup:** on the stadium
+  photo it read as a foreign stripe. The rule and tiles stay in the code for another
+  place. The home page is denser in the baseball theme
+  (`home-hero`, `archive-stats`, `entry-tiles`): otherwise the scoreboard and the
+  spacing pushed the Teams and Years tiles below the first phone screen.
+- The light baseball theme differs from sepia by its background, not only by accents:
+  sepia has warm paper `#f6f1e7`, baseball has cool grass `#eef2e6` with green
+  surfaces and borders. Without this the style switch was almost invisible
+  (found by the owner on 2026-12-04). AA contrasts: text 13.1, secondary 5.8,
+  link 8.4, button text 5.9.
+- The top of the home page in the baseball theme is a "stage" (`.home-stage`): the
+  stadium photo sits behind the hero and the tiles, not only behind the heading
+  (otherwise the frame showed sky and masts only). Content still sets the height.
+  Day and night are two `<picture>` elements, and visibility is decided by
+  `html[data-bs-theme="light"].theme-baseball` with a **joined** selector:
+  `theme-baseball` sits on the same `<html>`, so the variant with a space matches
+  nothing (day and night showed at once — the bug already happened and a test guards
+  it). In sepia the stage is hidden and the lazy images are not downloaded. Derived
+  files live in `static/img/hero/hero-{day,night}-{640…1576}.{avif,webp}`; the home
+  `og:image` is `static/img/hero-og.jpg` set through `page_meta(image_path=...)`,
+  and an object's own image still wins.
 - Progressive enhancement: `static/js/gallery.js` and `static/js/comments.js` add `aria-busy`
   and live-region messages. Without JavaScript the "show more" button stays a plain link
   `?page=N`, and the comment form is sent as a plain POST with a redirect back.
