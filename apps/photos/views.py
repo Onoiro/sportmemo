@@ -29,9 +29,11 @@ from apps.core.shortcuts import (
 )
 from apps.moderation.services import initial_status_for
 from apps.photos import cabinet, people, services
+from apps.photos.completeness import is_incomplete
 from apps.photos.exif import taken_year
 from apps.photos.forms import (
     PersonCreateForm,
+    PhotoContributeForm,
     PhotoDetailsForm,
     PhotoFileForm,
     PhotoPersonForm,
@@ -71,29 +73,26 @@ def _create_photo(form, user, sport):
     return photo
 
 
-def _photo_edit_initial(request, photo):
-    """Начальные значения второго шага: год из EXIF, источник, привязки.
+def _exif_year_initial(photo):
+    """Год из файла как подсказка формы, а не запись в базу.
 
-    Год из файла — только подсказка (решение 2.6 мастер-плана): он попадает
-    в поле, а не в базу, и человек его подтверждает или исправляет.
+    Решение 2.6 мастер-плана: EXIF может принадлежать сканеру или цифровой
+    камере, поэтому человек подтверждает год или исправляет его.
+    """
+    if photo.year:
+        return {}
+    year = taken_year(photo.exif or {})
+    return {"year": year} if year is not None else {}
 
-    Источник подсказывается из последнего фото того же автора: альбом
-    оцифровывают десятками снимков, и отвечать про него каждый раз — лишняя
-    работа. Автор берётся у фото, поэтому модератор не подставит свой.
 
-    `?team=` и `?event=` приходят из формы создания команды или события:
-    человек заводит запись прямо перед загрузкой фото в неё и не должен
-    вводить название заново. Чужой вид спорта не подставляется — ошибку
-    формы здесь показывать не за что.
+def _linked_initial(request, photo):
+    """Привязки из `?team=` и `?event=` после создания записи.
+
+    Человек заводит команду или событие прямо перед тем, как привязать
+    к ним фото, и не должен вводить название заново. Чужой вид спорта
+    не подставляется — ошибку формы здесь показывать не за что.
     """
     initial = {}
-    if not photo.year:
-        year = taken_year(photo.exif or {})
-        if year is not None:
-            initial["year"] = year
-
-    initial.update(services.recent_source(photo))
-
     for param, model, field in (
         ("team", Team, "team_name"),
         ("event", Event, "event_name"),
@@ -106,6 +105,33 @@ def _photo_edit_initial(request, photo):
         ).first()
         if obj is not None:
             initial[field] = obj.full_name if model is Team else str(obj)
+    return initial
+
+
+def _photo_edit_initial(request, photo):
+    """Начальные значения второго шага: год из EXIF, источник, привязки.
+
+    Год из файла — только подсказка (решение 2.6 мастер-плана): он попадает
+    в поле, а не в базу, и человек его подтверждает или исправляет.
+
+    Источник подсказывается из последнего фото того же автора: альбом
+    оцифровывают десятками снимков, и отвечать про него каждый раз — лишняя
+    работа. Автор берётся у фото, поэтому модератор не подставит свой.
+    """
+    initial = _exif_year_initial(photo)
+    initial.update(services.recent_source(photo))
+    initial.update(_linked_initial(request, photo))
+    return initial
+
+
+def _contribute_initial(request, photo):
+    """Начальные значения дополнения: привязки из адреса и год из файла.
+
+    `recent_source()` здесь не используется: она про альбом автора, а
+    вкладчик отвечает за свой источник, а не за чужой альбом.
+    """
+    initial = _linked_initial(request, photo)
+    initial.update(_exif_year_initial(photo))
     return initial
 
 
@@ -122,6 +148,26 @@ def _get_editable_photo_or_404(request, pk):
         raise Http404("Фотография не найдена") from exc
 
     if not services.can_edit_photo(request.user, photo):
+        raise Http404("Фотография не найдена")
+    return photo
+
+
+def _get_contributable_photo_or_404(request, pk):
+    """Фото для дополнения сведений или 404.
+
+    Объект берётся из `Photo.public`: удалённое и слитое фото не дополняет
+    никто. Право проверяет `can_contribute_photo()`: опубликованное фото
+    открыто любому вошедшему, черновик — автору и модератору. Посторонним
+    черновик отдаёт 404, а не 403, — то же правило, что у правки.
+    """
+    try:
+        photo = Photo.public.select_related(
+            "team", "event", "sport", "uploaded_by"
+        ).get(pk=pk)
+    except Photo.DoesNotExist as exc:
+        raise Http404("Фотография не найдена") from exc
+
+    if not services.can_contribute_photo(request.user, photo):
         raise Http404("Фотография не найдена")
     return photo
 
@@ -247,6 +293,67 @@ def _photo_edit_context(request, photo, form, people_form=None):
             {"label": _("Данные фотографии")},
         ],
     }
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+def photo_contribute(request, pk):
+    """Дополнить пустые сведения чужого опубликованного фото.
+
+    Заполненное поле сюда не попадает: форма его не показывает и не
+    принимает, поэтому подделанный POST чужой вклад не перезапишет.
+    Изменить заполненное по-прежнему может только автор, модератор или
+    доверенный — через полную правку.
+
+    После сохранения человек возвращается на страницу фото, а не в кабинет:
+    он пришёл из архива и хочет увидеть результат рядом с остальными
+    сведениями.
+    """
+    photo = _get_contributable_photo_or_404(request, pk)
+
+    if request.method == "POST":
+        form = PhotoContributeForm(request.POST, instance=photo, user=request.user)
+        if form.is_valid():
+            # Модератор мог скрыть фото, пока страница была открыта:
+            # право проверяется заново, иначе вклад лёг бы в закрытое фото.
+            form.instance = _get_contributable_photo_or_404(request, pk)
+            form.save()
+            messages.success(request, _("Спасибо! Сведения дополнены."))
+            return redirect("photos:photo_detail", pk=photo.pk)
+    else:
+        form = PhotoContributeForm(
+            instance=photo,
+            user=request.user,
+            initial=_contribute_initial(request, photo),
+        )
+
+    contribute_url = reverse("photos:photo_contribute", args=[photo.pk])
+    context = {
+        "photo": photo,
+        "form": form,
+        # Автор и модератор дополняют пустое и здесь, но полная правка
+        # у них уже есть — ссылка ведёт туда, чтобы они не искали её.
+        "can_edit": services.can_edit_photo(request.user, photo),
+        # Адрес возврата из форм команды и события: после создания записи
+        # человек вернётся сюда же, с `?team=` или `?event=`.
+        "contribute_url": contribute_url,
+        "meta": page_meta(
+            request,
+            title=_("Дополнить сведения"),
+            noindex=True,
+            nofollow=True,
+        ),
+        "breadcrumbs": [
+            {"url": reverse("core:home"), "label": _("Главная")},
+            {
+                "url": reverse("photos:photo_detail", args=[photo.pk]),
+                "label": photo.title or _("Фотография"),
+            },
+            {"label": _("Дополнить сведения")},
+        ],
+    }
+    return render(request, "photos/contribute.html", context)
 
 
 @post_action("photos:my_photos")
@@ -528,6 +635,15 @@ def photo_detail(request, pk):
     context = {
         "photo": photo,
         "photo_persons": photo.photo_persons.all(),
+        # Ссылка «Дополнить сведения» стоит только у неполного публичного
+        # фото: черновик и так открыт автору и модератору, а у полного
+        # дополнять нечего. Условие считается здесь, а не в шаблоне:
+        # правило «что пусто» живёт в `completeness.py`.
+        "can_contribute": (
+            photo.is_public
+            and is_incomplete(photo)
+            and services.can_contribute_photo(request.user, photo)
+        ),
         # Упрощённое происхождение считает модуль, а не шаблон: порядок
         # проверок (привязанный `Source` побеждает, пустое — «не указано»)
         # должен жить в одном месте.

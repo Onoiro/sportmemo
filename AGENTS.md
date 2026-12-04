@@ -241,7 +241,7 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.40.0; development branch `master`; 1942 tests passing on Python 3.12
+- Version: 0.41.0; development branch `master`; 1994 tests passing on Python 3.12
   and 3.13 (`make test`); linter clean (`make lint`). Version 0.29.1 fixed
   `collectstatic` (the `sourceMappingURL` lines of the vendor Bootstrap files are gone),
   and 0.29.2 removed the word "archive" from the cabinet: the tabs now read "Published"
@@ -347,7 +347,13 @@ constructor". Legal pages and SMTP are stage 5.
   empty fields of a published photo) and 6.2 "People on photos" (a new person is
   saved as `draft` with `first_name_only`). Sub-stages 6.1–6.4 do not change the
   schema, are tested on the staging server and go before 5.7; 6.5–6.8 follow the
-  first real data. Former sub-stage 3.11 moved into 6.2–6.3.
+  first real data. Former sub-stage 3.11 moved into 6.2–6.3. Sub-stage 6.1
+  (0.41.0) is closed: `/photos/<pk>/contribute/` shows and accepts only empty
+  fields, and a filled field is not overwritten even by a forged POST; the
+  "what is empty" rule is in `apps/photos/completeness.py`, the right is
+  `can_contribute_photo()`, and the "Add details" link sits on an incomplete
+  published photo. The staging check is step 10 of the sub-stage plan, after the
+  merge into `master`. Next is 6.2.
 - Baseball theme, step 4A (0.38.0): the seam divider is cut from a real photo of
   a baseball (14 px) and the home page is denser, so the tiles stay on the first
   screen. The seam was later removed from markup (2026-12-04), see below.
@@ -667,6 +673,15 @@ queue `/moderation/people/` shows the drafts, and the photo card in `/moderation
 carries the "Publish and people on the photo (N)" checkbox — checked by default, because
 the names on the photo are part of the same check. A rejected person is shown to the author
 in the people block with the status and the reason.
+**Adding details** (6.1): `/photos/<pk>/contribute/` is a page for any signed-in
+user that shows only the **empty** fields of someone else's published photo
+(year, date, team, event, title, caption, source). Filled fields are never
+overwritten, even by a forged POST; only the author, a moderator or a trusted
+author can change them through `/photos/<pk>/edit/`. The page is closed by
+`login_required`, `noindex` and `never_cache`, and the "Add details" link sits on
+the page of an incomplete published photo. Team and event are resolved by the
+same `resolve_by_name()`, `Source` is never created from typed text, and the
+EXIF year is a hint, not a write.
 
 **Admin.** Moderation (publish / hide / reject / soft-delete / restore) is a list action; every
 decision is written to `ModerationAction`. Merging duplicates is the "Merge duplicates into one
@@ -945,6 +960,36 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   A deleted photo is edited by nobody, the author included. Editing a published photo
   **does not reset its status** (P3-14): the history log is the audit trail, and the moderator
   checks relevance and completeness of the data, not the text.
+- **Any signed-in user may add an empty field of a published photo; only the
+  author, a moderator or a trusted author may change a filled one** (through
+  `/photos/<pk>/edit/`). The knowledge "this is Dynamo, 1994" often belongs to
+  another person, not to the one who uploaded the album: without this the archive
+  stays under-described and the owner becomes a data entry operator.
+- **The right to add is checked by `can_contribute_photo(user, photo)`**
+  (`apps/photos/services.py`) next to `can_edit_photo`: a published photo — any
+  signed-in user, a draft — the author and moderators, an anonymous user — never.
+  The object comes from `Photo.public`, and strangers get **404, not 403**. An own
+  check in the view would be a second rule next to the first.
+- **`PhotoContributeForm` shows and accepts only empty fields.** A filled field is
+  removed from `self.fields` in `__init__`, and `clean()` compares it with a fresh
+  value from the database and drops it: a forged POST does not overwrite someone
+  else's edit made while the page was open. `save()` writes through
+  `update_fields`, so history gets one record and `updated_at` is not moved for
+  nothing. An own `save()` is needed because the parent writes `team`/`event` from
+  `cleaned_data`, and for an absent field that is `None` — otherwise the form
+  would detach the team.
+- **The "what counts as empty" rule lives in `apps/photos/completeness.py`.**
+  The form, the link on the photo page and the future 6.3 "What is missing" block
+  take the list from there: if they diverge, the form would hide a field that the
+  block counts as missing, or the other way round. `source_note` without an origin
+  does not count as filled: `source_display()` will not show it, and the text
+  would be lost.
+- **Adding details does not change the publication status and does not reset
+  it.** It is a contribution, not a moderator decision: `moderated_by` /
+  `moderated_at` are not touched, history is written by `simple_history`, and
+  `history_user` is set by the already enabled `HistoryRequestMiddleware`. The
+  search index is recomputed by the existing `post_save` signal; the contribution
+  has no separate code.
 - **The processing task is queued only by `enqueue_photo_processing(photo)`**
   (`apps/photos/tasks.py`): the step 1 view and the admin action "Process again". The view
   does not decide how to queue — otherwise one processing path would be synchronous and the

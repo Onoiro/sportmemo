@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+    {% include "partials/breadcrumbs.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <header class="page-header">
+        <h1 class="page-header__title">{% trans "Дополнить сведения" %}</h1>
+        <p class="page-header__lead">
+            {% trans "Заполненные поля здесь не показываются: изменить их может автор или модератор." %}
+        </p>
+    </header>
+
+    <div class="photo-details">
+        {% comment %}
+        Миниатюра из `display`, а не из оригинала: оригинал хранит EXIF
+        и GPS и в интерфейс не попадает.
+        {% endcomment %}
+        <div class="photo-details__media">
+            {% if photo.thumbnail %}
+                <img class="photo-details__image" src="{{ photo.thumbnail.url }}"
+                     alt="{{ photo.title }}" loading="lazy" decoding="async">
+            {% else %}
+                <div class="photo-details__placeholder">
+                    <i class="bi bi-image" aria-hidden="true"></i>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="photo-details__column">
+            {% if form.fields %}
+                <form class="photo-details__form" method="post"
+                      action="{{ contribute_url }}" novalidate>
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+                    {% endif %}
+
+                    {% include "photos/partials/details_fields.html" with form=form photo=photo edit_url=contribute_url %}
+
+                    <div class="photo-details__actions">
+                        <button class="btn btn-primary" type="submit">{% trans "Сохранить" %}</button>
+                        <a class="btn btn-outline-secondary" href="{% url 'photos:photo_detail' photo.pk %}">
+                            {% trans "К фотографии" %}
+                        </a>
+                    </div>
+                </form>
+            {% else %}
+                <p>{% trans "Все основные сведения уже заполнены." %}</p>
+                <a class="btn btn-outline-secondary" href="{% url 'photos:photo_detail' photo.pk %}">
+                    {% trans "К фотографии" %}
+                </a>
+            {% endif %}
+
+            {% if can_edit %}
+                <p>
+                    <a class="photo-form__link" href="{% url 'photos:photo_edit' photo.pk %}">
+                        {% trans "Полная правка" %}
+                    </a>
+                </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

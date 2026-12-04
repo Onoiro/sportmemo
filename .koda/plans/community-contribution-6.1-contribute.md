@@ -302,14 +302,14 @@ def is_incomplete(photo) -> bool: ...
 
 ## 3. Шаги
 
-### 1. [ ] Ветка
+### 1. [x] Ветка
 
 - Навыки: koda-coder.
 - Файлы: —
 - Содержание: `git switch -c feature/photo-contribute` от `master`.
 - Критерий: ветка создана, `git status` чист, версия 0.40.0.
 
-### 2. [ ] `apps/photos/completeness.py`: правило «что пусто»
+### 2. [x] `apps/photos/completeness.py`: правило «что пусто»
 
 - Навыки: koda-coder.
 - Файлы: `apps/photos/completeness.py` (новый), `tests/test_photo_contribute.py`
@@ -325,7 +325,7 @@ def is_incomplete(photo) -> bool: ...
   без `source_origin` не делает источник заполненным»; «`source` с `Source`
   считается заполненным»; «`is_incomplete` согласован с `missing_items`».
 
-### 3. [ ] `can_contribute_photo()`
+### 3. [x] `can_contribute_photo()`
 
 - Навыки: koda-coder.
 - Файлы: `apps/photos/services.py`, `tests/test_photo_contribute.py`.
@@ -340,7 +340,7 @@ def is_incomplete(photo) -> bool: ...
   черновика»; «модератор может для чужого черновика»; «скрытое фото
   постороннему нельзя, автору можно».
 
-### 4. [ ] `PhotoContributeForm`
+### 4. [x] `PhotoContributeForm`
 
 - Навыки: koda-coder.
 - Файлы: `apps/photos/forms.py`, `tests/test_photo_contribute.py`.
@@ -379,7 +379,7 @@ def is_incomplete(photo) -> bool: ...
   «`save()` не трогает команду, если поля не было в форме»; «`save()` пишет
   одну запись истории».
 
-### 5. [ ] Представление и маршрут
+### 5. [x] Представление и маршрут
 
 - Навыки: koda-coder.
 - Файлы: `apps/photos/views.py`, `apps/photos/urls.py`,
@@ -405,7 +405,7 @@ def is_incomplete(photo) -> bool: ...
   команды»; «год из EXIF стоит в `initial`, но в базу не пишется без
   подтверждения».
 
-### 6. [ ] Шаблоны и стили
+### 6. [x] Шаблоны и стили
 
 - Навыки: koda-coder.
 - Файлы:
@@ -438,7 +438,7 @@ def is_incomplete(photo) -> bool: ...
   «ссылка не видна анониму, для полного фото и для черновика»; `make lint`
   чист.
 
-### 7. [ ] Тесты подэтапа (сводка)
+### 7. [x] Тесты подэтапа (сводка)
 
 - Навыки: koda-coder.
 - Файлы: `tests/test_photo_contribute.py`, `tests/test_photo_upload.py`
@@ -465,7 +465,7 @@ def is_incomplete(photo) -> bool: ...
 - Критерий: `make test` зелёный, число тестов выросло; существующие тесты
   `test_photo_upload.py` и `test_photos.py` не сломаны.
 
-### 8. [ ] Локализация
+### 8. [x] Локализация
 
 - Навыки: koda-coder.
 - Файлы: `locale/ru/LC_MESSAGES/django.po`,
@@ -479,7 +479,7 @@ def is_incomplete(photo) -> bool: ...
 - Критерий: `fuzzy`-блоков нет, пустых `msgstr` в английском каталоге нет,
   `make lint` чист.
 
-### 9. [ ] Документация, бэклог, версия
+### 9. [x] Документация, бэклог, версия
 
 - Навыки: koda-coder, semver-checker.
 - Файлы: `KODA.md`, `AGENTS.md`, `.koda/backlog.md`,

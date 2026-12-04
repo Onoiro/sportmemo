@@ -20,7 +20,7 @@ from PIL import Image, UnidentifiedImageError
 from apps.catalog.models import Event, Person, Team
 from apps.core.forms import BootstrapFormMixin
 from apps.core.models import Status
-from apps.photos import people, services
+from apps.photos import completeness, people, services
 from apps.photos.exif import extract_exif
 from apps.photos.models import Photo, PhotoPersonRole, SourceOrigin
 from apps.photos.processing import (
@@ -427,6 +427,208 @@ class PhotoDetailsForm(BootstrapFormMixin, forms.ModelForm):
                 "taken_date",
                 _("Дата съёмки не совпадает с годом %(year)s.") % {"year": year},
             )
+
+
+class PhotoContributeForm(PhotoDetailsForm):
+    """Дополнение пустых сведений чужого опубликованного фото.
+
+    Наследует `PhotoDetailsForm`, чтобы резолв команды и события, проверки
+    года и подсказки `<datalist>` остались одной реализацией. Своя копия
+    разошлась бы с правкой на первом же изменении.
+
+    Показывает и принимает только пустые поля: заполненное меняет автор,
+    модератор или доверенный через полную правку. `clean()` повторно
+    сверяет поля с базой, потому что за время открытия страницы поле мог
+    заполнить другой человек. Свой `save()` нужен потому, что родительский
+    всегда пишет `team` и `event` из `cleaned_data`, а у отсутствующего
+    поля там `None` — он отвязал бы команду, которую форма не показывала.
+    """
+
+    # Порядок тот же, что в `PhotoDetailsForm.field_order`: форма печатает
+    # только то, что осталось после отсева заполненного.
+    CONTRIBUTE_FIELDS = (
+        "team_name",
+        "event_name",
+        "title",
+        "caption",
+        "year",
+        "taken_date",
+        "source_origin",
+        "source_note",
+    )
+
+    # Поля формы, которым соответствует ключ правила «что считается пустым».
+    # `source_origin`/`source_note` считаются отдельно: у них своя пара
+    # условий, и `completeness` про уточнение ничего не знает.
+    _COMPLETENESS_KEYS = {
+        "team_name": "team",
+        "event_name": "event",
+        "title": "title",
+        "caption": "caption",
+        "year": "year",
+        "taken_date": "taken_date",
+    }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.has_changes = False
+        for name in list(self.fields):
+            if self._is_field_filled(name, self.instance):
+                del self.fields[name]
+
+    @classmethod
+    def has_fields_for(cls, photo) -> bool:
+        """Есть ли у фото хоть одно поле, которое вкладчик может заполнить.
+
+        Ссылка на странице фото спрашивает этот помощник, а не собственную
+        копию правила: иначе она вела бы на страницу без формы.
+        """
+        return any(
+            not cls._is_field_filled(name, photo) for name in cls.CONTRIBUTE_FIELDS
+        )
+
+    @staticmethod
+    def _is_field_filled(name, photo) -> bool:
+        """Заполнено ли поле формы у фото.
+
+        `source_origin` показывается, пока пуст и нет привязанного `Source`.
+        `source_note` — пока пуст и нет привязанного `Source`: уточнение
+        дополняет уже выбранное происхождение, а не заменяет его.
+        """
+        if name == "source_origin":
+            return photo.source_id is not None or bool(photo.source_origin)
+        if name == "source_note":
+            return photo.source_id is not None or bool(
+                (photo.source_note or "").strip()
+            )
+        key = PhotoContributeForm._COMPLETENESS_KEYS[name]
+        return completeness.is_filled(photo, key)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        fresh = self._fresh_photo()
+        # Поле, заполненное с момента открытия страницы, убираем: человек
+        # не должен перезаписать чужой вклад, даже если отправил значение.
+        for name in list(self.fields):
+            if self._is_field_filled(name, fresh):
+                self._drop_field(name, cleaned_data)
+        self._check_taken_date(fresh, cleaned_data)
+        self._check_source(cleaned_data)
+        return cleaned_data
+
+    def save(self, commit=True):
+        """Записать только поля, оставшиеся в форме, одной записью.
+
+        Родительский `save()` не годится: он пишет `team` и `event` всегда,
+        и отсутствующее поле отвязало бы привязку. `update_fields` даёт одну
+        запись истории вместо двух и не сдвигает `updated_at` зря.
+        """
+        photo = self.instance
+        fields = []
+        for name in (
+            "title",
+            "caption",
+            "year",
+            "taken_date",
+            "source_origin",
+            "source_note",
+        ):
+            if name not in self.fields:
+                continue
+            value = self.cleaned_data.get(name)
+            if value in (None, ""):
+                continue
+            setattr(photo, name, value)
+            fields.append(name)
+        # Привязки ставятся только если поле было в форме: иначе `None`
+        # из `cleaned_data` отвязал бы чужую команду или событие.
+        for name, attr in (("team_name", "team"), ("event_name", "event")):
+            if name not in self.fields:
+                continue
+            resolved = self.cleaned_data.get(attr)
+            if resolved is None:
+                continue
+            setattr(photo, attr, resolved)
+            fields.append(attr)
+        taken_date = self.cleaned_data.get("taken_date")
+        if taken_date is not None and not photo.year and "year" not in fields:
+            # `Photo.save()` вывел бы год в памяти, но `update_fields`
+            # записал бы только перечисленные поля.
+            photo.year = taken_date.year
+            fields.append("year")
+        if commit and fields:
+            photo.save(update_fields=[*fields, "updated_at"])
+        self.has_changes = bool(fields)
+        return photo
+
+    def _fresh_photo(self):
+        """Перечитать фото: за время открытия страницы его могли изменить."""
+        only = (
+            "year",
+            "taken_date",
+            "team_id",
+            "event_id",
+            "title",
+            "caption",
+            "source_id",
+            "source_origin",
+            "source_note",
+            "deleted_at",
+        )
+        try:
+            fresh = Photo.objects.only(*only).get(pk=self.instance.pk)
+        except Photo.DoesNotExist:
+            raise forms.ValidationError(_("Фотография больше не доступна")) from None
+        if fresh.is_deleted:
+            raise forms.ValidationError(_("Фотография больше не доступна"))
+        return fresh
+
+    def _drop_field(self, name, cleaned_data):
+        """Убрать поле из формы, данных и ошибок: в базу оно не попадёт."""
+        del self.fields[name]
+        cleaned_data.pop(name, None)
+        self._errors.pop(name, None)
+        self.unresolved.pop(name, None)
+
+    def _check_taken_date(self, fresh, cleaned_data):
+        """Дата согласована с годом, в том числе уже сохранённым.
+
+        Родитель сверяет только год, пришедший из формы. Если год уже
+        заполнен и поля в форме нет, проверка должна опираться на базу.
+        """
+        if "taken_date" not in self.fields:
+            return
+        taken_date = cleaned_data.get("taken_date")
+        if taken_date is None:
+            return
+        if "year" not in self.fields:
+            # Родитель сверял дату со старым значением из POST, а поле года
+            # уже убрано: его ошибка могла остаться от чужого значения.
+            self._errors.pop("taken_date", None)
+        year = cleaned_data.get("year") if "year" in self.fields else fresh.year
+        if year is None:
+            # Год выведется из даты при сохранении; диапазон проверяем
+            # родительским правилом, чтобы сообщение осталось одним.
+            self._check_year({"year": taken_date.year, "taken_date": taken_date})
+        elif year != taken_date.year and "year" not in self.fields:
+            self.add_error(
+                "taken_date",
+                _("Дата съёмки не совпадает с годом %(year)s.") % {"year": year},
+            )
+
+    def _check_source(self, cleaned_data):
+        """Уточнение без происхождения потерялось бы при выводе."""
+        if "source_note" not in self.fields:
+            return
+        if not cleaned_data.get("source_note"):
+            return
+        if "source_origin" in self.fields:
+            origin = cleaned_data.get("source_origin")
+        else:
+            # Поле убрано, значит происхождение уже заполнено.
+            origin = True
+        if not origin:
+            self.add_error("source_origin", _("Выберите, откуда снимок"))
 
 
 class PhotoPersonForm(BootstrapFormMixin, forms.Form):

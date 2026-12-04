@@ -81,6 +81,26 @@ def can_edit_photo(user, photo) -> bool:
     return user.can_moderate(photo) or photo.uploaded_by_id == user.pk
 
 
+def can_contribute_photo(user, photo) -> bool:
+    """Может ли пользователь дополнить пустые сведения фотографии.
+
+    Опубликованное фото дополняет любой вошедший: знание «это «Динамо»,
+    1994 год» чаще есть у другого человека, а не у загрузившего альбом.
+    Черновик — только автор и модератор, как и правка: посторонним
+    представление отдаёт 404, а не 403, чтобы не раскрывать существование
+    чужого черновика.
+
+    Объект для проверки берётся из `Photo.public`: удалённое и слитое фото
+    не дополняет никто. Заполненное поле вкладчик не меняет — это решает
+    форма, а не право.
+    """
+    if user is None or not user.is_authenticated:
+        return False
+    if can_edit_photo(user, photo):
+        return True
+    return photo.is_public
+
+
 def uploads_today(user) -> int:
     """Сколько фото автор загрузил за последние 24 часа.
 
