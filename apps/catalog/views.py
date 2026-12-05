@@ -32,6 +32,7 @@ from apps.core.shortcuts import (
     paginate,
     photos_count,
     visible_photos,
+    with_people_flag,
 )
 from apps.moderation.services import initial_status_for
 
@@ -291,7 +292,9 @@ def team_detail(request, slug):
     # чтобы шаблон не делал отдельный запрос за видом спорта.
     team = Team.public.select_related("sport").get(pk=team.pk)
 
-    photos = visible_photos().filter(team=team).select_related("team", "event")
+    photos = with_people_flag(visible_photos().filter(team=team)).select_related(
+        "team", "event"
+    )
     events = (
         Event.public.published()
         .filter(event_teams__team=team)
@@ -360,7 +363,9 @@ def event_detail(request, slug):
     event = get_visible_or_404(Event, request=request, slug=slug)
     event = Event.public.select_related("sport").get(pk=event.pk)
 
-    photos = visible_photos().filter(event=event).select_related("team", "event")
+    photos = with_people_flag(visible_photos().filter(event=event)).select_related(
+        "team", "event"
+    )
     # Команда-черновик остаётся в списке: её название выводится текстом,
     # ссылки на неопубликованную команду не будет.
     participants = event.event_teams.select_related("team")
@@ -406,7 +411,7 @@ def person_detail(request, slug):
     # шаблон сделает отдельный запрос за главным фото.
     person = Person.public.select_related("avatar").get(pk=person.pk)
 
-    photos = visible_photos().filter(photo_persons__person=person)
+    photos = with_people_flag(visible_photos().filter(photo_persons__person=person))
     # Главное фото: аватар, если он видим; иначе — самое свежее видимое фото
     # с этим человеком. Невидимый аватар игнорируется: правило прав и статуса
     # живёт в `Photo.is_public`.

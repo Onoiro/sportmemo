@@ -38,21 +38,6 @@
 
             {% include "partials/moderation_notice.html" with obj=photo %}
 
-            {% if can_contribute %}
-                {% comment %}
-                Вход в дополнение нужен прямо с фото: иначе страница
-                открывается только по угаданному адресу. В 6.3 ссылка
-                переедет в блок «Чего не хватает».
-                {% endcomment %}
-                <p class="photo-detail__contribute">
-                    <a class="btn btn-outline-secondary btn-sm"
-                       href="{% url 'photos:photo_contribute' photo.pk %}">
-                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                        {% trans "Дополнить сведения" %}
-                    </a>
-                </p>
-            {% endif %}
-
             <dl class="photo-detail__facts">
                 {% if photo.year %}
                     <dt>{% trans "Год" %}</dt>
@@ -91,6 +76,8 @@
                 <dt>{% trans "Просмотров" %}</dt>
                 <dd>{{ photo.views_count }}</dd>
             </dl>
+
+            {% include "photos/partials/missing.html" %}
 
             {% if photo.source %}
                 <section class="photo-detail__section">

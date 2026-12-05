@@ -447,6 +447,22 @@ html[data-bs-theme="dark"] {
     margin: 0 0 1rem;
 }
 
+/* Список пропусков — те же нейтральные бейджи, что и статусы:
+   это подсказка к вкладу, а не тревога и не цвет модерации. */
+.missing-block__lead {
+    margin: 0 0 0.5rem;
+    color: var(--bs-secondary-color);
+}
+
+.missing-block__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    margin: 0 0 0.75rem;
+    padding: 0;
+    list-style: none;
+}
+
 .photo-detail__facts {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -526,7 +542,8 @@ html[data-bs-theme="dark"] {
 }
 
 .people-block__empty,
-.people-block__limit {
+.people-block__limit,
+.people-block__note {
     margin: 0 0 1rem;
     color: var(--bs-secondary-color);
 }
@@ -992,6 +1009,14 @@ html[data-bs-theme="dark"] {
     border: 1px solid var(--bs-border-color);
     background-color: var(--bs-tertiary-bg);
     color: var(--bs-secondary-color);
+}
+
+/* «Помогите опознать» — приглашение к вкладу, а не состояние модерации.
+   Пунктирная рамка отличает плашку от статусов без второго набора классов. */
+.badge-status--identify {
+    margin-inline-start: 0.25rem;
+    background-color: transparent;
+    border-style: dashed;
 }
 
 /* Статусы публикации: цвет помогает отличить черновик от опубликованного. */

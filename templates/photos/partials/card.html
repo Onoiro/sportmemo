@@ -19,6 +19,14 @@
         {% else %}
             <span class="badge-status">{% trans "год не указан" %}</span>
         {% endif %}
+        {% comment %}
+        Плашка — про отсутствие отмеченных людей, а не про пустые поля.
+        Условие `is False` намеренно: без аннотации `has_people` не
+        определён, условие ложно, и плашка молча не показывается.
+        {% endcomment %}
+        {% if photo.has_people is False %}
+            <span class="badge-status badge-status--identify">{% trans "Помогите опознать" %}</span>
+        {% endif %}
         {% if photo.title %}
             <h3 class="photo-card__title h6">{{ photo.title }}</h3>
         {% endif %}

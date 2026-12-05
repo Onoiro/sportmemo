@@ -224,14 +224,14 @@ def with_people_flag(queryset):
 
 ## 3. Шаги
 
-### 1. [ ] Ветка
+### 1. [x] Ветка
 
 - Навыки: koda-coder.
 - Файлы: —
 - Содержание: `git switch -c feature/community-identify` от `master`.
 - Критерий: ветка создана, `git status` чист, версия 0.43.0.
 
-### 2. [ ] Правило неполноты: пункт «Люди на фото» и SQL-копия
+### 2. [x] Правило неполноты: пункт «Люди на фото» и SQL-копия
 
 - Навыки: koda-coder.
 - Файлы: `apps/photos/completeness.py`, `tests/test_photo_contribute.py`.
@@ -247,7 +247,7 @@ def with_people_flag(queryset):
   на матрице фото, включая заголовок из пробелов и `source_note` без происхождения»;
   «`incomplete_q()` без аннотации падает `FieldError`» (защита от тихого неверного отбора).
 
-### 3. [ ] Аннотация `has_people` в галереях
+### 3. [x] Аннотация `has_people` в галереях
 
 - Навыки: koda-coder.
 - Файлы: `apps/core/shortcuts.py`, `apps/core/views.py`, `apps/catalog/views.py`,
@@ -261,7 +261,7 @@ def with_people_flag(queryset):
   с 1 до 25 карточек» (сравнение `CaptureQueriesContext` для двух ответов, а не
   жёсткое число); существующие тесты галереи зелёные.
 
-### 4. [ ] Плашка «Помогите опознать» в карточке
+### 4. [x] Плашка «Помогите опознать» в карточке
 
 - Навыки: koda-coder.
 - Файлы: `templates/photos/partials/card.html`, `static/css/sportmemo.css`,
@@ -274,7 +274,7 @@ def with_people_flag(queryset):
   «нет, если карточка отрисована без аннотации» (`render_to_string` без
   `with_people_flag` — защита от ложного срабатывания); `make lint` чист.
 
-### 5. [ ] Блок «Чего не хватает» на странице фото
+### 5. [x] Блок «Чего не хватает» на странице фото
 
 - Навыки: koda-coder.
 - Файлы: `apps/photos/views.py`, `templates/photos/photo_detail.html`,
@@ -293,7 +293,7 @@ def with_people_flag(queryset):
   (люди предвыбраны). Обновить `test_full_photo_has_no_data_link`: полное фото
   в этом тесте получает человека, иначе оно теперь законно неполное.
 
-### 6. [ ] Отбор и фильтр страницы помощи
+### 6. [x] Отбор и фильтр страницы помощи
 
 - Навыки: koda-coder.
 - Файлы: `apps/photos/identify.py` (новый), `tests/test_photo_identify.py`.
@@ -309,7 +309,7 @@ def with_people_flag(queryset):
   «невалидный `team` не применяется и не попадает в `canonical`»; «выбранный
   вариант отмечен».
 
-### 7. [ ] Страница `/photos/identify/` и фрагмент
+### 7. [x] Страница `/photos/identify/` и фрагмент
 
 - Навыки: koda-coder.
 - Файлы: `apps/photos/urls.py`, `apps/photos/views.py`,
@@ -328,7 +328,7 @@ def with_people_flag(queryset):
   «ссылка „Показать ещё“ несёт `identify=1` и `team`»; «без JS `?page=2` работает»;
   «пустая выдача — понятное сообщение, а не пустая сетка».
 
-### 8. [ ] SEO и входы: метатеги, карта сайта, футер
+### 8. [x] SEO и входы: метатеги, карта сайта, футер
 
 - Навыки: koda-coder.
 - Файлы: `apps/photos/views.py`, `apps/core/sitemaps.py`,
@@ -343,7 +343,7 @@ def with_people_flag(queryset):
   и без мусора»; «адрес есть в `sitemap.xml`»; «ссылка в футере на каждой
   странице» (достаточно одной публичной).
 
-### 9. [ ] Сквозной сценарий, N+1 и старые тесты
+### 9. [x] Сквозной сценарий, N+1 и старые тесты
 
 - Навыки: koda-coder.
 - Файлы: `tests/test_photo_identify.py`, `tests/test_photo_gallery.py`,
@@ -363,7 +363,7 @@ def with_people_flag(queryset):
 - Критерий: `make test` зелёный, число тестов выросло; существующие тесты галереи
   и 6.1/6.2 не сломаны.
 
-### 10. [ ] Локализация
+### 10. [x] Локализация
 
 - Навыки: koda-coder.
 - Файлы: `locale/ru/LC_MESSAGES/django.po`,
@@ -376,7 +376,7 @@ def with_people_flag(queryset):
 - Критерий: `fuzzy`-блоков нет, пустых `msgstr` в английском каталоге нет,
   `make lint` чист.
 
-### 11. [ ] Документация, бэклог, версия
+### 11. [x] Документация, бэклог, версия
 
 - Навыки: koda-coder, semver-checker.
 - Файлы: `KODA.md`, `AGENTS.md`, `.koda/backlog.md`,

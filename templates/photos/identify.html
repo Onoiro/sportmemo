@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+    {% include "partials/breadcrumbs.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <header class="page-header">
+        <h1 class="page-header__title">{% trans "Помогите опознать" %}</h1>
+        <p class="page-header__lead">
+            {% trans "Архив дополняется сообществом: если вы знаете эти сведения, помогите." %}
+        </p>
+        {% if page_obj.paginator.count %}
+            <p class="page-header__lead">
+                {% blocktranslate count counter=page_obj.paginator.count %}Найдена {{ counter }} фотография{% plural %}Найдено {{ counter }} фотографий{% endblocktranslate %}
+            </p>
+        {% endif %}
+    </header>
+
+    {% include "photos/partials/identify_filter.html" %}
+
+    {% if page_obj.object_list %}
+        {% include "photos/partials/grid.html" with photos=page_obj page_obj=page_obj gallery_query=gallery_query %}
+    {% elif filters.selected %}
+        <div class="empty-state">
+            <i class="bi bi-funnel empty-state__icon" aria-hidden="true"></i>
+            <p class="empty-state__title">{% trans "По этой команде неполных фотографий нет" %}</p>
+            <p class="mb-0">
+                {% trans "Попробуйте выбрать другую команду или сбросить фильтр." %}
+            </p>
+            <p class="mt-3 mb-0">
+                <a class="btn btn-outline-primary btn-sm" href="{{ filters.reset_url }}">
+                    {% trans "Сбросить фильтры" %}
+                </a>
+            </p>
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <i class="bi bi-search empty-state__icon" aria-hidden="true"></i>
+            <p class="empty-state__title">{% trans "В архиве пока нет неполных фотографий" %}</p>
+            <p class="mb-0">
+                {% trans "Когда появятся снимки без подписей, они будут здесь." %}
+            </p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

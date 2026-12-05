@@ -13,6 +13,9 @@ urlpatterns = [
     path("photos/upload/", views.photo_upload, name="photo_upload"),
     path("photos/mine/", views.my_photos, name="my_photos"),
     path("photos/grid/", views.grid, name="grid"),
+    # Помощь с опознанием — список, а не объект: адрес стоит до
+    # `photos/<int:pk>/`, иначе общий маршрут перехватил бы его.
+    path("photos/identify/", views.identify, name="identify"),
     # `edit` стоит до `photo_detail`: иначе тот перехватил бы адрес
     # и отдал бы страницу фото вместо формы. Уборка из кабинета — там же:
     # свои действия должны стоять рядом и до общего адреса объекта.

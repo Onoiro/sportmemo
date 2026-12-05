@@ -32,6 +32,9 @@ class StaticSitemap(Sitemap):
             "catalog:team_list",
             "catalog:event_list",
             "core:year_list",
+            # Страница помощи индексируется: цель архива — чтобы снимок
+            # нашли, и неполные фото должны попадать в поиск.
+            "photos:identify",
         ]
         if not settings.SPORTMEMO_LEGAL_DRAFT:
             items += ["core:privacy", "core:terms", "core:data_deletion"]

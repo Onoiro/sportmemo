@@ -1,0 +1,31 @@
+{% load i18n %}
+{% comment %}
+Список пропусков собирает представление через `completeness.py`: шаблон
+печатает готовые подписи и не решает, что считать пустым. Ссылка на форму
+дополнения стоит здесь, потому что это ответ на список, а не отдельное
+действие в шапке.
+{% endcomment %}
+{% if missing %}
+<section class="photo-detail__section missing-block">
+    <h2 class="photo-detail__section-title h5">{% trans "Чего не хватает" %}</h2>
+    <p class="missing-block__lead">
+        {% trans "Архив дополняется сообществом: если вы знаете эти сведения, помогите." %}
+    </p>
+    <ul class="missing-block__list">
+        {% for item in missing %}
+            <li class="missing-block__item">
+                <span class="badge-status">{{ item.label }}</span>
+            </li>
+        {% endfor %}
+    </ul>
+    {% if can_contribute %}
+        <p class="photo-detail__contribute">
+            <a class="btn btn-outline-secondary btn-sm"
+               href="{% url 'photos:photo_contribute' photo.pk %}">
+                <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                {% trans "Дополнить сведения" %}
+            </a>
+        </p>
+    {% endif %}
+</section>
+{% endif %}

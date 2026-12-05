@@ -6,12 +6,17 @@
 """
 
 import pytest
+from django.core.exceptions import FieldError
+from django.db.models import Exists, OuterRef
 from django.urls import reverse
 
 from apps.core.models import Status
 from apps.photos.completeness import (
     MISSING_KEYS,
+    PEOPLE_KEY,
     MissingItem,
+    empty_fields_q,
+    incomplete_q,
     is_filled,
     is_incomplete,
     missing_items,
@@ -151,6 +156,152 @@ def test_is_incomplete_agrees_with_missing_items():
     assert is_incomplete(full) is False
     assert is_incomplete(empty) is bool(missing_items(empty))
     assert is_incomplete(full) is bool(missing_items(full))
+
+
+def test_has_people_false_adds_people_last():
+    """Без отмеченных людей пункт «Люди на фото» стоит последним."""
+    photo = PhotoFactory(
+        title="Финал",
+        caption="Подача",
+        year=1994,
+        taken_date="1994-07-01",
+        team=TeamFactory(),
+        event=EventFactory(),
+        source=SourceFactory(),
+    )
+
+    items = missing_items(photo, has_people=False)
+
+    assert [item.key for item in items] == [PEOPLE_KEY]
+    assert str(items[-1].label) == "Люди на фото"
+
+
+def test_has_people_true_keeps_seven_items():
+    """Флаг по умолчанию не добавляет пункт про людей."""
+    photo = PhotoFactory(
+        title="",
+        caption="",
+        year=None,
+        taken_date=None,
+        team=None,
+        event=None,
+        source=None,
+        source_origin="",
+    )
+
+    keys = [item.key for item in missing_items(photo, has_people=True)]
+
+    assert keys == list(MISSING_KEYS)
+    assert PEOPLE_KEY not in keys
+
+
+def test_full_photo_without_people_is_incomplete():
+    """Полное по полям фото без людей остаётся неполным."""
+    photo = PhotoFactory(
+        title="Финал",
+        caption="Подача",
+        year=1994,
+        taken_date="1994-07-01",
+        team=TeamFactory(),
+        event=EventFactory(),
+        source=SourceFactory(),
+    )
+
+    assert is_incomplete(photo, has_people=False) is True
+    assert is_incomplete(photo, has_people=True) is False
+
+
+def test_empty_fields_q_ignores_people():
+    """`empty_fields_q()` спрашивает только про поля данных."""
+    full = PhotoFactory(
+        title="Финал",
+        caption="Подача",
+        year=1994,
+        taken_date="1994-07-01",
+        team=TeamFactory(),
+        event=EventFactory(),
+        source=SourceFactory(),
+    )
+
+    assert Photo.objects.filter(empty_fields_q(), pk=full.pk).exists() is False
+
+
+def test_incomplete_q_agrees_with_missing_items():
+    """SQL-копия правила совпадает с Python-правилом на матрице фото."""
+    empty = PhotoFactory(
+        title="",
+        caption="",
+        year=None,
+        taken_date=None,
+        team=None,
+        event=None,
+        source=None,
+        source_origin="",
+    )
+    full_with_people = PhotoFactory(
+        title="Финал",
+        caption="Подача",
+        year=1994,
+        taken_date="1994-07-01",
+        team=TeamFactory(),
+        event=EventFactory(),
+        source=SourceFactory(),
+    )
+    PhotoPersonFactory(photo=full_with_people, person=PersonFactory())
+    full_without_people = PhotoFactory(
+        title="Разминка",
+        caption="Подача",
+        year=1995,
+        taken_date="1995-07-01",
+        team=TeamFactory(),
+        event=EventFactory(),
+        source=SourceFactory(),
+    )
+    whitespace_title = PhotoFactory(
+        title="   ",
+        caption="Подача",
+        year=1996,
+        taken_date="1996-07-01",
+        team=TeamFactory(),
+        event=EventFactory(),
+        source=SourceFactory(),
+    )
+    source_note_only = PhotoFactory(
+        title="Финал",
+        caption="Подача",
+        year=1997,
+        taken_date="1997-07-01",
+        team=TeamFactory(),
+        event=EventFactory(),
+        source=None,
+        source_origin="",
+        source_note="Советский спорт",
+    )
+    photos = [
+        empty,
+        full_with_people,
+        full_without_people,
+        whitespace_title,
+        source_note_only,
+    ]
+
+    annotated = Photo.objects.annotate(
+        has_people=Exists(PhotoPerson.objects.filter(photo=OuterRef("pk")))
+    )
+    selected = set(annotated.filter(incomplete_q()).values_list("pk", flat=True))
+    expected = {
+        photo.pk
+        for photo in photos
+        if is_incomplete(photo, has_people=photo.photo_persons.exists())
+    }
+
+    assert selected == expected
+
+
+def test_incomplete_q_without_annotation_raises():
+    """Без аннотации `has_people` отбор падает, а не врёт молча."""
+    with pytest.raises(FieldError):
+        list(Photo.objects.filter(incomplete_q()))
 
 
 def test_anonymous_cannot_contribute():
@@ -668,6 +819,9 @@ class TestPhotoContributeLink:
             event=EventFactory(sport=baseball),
             source=SourceFactory(),
         )
+        # Человек делает фото полным по правилу 6.3: без него блок
+        # «Чего не хватает» законно просил бы отметить людей.
+        PhotoPersonFactory(photo=photo, person=PersonFactory())
         client.force_login(UserFactory())
 
         html = client.get(self._photo_url(photo)).content.decode()
@@ -784,6 +938,17 @@ class TestContributePeople:
         assert '<form class="photo-details__form"' not in html
         assert 'id="photo-people"' in html
         assert 'name="person_name"' in html
+
+    def test_draft_person_explains_who_publishes(self, client, baseball):
+        """На странице дополнения тоже видно, что черновик ждёт модератора."""
+        photo = _empty_photo(UserFactory(), baseball)
+        person = PersonFactory(status=Status.DRAFT)
+        PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(UserFactory())
+
+        html = client.get(_contribute_url(photo)).content.decode()
+
+        assert "Черновик человека публикует модератор" in html
 
     def test_people_forms_return_to_contribute(self, client, baseball):
         photo, person = self._marked_photo(baseball)

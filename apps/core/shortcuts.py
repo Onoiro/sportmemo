@@ -6,7 +6,7 @@
 """
 
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.http import Http404
 
 from apps.core.models import Sport, Status
@@ -49,6 +49,28 @@ def visible_photos():
     from apps.photos.models import Photo
 
     return Photo.public.published()
+
+
+def with_people_flag(queryset):
+    """Аннотация `has_people` для карточек галереи.
+
+    «Нет отмеченных людей» выражается один раз — здесь, а `incomplete_q()`
+    фильтрует по имени аннотации. Вторая копия `Exists` в правиле неполноты
+    разошлась бы с первой.
+
+    В `visible_photos()` аннотации нет намеренно: счётчики архива и карта
+    сайта карточек не выводят, а подзапрос на каждой строке — лишняя работа.
+    Аннотацию добавляют страницы, которые выводят карточки.
+
+    Модель импортируется внутри функции по тому же правилу, что
+    в `visible_photos()`: `shortcuts` не тянет модели приложений на уровне
+    модуля.
+    """
+    from apps.photos.models import PhotoPerson
+
+    return queryset.annotate(
+        has_people=Exists(PhotoPerson.objects.filter(photo=OuterRef("pk")))
+    )
 
 
 def archive_stats():

@@ -1330,6 +1330,37 @@ class TestPhotoPeoplePage:
         assert person.get_status_display() in html
         assert person.get_absolute_url() not in html
 
+    def test_draft_person_explains_who_publishes(self, client, user, baseball):
+        """Плашка «Черновик» не оставляет человека без объяснения.
+
+        Модератор, который отметил человека на чужом фото, не увидит его
+        в своей очереди: своего человека решает другой. Без подписи это
+        выглядит как потерянная запись.
+        """
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        person = PersonFactory(
+            first_name="Сергей",
+            last_name="Иванов",
+            created_by=user,
+            status=Status.DRAFT,
+        )
+        PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(user)
+
+        html = client.get(_url(EDIT_URL, photo)).content.decode()
+
+        assert "Черновик человека публикует модератор" in html
+
+    def test_published_person_has_no_draft_note(self, client, user, baseball):
+        """У опубликованных людей пояснение о черновике не показывается."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        PhotoPersonFactory(photo=photo, person=_published_person())
+        client.force_login(user)
+
+        html = client.get(_url(EDIT_URL, photo)).content.decode()
+
+        assert "Черновик человека публикует модератор" not in html
+
     def test_add_form_is_on_edit_page(self, client, user, baseball):
         photo = PhotoFactory(uploaded_by=user, sport=baseball)
         client.force_login(user)
@@ -1396,7 +1427,9 @@ class TestPhotoDetailPeopleLink:
         html = client.get(f"/photos/{photo.pk}/").content.decode()
 
         assert "Знаете, кто здесь?" not in html
-        assert "Люди на фото" not in html
+        # Секции людей анониму нет, но пункт «Люди на фото» в блоке
+        # «Чего не хватает» (6.3) виден: это призыв к вкладу, а не форма.
+        assert 'id="photo-people"' not in html
 
     def test_author_does_not_see_link_on_draft(self, client, baseball):
         """Черновик не публичный: вклад со страницы фото ему не нужен."""

@@ -241,8 +241,11 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.43.0; development branch `master`; 2058 tests passing on Python 3.12
-  and 3.13 (`make test`); linter clean (`make lint`). Version 0.43.0 makes the birth
+- Version: 0.44.0; development branch `master`; 2101 tests passing on Python 3.12
+  and 3.13 (`make test`); linter clean (`make lint`). Version 0.44.0 (sub-stage 6.3)
+  shows what an incomplete photo is missing, puts a "Help identify" badge on gallery
+  cards, and adds `/photos/identify/` with published incomplete photos and a team
+  filter. Version 0.43.0 makes the birth
   year in the new-person form decide the name visibility: a provably adult contributor
   opens the surname at once, everyone else stays "first name only", and the status is
   a draft. Version 0.29.1 fixed
@@ -364,7 +367,12 @@ constructor". Legal pages and SMTP are stage 5.
   offers a visibility select on publish: a new person from a contributor comes
   as "first name only", and only a moderator can open the surname.
   The staging check is step 11 of the sub-stage plan, after the merge into
-  `master`. Next is 6.3.
+  `master`. Sub-stage 6.3 (0.44.0) is closed: the public photo page has a
+  "What is missing" block (including "People on the photo"), gallery cards carry
+  a "Help identify" badge, and `/photos/identify/` collects incomplete photos with
+  a team filter; the incompleteness rule lives in `completeness.py`, and the
+  `has_people` annotation comes from `with_people_flag()`. Next is 6.4 (actions on
+  the photo page).
 - Baseball theme, step 4A (0.38.0): the seam divider is cut from a real photo of
   a baseball (14 px) and the home page is denser, so the tiles stay on the first
   screen. The seam was later removed from markup (2026-12-04), see below.
@@ -480,6 +488,13 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   with a required text, because a person reads the decision and not only the log. The form
   opens through `<details>`, not a modal window. The letter about a new report leads to this
   page, not to the admin.
+- `/photos/identify/` (6.3) is "Help identify": published incomplete photos, a team filter and
+  pagination. Selection and filter options are built in `apps/photos/identify.py`, the template
+  prints ready labels; an invalid `?team=` is not applied. The page is indexed, listed in
+  `StaticSitemap` and linked in the footer ("Sections" block); it is not in the navbar. On the
+  photo page the "What is missing" block lists empty details and people (public photos only),
+  and the "Add details" link sits inside the block and only with the right. In a gallery card
+  the "Help identify" badge means "no tagged people".
 - Public queries: `SoftDeleteQuerySet.published()` (filters by `status=Status.PUBLISHED`).
   The `.visible()` method was **removed** in 3.1: after decision 2.1 it filtered nothing, and
   an empty wrapper would lie to the reader. Shared entry points live in
@@ -1030,12 +1045,35 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   nothing. An own `save()` is needed because the parent writes `team`/`event` from
   `cleaned_data`, and for an absent field that is `None` — otherwise the form
   would detach the team.
-- **The "what counts as empty" rule lives in `apps/photos/completeness.py`.**
-  The form, the link on the photo page and the future 6.3 "What is missing" block
-  take the list from there: if they diverge, the form would hide a field that the
-  block counts as missing, or the other way round. `source_note` without an origin
-  does not count as filled: `source_display()` will not show it, and the text
-  would be lost.
+- **The incompleteness rule lives in `apps/photos/completeness.py`:**
+  `missing_items(photo, has_people=…)`, `empty_fields_q()`, `incomplete_q()`.
+  The form, the "What is missing" block and `/photos/identify/` take the answer
+  from there: if they diverge, the form would hide a field that the block counts
+  as missing, or the other way round. `source_note` without an origin does not
+  count as filled: `source_display()` will not show it, and the text would be
+  lost.
+- **`incomplete_q()` is the SQL copy of `missing_items()`: change one — change
+  the other, a consistency test is required.** Empty text in SQL is checked with
+  `__regex=r"^\s*$"`, not `=""`, because the Python rule calls `.strip()`. The
+  "People on the photo" item adds `has_people=False` in Python and
+  `Q(has_people=False)` on the annotation in SQL.
+- **The `has_people` annotation comes from `with_people_flag()`**
+  (`apps/core/shortcuts.py`). It is not in `visible_photos()`, so counters and
+  the sitemap do not pay for a subquery; pages that draw cards add it.
+- **The "Help identify" badge means there are no tagged people, not empty
+  fields.** Otherwise it would sit on almost the whole archive. The card stays
+  a single link: the badge is a `<span>`, there are no nested links. The
+  condition is `photo.has_people is False`: without the annotation the badge
+  silently does not show, while a false hit on every card would be noticed at
+  once.
+- **`/photos/identify/` is indexed: the goal of the archive is to be found.**
+  Selection and filter live in `apps/photos/identify.py`, an invalid `?team=`
+  counts as "filter not applied", and `canonical` is built from the normalized
+  query. Ordering and page size are the shared `PHOTO_ORDERING` and
+  `PHOTO_PAGE_SIZE`.
+- **The `grid` fragment understands `?identify=1`:** "show more" on the help
+  page keeps the incomplete-only selection, otherwise the button would load the
+  whole archive.
 - **Adding details does not change the publication status and does not reset
   it.** It is a contribution, not a moderator decision: `moderated_by` /
   `moderated_at` are not touched, history is written by `simple_history`, and

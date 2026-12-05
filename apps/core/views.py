@@ -20,6 +20,7 @@ from apps.core.shortcuts import (
     paginate,
     photos_count,
     visible_photos,
+    with_people_flag,
 )
 
 HOME_PHOTO_LIMIT = 12
@@ -84,7 +85,7 @@ def home(request):
     context = {
         "stats": archive_stats(),
         "latest_photos": (
-            visible_photos()
+            with_people_flag(visible_photos())
             .select_related("team", "event")
             .order_by("-created_at")[:HOME_PHOTO_LIMIT]
         ),
@@ -232,7 +233,9 @@ def year_detail(request, year):
     Года без видимых фото в архиве не существует: отдаём 404, а не пустую
     страницу — иначе поисковики проиндексируют бесконечные пустые годы.
     """
-    photos = visible_photos().filter(year=year).select_related("team", "event")
+    photos = with_people_flag(visible_photos().filter(year=year)).select_related(
+        "team", "event"
+    )
     if not photos.exists():
         raise Http404("Год не найден в архиве")
 

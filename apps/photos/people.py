@@ -306,6 +306,16 @@ def people_limit_reached(photo) -> bool:
     return photo.photo_persons.count() >= MAX_PHOTO_PEOPLE
 
 
+def has_draft_people(photo) -> bool:
+    """Есть ли на фото люди, которые ждут проверки модератора.
+
+    Подпись «черновик опубликует модератор» нужна только при `draft`:
+    у отклонённого и скрытого причина другая, и обещать публикацию нельзя.
+    Считается по уже предвыбранным связям, поэтому запросов не добавляет.
+    """
+    return any(link.person.status == Status.DRAFT for link in photo.photo_persons.all())
+
+
 def add_person(photo, person, *, user, role, position="") -> PhotoPerson | None:
     """Отметить человека на фото. `None` — уже отмечен или предел.
 

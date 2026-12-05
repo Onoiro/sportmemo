@@ -26,10 +26,11 @@ from apps.core.shortcuts import (
     get_visible_or_404,
     paginate,
     visible_photos,
+    with_people_flag,
 )
 from apps.moderation.services import initial_status_for
 from apps.photos import cabinet, people, services
-from apps.photos.completeness import is_incomplete
+from apps.photos.completeness import missing_items
 from apps.photos.exif import taken_year
 from apps.photos.forms import (
     PersonCreateForm,
@@ -38,6 +39,7 @@ from apps.photos.forms import (
     PhotoFileForm,
     PhotoPersonForm,
 )
+from apps.photos.identify import identify_filters, identify_photos
 from apps.photos.models import Photo, PhotoPerson
 from apps.photos.source import source_display
 from apps.photos.tasks import enqueue_photo_processing
@@ -347,6 +349,9 @@ def _photo_edit_context(request, photo, form, people_form=None):
         "people_form": people_form or PhotoPersonForm(photo=photo, user=request.user),
         "people_limit_reached": people.people_limit_reached(photo),
         "people_max": people.MAX_PHOTO_PEOPLE,
+        # Подпись «черновик опубликует модератор»: иначе человек видит
+        # плашку статуса и не понимает, что от него ещё нужно.
+        "has_draft_people": people.has_draft_people(photo),
         # Адрес возврата из форм команды и события: после создания записи
         # человек вернётся сюда же, на второй шаг.
         "edit_url": reverse("photos:photo_edit", args=[photo.pk]),
@@ -383,6 +388,7 @@ def _contribute_context(request, photo, form, people_form=None):
         "people_form": people_form,
         "people_limit_reached": people.people_limit_reached(photo),
         "people_max": people.MAX_PHOTO_PEOPLE,
+        "has_draft_people": people.has_draft_people(photo),
         # Ссылки форм людей возвращаются сюда, а не на правку: вкладчику
         # чужого опубликованного фото `/edit/` отдала бы 404.
         "people_next_url": reverse("photos:photo_contribute", args=[photo.pk]),
@@ -748,18 +754,21 @@ def photo_detail(request, pk):
     # Заголовок и подпись фото — авторский текст, он и попадает в карточку.
     # Обрезку до 160 символов и абсолютные адреса делает `page_meta`.
     title = photo.title or str(_("Фотография"))
+    # Люди уже предвыбраны: флаг считается из памяти и не делает запрос
+    # на каждую отметку. Черновик список пропусков не показывает: там он
+    # читался бы как ошибка, а автор и так на форме правки.
+    photo_persons = photo.photo_persons.all()
+    missing = (
+        missing_items(photo, has_people=bool(photo_persons)) if photo.is_public else []
+    )
     context = {
         "photo": photo,
-        "photo_persons": photo.photo_persons.all(),
-        # Ссылка «Дополнить сведения» стоит только у неполного публичного
-        # фото: черновик и так открыт автору и модератору, а у полного
-        # дополнять нечего. Условие считается здесь, а не в шаблоне:
-        # правило «что пусто» живёт в `completeness.py`.
-        "can_contribute": (
-            photo.is_public
-            and is_incomplete(photo)
-            and services.can_contribute_photo(request.user, photo)
-        ),
+        "photo_persons": photo_persons,
+        # Список собирает `completeness.py`, а право на вклад — сервис:
+        # шаблон печатает готовые подписи и ничего не сравнивает.
+        "missing": missing,
+        "can_contribute": bool(missing)
+        and services.can_contribute_photo(request.user, photo),
         # Люди — отдельная неполнота: у полного фото «Дополнить сведения»
         # не показывается, но отметить человека всё ещё нужно. Ссылка
         # остаётся вкладом, а не кнопкой модерации на публичной странице.
@@ -804,7 +813,13 @@ def grid(request):
     их в конец сетки. Без JS тот же адрес открывается как обычная страница
     с одной порцией фото — ссылка на кнопке ведёт сюда же.
     """
-    photos = visible_photos().select_related("team", "event")
+    # `?identify=1` приходит с кнопки «показать ещё» страницы помощи:
+    # без него фрагмент подгрузил бы весь архив вместо неполных фото.
+    if request.GET.get("identify") == "1":
+        photos = identify_photos()
+    else:
+        photos = with_people_flag(visible_photos())
+    photos = photos.select_related("team", "event")
 
     year = request.GET.get("year")
     if year:
@@ -838,3 +853,52 @@ def grid(request):
         "oob": True,
     }
     return render(request, "photos/partials/grid_items.html", context)
+
+
+@require_GET
+def identify(request):
+    """Помощь с опознанием: опубликованные неполные фото.
+
+    Естественная точка входа для ветеранов: человек листает снимки своей
+    команды и узнаёт людей. Страница индексируется (решение 10 мастер-плана):
+    цель архива — чтобы снимок нашли.
+
+    Отбор и варианты фильтра собирает `identify.py`; представление только
+    пагинирует и передаёт галерее параметры следующей порции.
+    """
+    filters = identify_filters(request)
+    page_obj = paginate(
+        request,
+        filters.queryset.select_related("team", "event").order_by(*PHOTO_ORDERING),
+        PHOTO_PAGE_SIZE,
+    )
+
+    # `identify=1` — единственное, чего нет в `filters.query`: сама страница
+    # живёт по своему адресу, а фрагмент должен знать, что ему нужен отбор
+    # неполных. Остальные параметры берутся из нормализованного фильтра,
+    # чтобы мусор из адреса не уехал в ссылку «показать ещё».
+    gallery_query = filters.query.copy()
+    gallery_query["identify"] = "1"
+
+    context = {
+        "filters": filters,
+        "page_obj": page_obj,
+        "gallery_query": gallery_query,
+        # `canonical_query` — нормализованный фильтр: мусор из адреса
+        # и номер страницы не должны создавать «разные» адреса одной
+        # выдачи. Страница индексируется: цель архива — чтобы снимок нашли.
+        "meta": page_meta(
+            request,
+            title=_("Помогите опознать"),
+            description=_(
+                "Неполные фотографии архива SportMemo: помогите указать год, "
+                "команду, событие или людей на снимке."
+            ),
+            canonical_query=filters.query,
+        ),
+        "breadcrumbs": [
+            {"url": reverse("core:home"), "label": _("Главная")},
+            {"label": _("Помогите опознать")},
+        ],
+    }
+    return render(request, "photos/identify.html", context)
