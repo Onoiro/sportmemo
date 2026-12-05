@@ -241,8 +241,10 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.44.0; development branch `master`; 2101 tests passing on Python 3.12
-  and 3.13 (`make test`); linter clean (`make lint`). Version 0.44.0 (sub-stage 6.3)
+- Version: 0.44.1; development branch `master`; 2104 tests passing on Python 3.12
+  and 3.13 (`make test`); linter clean (`make lint`). Version 0.44.1 adds a note under
+  the people list: a moderator publishes a person draft, and a moderator does not
+  publish their own draft — another moderator checks it. Version 0.44.0 (sub-stage 6.3)
   shows what an incomplete photo is missing, puts a "Help identify" badge on gallery
   cards, and adds `/photos/identify/` with published incomplete photos and a team
   filter. Version 0.43.0 makes the birth
