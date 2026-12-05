@@ -18,6 +18,7 @@
 """
 
 from dataclasses import dataclass
+from datetime import date
 
 from django.db import IntegrityError, transaction
 from django.db.models import Case, IntegerField, Q, Value, When
@@ -27,6 +28,7 @@ from apps.catalog.roster import membership_years
 from apps.core.models import Status
 from apps.moderation.services import initial_status_for
 from apps.photos.models import PhotoPerson
+from apps.photos.services import can_edit_photo
 
 # Сколько кандидатов показывать в подсказке и в поиске. Больше человек
 # не прочитает с телефона, а запрос на строку подписи дорожает.
@@ -34,6 +36,30 @@ SEARCH_LIMIT = 20
 
 # Предел людей на одном фото: защита от двойного клика и от мусора.
 MAX_PHOTO_PEOPLE = 30
+
+# Совершеннолетие по году рождения. Даты рождения нет, поэтому «исполнилось
+# 18» доказуемо только с девятнадцати лет: родившийся в 2008 году в 2026-м
+# может быть 17 или 18 лет, и фамилию такого человека публиковать нельзя.
+ADULT_AGE = 18
+ADULT_BIRTH_YEAR_MARGIN = 1
+
+
+def is_adult_birth_year(birth_year, *, today=None) -> bool:
+    """Доказывает ли год рождения совершеннолетие.
+
+    Год — утверждение вкладчика, а не документ: он снимает с модератора
+    рутину, но не заменяет решение. Пустой год и год моложе порога
+    дают `False`: сомнение решается в пользу защиты несовершеннолетних
+    (инвариант № 8). `today` подставляется тестами.
+    """
+    if birth_year is None:
+        return False
+    try:
+        birth_year = int(birth_year)
+    except (TypeError, ValueError):
+        return False
+    today = today or date.today()
+    return birth_year <= today.year - ADULT_AGE - ADULT_BIRTH_YEAR_MARGIN
 
 
 @dataclass(frozen=True)
@@ -43,6 +69,59 @@ class PersonOption:
     person: Person
     label: str
     is_team_member: bool
+
+
+@dataclass(frozen=True)
+class PersonCreationPolicy:
+    """Что получит новый человек: статус, видимость имени и право выбора.
+
+    `name_visibility=None` значит «оставить выбор формы»: его получает
+    только привилегированный. Вторая копия этого правила в форме разошлась
+    бы с сервисом при первой же правке.
+    """
+
+    status: str
+    name_visibility: str | None
+    can_choose_visibility: bool
+
+
+def person_creation_policy(user, photo, *, birth_year=None) -> PersonCreationPolicy:
+    """Правило создания человека на фото.
+
+    Привилегированный — автор, модератор области и доверенный: он выбирает
+    видимость имени, а статус даёт `initial_status_for()`. Остальные
+    вошедшие заводят черновик: фамилию несовершеннолетнего публикует
+    модератор, а не случайный вкладчик (инвариант № 8).
+
+    У вкладчика видимость решает год рождения: доказуемо совершеннолетний
+    получает полное имя, остальные — только имя. Год приходит из формы,
+    а сервис передаёт его из несохранённого человека; шаблон зовёт политику
+    без года, потому что право выбора от года не зависит.
+
+    Доверенный добавлен явно: он публикует своё сразу, но чужое фото
+    не правит, поэтому `can_edit_photo()` его не покрывает.
+    """
+    privileged = (
+        user is not None
+        and user.is_authenticated
+        and (can_edit_photo(user, photo) or user.is_trusted)
+    )
+    if privileged:
+        return PersonCreationPolicy(
+            status=initial_status_for(user),
+            name_visibility=None,
+            can_choose_visibility=True,
+        )
+    visibility = (
+        NameVisibility.FULL
+        if is_adult_birth_year(birth_year)
+        else NameVisibility.FIRST_NAME_ONLY
+    )
+    return PersonCreationPolicy(
+        status=Status.DRAFT,
+        name_visibility=visibility,
+        can_choose_visibility=False,
+    )
 
 
 def _normalize(value) -> str:
@@ -274,6 +353,10 @@ def create_person_for_photo(
     Введённое в поиске имя пишется в `PersonName`: «Алеша Петров» иначе
     не найдётся ни поиском, ни триграммами. Мусорный вариант (пустой или
     равный полному имени) не пишется — он мешал бы слиянию дубликатов.
+
+    Статус и видимость имени берутся из политики, а не из формы: обычный
+    вкладчик не выбирает видимость, и `full` из подделанного POST не должен
+    опубликовать фамилию (инвариант № 8).
     """
     alias = " ".join(str(alias or "").split())
     with transaction.atomic():
@@ -282,7 +365,10 @@ def create_person_for_photo(
         # успешное создание молча — терять ввод автора.
         if people_limit_reached(photo):
             raise ValueError("Предел людей на фото исчерпан")
-        person.status = initial_status_for(user)
+        policy = person_creation_policy(user, photo, birth_year=person.birth_year)
+        person.status = policy.status
+        if policy.name_visibility is not None:
+            person.name_visibility = policy.name_visibility
         person.created_by = user
         person.save()
         if alias and _normalize(alias) != _normalize(person.full_name):

@@ -241,8 +241,11 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.41.0; development branch `master`; 1994 tests passing on Python 3.12
-  and 3.13 (`make test`); linter clean (`make lint`). Version 0.29.1 fixed
+- Version: 0.43.0; development branch `master`; 2058 tests passing on Python 3.12
+  and 3.13 (`make test`); linter clean (`make lint`). Version 0.43.0 makes the birth
+  year in the new-person form decide the name visibility: a provably adult contributor
+  opens the surname at once, everyone else stays "first name only", and the status is
+  a draft. Version 0.29.1 fixed
   `collectstatic` (the `sourceMappingURL` lines of the vendor Bootstrap files are gone),
   and 0.29.2 removed the word "archive" from the cabinet: the tabs now read "Published"
   and "Not published". In 0.30.0 the author states where the photo comes from
@@ -352,8 +355,16 @@ constructor". Legal pages and SMTP are stage 5.
   fields, and a filled field is not overwritten even by a forged POST; the
   "what is empty" rule is in `apps/photos/completeness.py`, the right is
   `can_contribute_photo()`, and the "Add details" link sits on an incomplete
-  published photo. The staging check is step 10 of the sub-stage plan, after the
-  merge into `master`. Next is 6.2.
+  published photo. Sub-stage 6.2 (0.42.0) is closed: the same page shows a
+  "People on photos" block, any signed-in user adds an existing person to
+  someone else's published photo, and a new person from an ordinary contributor
+  is saved as `draft` with `first_name_only`; the policy is decided by
+  `person_creation_policy()`, removal is a separate right `can_remove_person()`.
+  Version 0.42.1 shows the surname on the queue card on a separate line and
+  offers a visibility select on publish: a new person from a contributor comes
+  as "first name only", and only a moderator can open the surname.
+  The staging check is step 11 of the sub-stage plan, after the merge into
+  `master`. Next is 6.3.
 - Baseball theme, step 4A (0.38.0): the seam divider is cut from a real photo of
   a baseball (14 px) and the home page is denser, so the tiles stay on the first
   screen. The seam was later removed from markup (2026-12-04), see below.
@@ -682,6 +693,15 @@ author can change them through `/photos/<pk>/edit/`. The page is closed by
 the page of an incomplete published photo. Team and event are resolved by the
 same `resolve_by_name()`, `Source` is never created from typed text, and the
 EXIF year is a hint, not a write.
+**People on photos by the community** (6.2): the people block moved from
+`/edit/` alone to both pages — the full edit and `/photos/<pk>/contribute/`.
+Any signed-in user adds an existing person to someone else's published photo,
+and a new person is saved as a draft with no last name: `name_visibility` is
+hidden for them, and `full` from a forged POST is overwritten by the policy.
+Removal is allowed for the author, a moderator of the sport and a trusted
+author (on a published photo); everyone else gets 404. The "Know who is here?"
+link sits on the photo page for signed-in users: this is a contribution, not
+moderation.
 
 **Admin.** Moderation (publish / hide / reject / soft-delete / restore) is a list action; every
 decision is written to `ModerationAction`. Merging duplicates is the "Merge duplicates into one
@@ -872,12 +892,44 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   that would be a leak. The hint for a new photo comes from `recent_source()` — the latest
   photo of the same author, not of the current user: a moderator edits someone else's photo
   and must not get their own source.
-- **People are added to a photo only on `/photos/<pk>/edit/`.** The right is checked by
-  `can_edit_photo(user, photo)` and the object comes from `_get_editable_photo_or_404`:
-  strangers get **404, not 403**, and nobody edits a deleted photo. The public photo page
-  keeps the plain list of people and no buttons, so the invariant "no moderation buttons on
-  public pages" holds. A wrapper next to `can_edit_photo` would be a second rule that people
-  forget to update, so there is none.
+- **The people block lives both on `/photos/<pk>/edit/` and on
+  `/photos/<pk>/contribute/`.** The full details edit stays with the author and a
+  moderator, while the contribution is open to any signed-in user for a published photo.
+  The public photo page keeps the plain list of people and a "Know who is here?" link for
+  signed-in users; there are no decision buttons there, so the invariant "no moderation
+  buttons on public pages" holds.
+- **Any signed-in user can add an existing person to a published photo; removal is
+  allowed for the author, a moderator or a trusted author.** The rights differ on purpose:
+  the knowledge "this is Petrov" often belongs to another person, while a wrong tag is
+  fixed by someone trusted. The object for adding comes from
+  `_get_contributable_photo_or_404()` (`can_contribute_photo`), for removal from
+  `_get_removable_photo_or_404()`. Strangers get **404, not 403**: we do not reveal the
+  existence of someone else's draft, the same rule as for editing.
+- **Removal is checked by `can_remove_person()` next to `can_edit_photo()`**
+  (`apps/photos/services.py`): a trusted author removes a tag from a published photo but
+  does not get the full edit of someone else's details. `can_edit_photo()` must not be
+  widened: the two abilities are independent, like `is_trusted` and `is_moderator`, and a
+  shared right would open the details form to a trusted author.
+- **A new person from an ordinary user is saved as `draft`; the birth year decides the
+  name visibility; the policy is decided by `person_creation_policy()` in `people.py`,
+  not by the form.** A privileged user (author, moderator of the sport, trusted author)
+  takes the status from `initial_status_for()` and the visibility from the form; everyone
+  else gets a draft, and `full` from a forged POST is overwritten. For a contributor, a
+  provably adult birth year (`is_adult_birth_year()`) opens the surname at once; otherwise
+  the name stays "first name only". The status is `draft` in both cases: the year is the
+  contributor's claim, not a document, and the moderator publishes with one click
+  (option A, 2026-12-05). The form, the creation service and the template ask one
+  function: a second copy of the rule would drift.
+- **Adulthood by birth year has a one-year margin.** `is_adult_birth_year()` treats a
+  person as adult only when `birth_year <= current year − 18 − 1`: there is no birth date,
+  so "turned 18" is provable only from the age of nineteen. The birth year is optional;
+  an empty or future year gives "first name only". The threshold and the margin are the
+  `ADULT_AGE` and `ADULT_BIRTH_YEAR_MARGIN` constants next to `MAX_PHOTO_PEOPLE`.
+- **People forms return to the source page, and `return_page` is a hint, not a right.**
+  `_people_return_page()` (`apps/photos/views.py`) checks the right again: a contributor
+  with a forged `return_page=edit` gets `contribute.html`, not someone else's details
+  form. An invalid form answers 400 on the same page the person came from, so an error in
+  a name does not look like a lost photo.
 - **Person search for tagging goes by `first_name` always, and by last name, middle name and
   name variants only with `name_visibility=full`.** `display_name` is never searched and a
   hidden name is excluded from the queryset entirely. The rule lives in `_visible_persons()`
@@ -888,11 +940,11 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   album" field (`alias`) becomes an `alt_spelling` name variant, otherwise "Алеша Петров"
   and "Алексей Петров" never find each other in search or in trigrams. An empty value and a
   value equal to the full name are not written: a junk variant would block merging.
-- **A created person gets `initial_status_for(user)` and `created_by=user`.** A trusted
-  author publishes at once, everyone else waits for a moderator: the people queue is
-  `/moderation/people/` (3.10). In the interface a draft is labelled with its status
-  (`get_status_display`) and printed without a link; a rejected person shows the reason
-  next to the name.
+- **A created person gets the status and visibility from
+  `person_creation_policy()` and `created_by=user`.** A trusted author publishes at once,
+  everyone else waits for a moderator: the people queue is `/moderation/people/` (3.10).
+  In the interface a draft is labelled with its status (`get_status_display`) and printed
+  without a link; a rejected person shows the reason next to the name.
 - **A photo tag is not a content entity.** `PhotoPerson` is removed physically: it has no
   `deleted_at`, and soft delete in this project covers objects with `deleted_at`
   (invariant 9). "Who removed it and when" stays in `HistoricalRecords`.
@@ -1294,9 +1346,14 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   write. The loop skips your own people — otherwise the "another moderator decides" rule
   could be bypassed through someone else's photo. People are not touched when the photo
   decision failed or the photo was rejected.
-- **The person card prints `public_name`, not `display_name`.** A service page is no reason to
-  reveal a hidden surname: the visibility label (`get_name_visibility_display()`) is built in
-  `people.py` and the template compares nothing.
+- **The person card prints `public_name` and the surname on a separate line.** At "first name
+  only" `public_name` hides the surname, but the moderator decides whether to open it and must
+  see what is being opened; the page is role-protected and `noindex`. The visibility select
+  ("first name only" / "full name", "first name only" by default) lives on the card and applies
+  on publish: a new person from a contributor arrives with visibility based on the birth
+  year (no year or below the threshold — `first_name_only`), and only a moderator can open
+  the surname. Options, labels and the current mark are built in
+  `people.py`, and the template compares nothing.
 - **The people block on the photo edit page prints the status and the rejection reason.** The
   literal "not published" would lie about a rejected person, and the author needs to read the
   reason. The template compares no statuses: it prints `get_status_display()` and

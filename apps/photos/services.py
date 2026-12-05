@@ -101,6 +101,25 @@ def can_contribute_photo(user, photo) -> bool:
     return photo.is_public
 
 
+def can_remove_person(user, photo) -> bool:
+    """Может ли пользователь снять отметку человека с фото.
+
+    Снятие — отдельное право, а не часть `can_edit_photo`: доверенный автор
+    исправляет ошибочную отметку на опубликованном фото, но не получает
+    полную правку чужих метаданных. Две способности независимы, как
+    `is_trusted` и `is_moderator`.
+
+    Автор и модератор своего вида спорта снимают как и правят. Доверенный —
+    только на опубликованном фото: на чужом черновике его нет в публичной
+    выдаче, и представление отдаёт 404, а не 403.
+    """
+    if user is None or not user.is_authenticated:
+        return False
+    if can_edit_photo(user, photo):
+        return True
+    return user.is_trusted and photo.is_public
+
+
 def uploads_today(user) -> int:
     """Сколько фото автор загрузил за последние 24 часа.
 

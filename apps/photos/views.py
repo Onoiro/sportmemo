@@ -172,6 +172,75 @@ def _get_contributable_photo_or_404(request, pk):
     return photo
 
 
+def _get_removable_photo_or_404(request, pk):
+    """Фото, с которого можно снять отметку, или 404.
+
+    Право проверяет `can_remove_person()`: доверенный снимает ошибочную
+    отметку на опубликованном фото, но не получает полную правку чужих
+    метаданных. Посторонним — 404, а не 403: не раскрываем существование
+    чужого черновика, то же правило, что у правки.
+    """
+    try:
+        photo = Photo.public.select_related("team", "event", "sport").get(pk=pk)
+    except Photo.DoesNotExist as exc:
+        raise Http404("Фотография не найдена") from exc
+
+    if not services.can_remove_person(request.user, photo):
+        raise Http404("Фотография не найдена")
+    return photo
+
+
+def _people_return_page(request, photo):
+    """Какую страницу нарисовать после неудачной формы людей.
+
+    `return_page` из формы — подсказка, а не право: вкладчику чужого
+    опубликованного фото `edit` недоступен, и он получает `contribute`.
+    Право проверяется заново, иначе подделанное поле открыло бы чужую
+    форму метаданных.
+    """
+    page = request.POST.get("return_page") or request.GET.get("return_page")
+    if page == "edit" and services.can_edit_photo(request.user, photo):
+        return "edit"
+    if page == "contribute" and services.can_contribute_photo(request.user, photo):
+        return "contribute"
+    if services.can_edit_photo(request.user, photo):
+        return "edit"
+    return "contribute"
+
+
+def _people_error_page(request, photo, people_form):
+    """Страница-источник с ошибкой формы людей и кодом 400.
+
+    Форма данных собирается заново: страница должна остаться целой, иначе
+    ошибка в имени человека выглядела бы как потеря снимка. Ошибка поля
+    показывается рядом с полем, а не сообщением: так видно, что не так.
+    """
+    if _people_return_page(request, photo) == "edit":
+        context = _photo_edit_context(
+            request,
+            photo,
+            PhotoDetailsForm(
+                instance=photo,
+                user=request.user,
+                initial=_photo_edit_initial(request, photo),
+            ),
+            people_form=people_form,
+        )
+        return render(request, "photos/photo_details.html", context, status=400)
+
+    context = _contribute_context(
+        request,
+        photo,
+        PhotoContributeForm(
+            instance=photo,
+            user=request.user,
+            initial=_contribute_initial(request, photo),
+        ),
+        people_form=people_form,
+    )
+    return render(request, "photos/contribute.html", context, status=400)
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def photo_upload(request):
@@ -295,6 +364,55 @@ def _photo_edit_context(request, photo, form, people_form=None):
     }
 
 
+def _contribute_context(request, photo, form, people_form=None):
+    """Контекст страницы дополнения: поля данных и блок людей.
+
+    Одна сборка на GET, неудачный POST данных и неудачный POST людей:
+    ошибка в одной форме не должна прятать другую. Список людей
+    предвыбирается здесь, чтобы карточка не делала запрос на строку.
+
+    Блок людей показывается и у полного фото: «никто не отмечен» — тоже
+    неполнота, а правило `completeness.py` смотрит только на поля данных.
+    """
+    photo = Photo.public.prefetch_related("photo_persons__person").get(pk=photo.pk)
+    people_form = people_form or PhotoPersonForm(photo=photo, user=request.user)
+    return {
+        "photo": photo,
+        "form": form,
+        "people": photo.photo_persons.all(),
+        "people_form": people_form,
+        "people_limit_reached": people.people_limit_reached(photo),
+        "people_max": people.MAX_PHOTO_PEOPLE,
+        # Ссылки форм людей возвращаются сюда, а не на правку: вкладчику
+        # чужого опубликованного фото `/edit/` отдала бы 404.
+        "people_next_url": reverse("photos:photo_contribute", args=[photo.pk]),
+        "people_return_page": "contribute",
+        # Снятие — отдельное право: доверенный исправляет отметку,
+        # но полной правки чужого фото не получает.
+        "can_remove_people": services.can_remove_person(request.user, photo),
+        # Автор и модератор дополняют пустое и здесь, но полная правка
+        # у них уже есть — ссылка ведёт туда, чтобы они не искали её.
+        "can_edit": services.can_edit_photo(request.user, photo),
+        # Адрес возврата из форм команды и события: после создания записи
+        # человек вернётся сюда же, с `?team=` или `?event=`.
+        "contribute_url": reverse("photos:photo_contribute", args=[photo.pk]),
+        "meta": page_meta(
+            request,
+            title=_("Дополнить сведения"),
+            noindex=True,
+            nofollow=True,
+        ),
+        "breadcrumbs": [
+            {"url": reverse("core:home"), "label": _("Главная")},
+            {
+                "url": reverse("photos:photo_detail", args=[photo.pk]),
+                "label": photo.title or _("Фотография"),
+            },
+            {"label": _("Дополнить сведения")},
+        ],
+    }
+
+
 @login_required
 @never_cache
 @require_http_methods(["GET", "POST"])
@@ -328,56 +446,26 @@ def photo_contribute(request, pk):
             initial=_contribute_initial(request, photo),
         )
 
-    contribute_url = reverse("photos:photo_contribute", args=[photo.pk])
-    context = {
-        "photo": photo,
-        "form": form,
-        # Автор и модератор дополняют пустое и здесь, но полная правка
-        # у них уже есть — ссылка ведёт туда, чтобы они не искали её.
-        "can_edit": services.can_edit_photo(request.user, photo),
-        # Адрес возврата из форм команды и события: после создания записи
-        # человек вернётся сюда же, с `?team=` или `?event=`.
-        "contribute_url": contribute_url,
-        "meta": page_meta(
-            request,
-            title=_("Дополнить сведения"),
-            noindex=True,
-            nofollow=True,
-        ),
-        "breadcrumbs": [
-            {"url": reverse("core:home"), "label": _("Главная")},
-            {
-                "url": reverse("photos:photo_detail", args=[photo.pk]),
-                "label": photo.title or _("Фотография"),
-            },
-            {"label": _("Дополнить сведения")},
-        ],
-    }
+    context = _contribute_context(request, photo, form)
     return render(request, "photos/contribute.html", context)
 
 
 @post_action("photos:my_photos")
 def photo_person_add(request, pk):
-    """Отметить человека на фото: только POST с правки.
+    """Отметить человека на фото: только POST с правки или дополнения.
 
-    Невалидная форма возвращает ту же страницу с кодом 400, а не редирект:
-    человек должен увидеть, что именно не так с введённым именем. Данные
-    о снимке при этом не теряются — они лежат в базе, а не в этой форме.
+    Отметить существующего может любой вошедший на опубликованном фото:
+    знание «это Петров» чаще есть у другого человека, а не у владельца
+    альбома. Право проверяет `can_contribute_photo()`; чужой черновик
+    отдаёт 404.
+
+    Невалидная форма возвращает страницу-источник с кодом 400, а не
+    редирект: человек должен увидеть, что именно не так с введённым именем.
     """
-    photo = _get_editable_photo_or_404(request, pk)
+    photo = _get_contributable_photo_or_404(request, pk)
     form = PhotoPersonForm(request.POST, photo=photo, user=request.user)
     if not form.is_valid():
-        context = _photo_edit_context(
-            request,
-            photo,
-            PhotoDetailsForm(
-                instance=photo,
-                user=request.user,
-                initial=_photo_edit_initial(request, photo),
-            ),
-            people_form=form,
-        )
-        return render(request, "photos/photo_details.html", context, status=400)
+        return _people_error_page(request, photo, form)
 
     data = form.cleaned_data
     # Уже отмеченный человек проверяется до предела: сообщение «уже
@@ -402,23 +490,26 @@ def photo_person_add(request, pk):
             _("На одном фото можно отметить не больше %(max)s человек.")
             % {"max": people.MAX_PHOTO_PEOPLE},
         )
-    return redirect(safe_next(request, "photos:my_photos"))
+    return redirect(safe_next(request, reverse("photos:photo_detail", args=[photo.pk])))
 
 
 @post_action("photos:my_photos")
 def photo_person_remove(request, pk, link_pk):
-    """Снять отметку с фото: только POST с правки.
+    """Снять отметку с фото: только POST с правки или дополнения.
 
-    Связь ищется вместе с фото, а не по одному номеру: номер угадывается
-    по порядку, и по чужому можно было бы снять отметку с другого снимка.
+    Снимает автор, модератор области или доверенный на опубликованном фото:
+    ошибочную отметку исправляет тот, кто знает, а не только владелец
+    альбома. Связь ищется вместе с фото, а не по одному номеру: номер
+    угадывается по порядку, и по чужому можно было бы снять отметку
+    с другого снимка.
     """
-    photo = _get_editable_photo_or_404(request, pk)
+    photo = _get_removable_photo_or_404(request, pk)
     link = PhotoPerson.objects.filter(pk=link_pk, photo=photo).first()
     if link is not None and people.remove_person(photo, link):
         messages.success(request, _("Отметка снята."))
     else:
         messages.info(request, _("Отметки уже нет."))
-    return redirect(safe_next(request, "photos:my_photos"))
+    return redirect(safe_next(request, reverse("photos:photo_detail", args=[photo.pk])))
 
 
 @login_required
@@ -433,9 +524,12 @@ def photo_person_create(request, pk):
     и фамилию не пытаемся, порядок слов в альбомах разный.
 
     Сохраняет не форма: человека, вариант имени и отметку пишет
-    `people.create_person_for_photo()` одной транзакцией.
+    `people.create_person_for_photo()` одной транзакцией. Статус и видимость
+    имени берёт политика: обычный вкладчик заводит черновик без фамилии
+    (инвариант № 8), и подделанный POST этого не меняет.
     """
-    photo = _get_editable_photo_or_404(request, pk)
+    photo = _get_contributable_photo_or_404(request, pk)
+    return_url = safe_next(request, reverse("photos:photo_detail", args=[photo.pk]))
 
     # Предел проверяется до формы: сервис поднял бы `ValueError`, а это
     # 500-я страница вместо понятного «на фото уже 30 человек».
@@ -445,7 +539,7 @@ def photo_person_create(request, pk):
             _("На одном фото можно отметить не больше %(max)s человек.")
             % {"max": people.MAX_PHOTO_PEOPLE},
         )
-        return redirect("photos:photo_edit", pk=photo.pk)
+        return redirect(return_url)
 
     if request.method == "POST":
         form = PersonCreateForm(request.POST, photo=photo, user=request.user)
@@ -463,7 +557,9 @@ def photo_person_create(request, pk):
                 request,
                 _("Человек добавлен на фото: %(name)s.") % {"name": person.public_name},
             )
-            return redirect("photos:photo_edit", pk=photo.pk)
+            return redirect(
+                safe_next(request, reverse("photos:photo_detail", args=[photo.pk]))
+            )
     else:
         form = PersonCreateForm(
             photo=photo,
@@ -471,17 +567,10 @@ def photo_person_create(request, pk):
             initial={"alias": request.GET.get("name", "")[:200]},
         )
 
-    context = {
-        "form": form,
-        "photo": photo,
-        "duplicates": form.duplicates,
-        "meta": page_meta(
-            request,
-            title=_("Новый человек"),
-            noindex=True,
-            nofollow=True,
-        ),
-        "breadcrumbs": [
+    # Крошки ведут туда, где у человека есть право: вкладчику чужого
+    # опубликованного фото ссылка на `/edit/` отдала бы 404.
+    if services.can_edit_photo(request.user, photo):
+        breadcrumbs = [
             {"url": reverse("core:home"), "label": _("Главная")},
             {"url": reverse("photos:my_photos"), "label": _("Мои фото")},
             {
@@ -489,7 +578,34 @@ def photo_person_create(request, pk):
                 "label": _("Данные фотографии"),
             },
             {"label": _("Новый человек")},
-        ],
+        ]
+    else:
+        breadcrumbs = [
+            {"url": reverse("core:home"), "label": _("Главная")},
+            {
+                "url": reverse("photos:photo_detail", args=[photo.pk]),
+                "label": photo.title or _("Фотография"),
+            },
+            {
+                "url": reverse("photos:photo_contribute", args=[photo.pk]),
+                "label": _("Дополнить сведения"),
+            },
+            {"label": _("Новый человек")},
+        ]
+
+    context = {
+        "form": form,
+        "photo": photo,
+        "duplicates": form.duplicates,
+        "policy": form.policy,
+        "return_url": return_url,
+        "meta": page_meta(
+            request,
+            title=_("Новый человек"),
+            noindex=True,
+            nofollow=True,
+        ),
+        "breadcrumbs": breadcrumbs,
     }
     return render(request, "photos/person_form.html", context)
 
@@ -643,6 +759,12 @@ def photo_detail(request, pk):
             photo.is_public
             and is_incomplete(photo)
             and services.can_contribute_photo(request.user, photo)
+        ),
+        # Люди — отдельная неполнота: у полного фото «Дополнить сведения»
+        # не показывается, но отметить человека всё ещё нужно. Ссылка
+        # остаётся вкладом, а не кнопкой модерации на публичной странице.
+        "can_add_people": (
+            photo.is_public and services.can_contribute_photo(request.user, photo)
         ),
         # Упрощённое происхождение считает модуль, а не шаблон: порядок
         # проверок (привязанный `Source` побеждает, пустое — «не указано»)

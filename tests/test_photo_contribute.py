@@ -17,12 +17,14 @@ from apps.photos.completeness import (
     missing_items,
 )
 from apps.photos.forms import PhotoContributeForm
-from apps.photos.models import Photo, Source, SourceOrigin
+from apps.photos.models import Photo, PhotoPerson, Source, SourceOrigin
 from apps.photos.services import can_contribute_photo
 from tests.factories import (
     EventFactory,
     ModeratorFactory,
+    PersonFactory,
     PhotoFactory,
+    PhotoPersonFactory,
     SourceFactory,
     SportFactory,
     TeamFactory,
@@ -654,7 +656,8 @@ class TestPhotoContributeLink:
 
         assert _contribute_url(photo) not in html
 
-    def test_full_photo_has_no_link(self, client, baseball):
+    def test_full_photo_has_no_data_link(self, client, baseball):
+        """Полное фото не зовёт дополнять поля, но людей отметить можно."""
         photo = PhotoFactory(
             sport=baseball,
             title="Финал",
@@ -669,7 +672,8 @@ class TestPhotoContributeLink:
 
         html = client.get(self._photo_url(photo)).content.decode()
 
-        assert _contribute_url(photo) not in html
+        assert "Дополнить сведения" not in html
+        assert "Знаете, кто здесь?" in html
 
     def test_draft_has_no_link(self, client, baseball):
         """Свой черновик автор дополняет полной правкой, не этой ссылкой."""
@@ -739,3 +743,112 @@ class TestPhotoContributeScenario:
         photo.refresh_from_db()
         assert photo.year == 1994
         assert photo.title == "Финал"
+
+
+class TestContributePeople:
+    """Блок «Люди на фото» на странице дополнения (6.2)."""
+
+    def _marked_photo(self, sport, **kwargs):
+        photo = _empty_photo(UserFactory(), sport, **kwargs)
+        person = PersonFactory(status=Status.PUBLISHED)
+        PhotoPersonFactory(photo=photo, person=person)
+        return photo, person
+
+    def test_people_block_is_visible_to_signed_in_user(self, client, baseball):
+        photo = _empty_photo(UserFactory(), baseball)
+        client.force_login(UserFactory())
+
+        html = client.get(_contribute_url(photo)).content.decode()
+
+        assert 'id="photo-people"' in html
+        assert "Люди на фото" in html
+        assert 'name="person_name"' in html
+        assert 'id="person-options"' in html
+
+    def test_full_photo_hides_data_form_but_keeps_people(self, client, baseball):
+        """«Никто не отмечен» — тоже неполнота, правило полей её не видит."""
+        photo = PhotoFactory(
+            sport=baseball,
+            title="Финал",
+            caption="Подача",
+            year=1994,
+            taken_date="1994-07-01",
+            team=TeamFactory(sport=baseball),
+            event=EventFactory(sport=baseball),
+            source=SourceFactory(),
+        )
+        client.force_login(UserFactory())
+
+        html = client.get(_contribute_url(photo)).content.decode()
+
+        assert '<form class="photo-details__form"' not in html
+        assert 'id="photo-people"' in html
+        assert 'name="person_name"' in html
+
+    def test_people_forms_return_to_contribute(self, client, baseball):
+        photo, person = self._marked_photo(baseball)
+        client.force_login(photo.uploaded_by)
+
+        html = client.get(_contribute_url(photo)).content.decode()
+
+        assert f'name="next" value="{_contribute_url(photo)}"' in html
+        assert 'name="return_page" value="contribute"' in html
+
+    def test_regular_contributor_does_not_see_remove_button(self, client, baseball):
+        """Снять может не каждый: у вкладчика кнопки нет."""
+        photo, _person = self._marked_photo(baseball)
+        client.force_login(UserFactory())
+
+        html = client.get(_contribute_url(photo)).content.decode()
+
+        assert "Снять" not in html
+
+    def test_author_sees_remove_button(self, client, baseball):
+        photo, _person = self._marked_photo(baseball)
+        client.force_login(photo.uploaded_by)
+
+        html = client.get(_contribute_url(photo)).content.decode()
+
+        assert "Снять" in html
+
+    def test_moderator_sees_remove_button(self, client, baseball):
+        photo, _person = self._marked_photo(baseball)
+        client.force_login(ModeratorFactory(moderated_sports=[baseball]))
+
+        html = client.get(_contribute_url(photo)).content.decode()
+
+        assert "Снять" in html
+
+    def test_trusted_author_sees_remove_button(self, client, baseball):
+        photo, _person = self._marked_photo(baseball)
+        client.force_login(UserFactory(is_trusted=True))
+
+        html = client.get(_contribute_url(photo)).content.decode()
+
+        assert "Снять" in html
+
+    def test_contributor_marks_person_from_contribute_page(self, client, baseball):
+        """Отметка с дополнения возвращает туда же и сразу видна."""
+        photo = _empty_photo(UserFactory(), baseball)
+        person = PersonFactory(
+            first_name="Сергей", last_name="Иванов", status=Status.PUBLISHED
+        )
+        contributor = UserFactory()
+        client.force_login(contributor)
+        url = _contribute_url(photo)
+
+        response = client.post(
+            reverse("photos:photo_person_add", args=[photo.pk]),
+            {
+                "person_name": person.full_name,
+                "role": "player",
+                "next": url,
+                "return_page": "contribute",
+            },
+        )
+
+        assert response.status_code == 302
+        assert response["Location"] == url
+        link = PhotoPerson.objects.get(photo=photo, person=person)
+        assert link.added_by == contributor
+        assert person.public_name in client.get(url).content.decode()

@@ -12,6 +12,7 @@ import logging
 import warnings
 
 from django import forms
+from django.core.validators import MaxValueValidator
 from django.db.models import Case, Q, Value, When
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -702,8 +703,9 @@ class PersonCreateForm(BootstrapFormMixin, forms.ModelForm):
     форму данных о снимке. Вид спорта в форму не входит — человек не привязан
     к виду спорта (инвариант № 1); статус и автора ставит сервис.
 
-    `name_visibility` обязателен: фамилия несовершеннолетнего не публикуется,
-    и выбор делается при создании, а не потом в админке (инвариант № 8).
+    `name_visibility` показывается только тому, кому его разрешает политика:
+    автор, модератор области и доверенный выбирают видимость, остальные
+    заводят черновик с именем без фамилии (инвариант № 8).
 
     Сохранение не здесь: человека, вариант имени и отметку пишет
     `people.create_person_for_photo()` одной транзакцией. `save(commit=False)`
@@ -731,10 +733,24 @@ class PersonCreateForm(BootstrapFormMixin, forms.ModelForm):
         label=_("Я проверил(а), это другой человек"),
         required=False,
     )
+    birth_year = forms.IntegerField(
+        label=_("Год рождения"),
+        required=False,
+        min_value=1850,
+        help_text=_(
+            "Если человек несовершеннолетний, фамилия не публикуется. Необязательно."
+        ),
+    )
 
     class Meta:
         model = Person
-        fields = ["last_name", "first_name", "middle_name", "name_visibility"]
+        fields = [
+            "last_name",
+            "first_name",
+            "middle_name",
+            "birth_year",
+            "name_visibility",
+        ]
         labels = {
             "last_name": _("Фамилия"),
             "first_name": _("Имя"),
@@ -742,10 +758,7 @@ class PersonCreateForm(BootstrapFormMixin, forms.ModelForm):
             "name_visibility": _("Видимость имени"),
         }
         help_texts = {
-            "last_name": _(
-                "Фамилию несовершеннолетних не публикуем: выберите "
-                "видимость имени ниже."
-            ),
+            "last_name": _("Фамилию несовершеннолетних не публикуем."),
             "name_visibility": _(
                 "«Только имя» — для несовершеннолетних: фамилия останется "
                 "в базе, но не появится на сайте."
@@ -761,6 +774,20 @@ class PersonCreateForm(BootstrapFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.photo = photo
         self.user = user
+        # Будущий год — заведомая опечатка, а верхняя граница зависит
+        # от текущего года, поэтому ставится здесь, а не в объявлении поля.
+        self.fields["birth_year"].validators.append(
+            MaxValueValidator(timezone.now().year)
+        )
+        # Ответ на «какой статус и какую видимость получит человек» берётся
+        # из политики, а не из формы: обычный вкладчик не выбирает фамилию,
+        # и подделанный POST не должен её опубликовать (инвариант № 8).
+        self.policy = people.person_creation_policy(user, photo)
+        if not self.policy.can_choose_visibility:
+            # Поле убирается целиком: скрытый input всё равно вернул бы
+            # значение из браузера, а шаблон не должен сравнивать права.
+            self.fields.pop("name_visibility", None)
+            self.instance.name_visibility = self.policy.name_visibility
         self.duplicates = self.find_duplicates()
 
     def _current(self, field_name) -> str:
@@ -804,6 +831,13 @@ class PersonCreateForm(BootstrapFormMixin, forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
+        if not self.policy.can_choose_visibility:
+            # Видимость зависит от года, а год известен только здесь.
+            # Сервис повторит правило: две проверки на один инвариант
+            # дешевле одной утечки фамилии.
+            self.instance.name_visibility = people.person_creation_policy(
+                self.user, self.photo, birth_year=cleaned_data.get("birth_year")
+            ).name_visibility
         first_name = cleaned_data.get("first_name")
         last_name = cleaned_data.get("last_name")
         if not first_name and not last_name:

@@ -412,8 +412,20 @@ def person_decide(request, pk):
             return redirect(next_url)
 
         action = request.POST.get("action")
+        # Видимость выбирается в карточке при публикации: новый человек
+        # от вкладчика приходит с «только имя», и открыть фамилию может
+        # только модератор. Пустое значение — «оставить как есть».
+        visibility = request.POST.get("name_visibility", "")
+        if visibility and visibility not in people.VISIBILITY_OPTIONS:
+            return HttpResponseBadRequest(_("Неизвестная видимость имени"))
+
         if action == "publish":
             decided = services.publish_object(person, request.user)
+            if decided and visibility:
+                # Видимость меняется только вместе с состоявшимся решением:
+                # при гонке второй модератор не должен переписать выбор
+                # первого, уже опубликовавшего человека.
+                people.set_visibility(person, visibility)
             success = _("Человек опубликован.")
         elif action == "reject":
             form = QueueRejectForm(request.POST)

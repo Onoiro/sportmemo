@@ -515,6 +515,12 @@ html[data-bs-theme="dark"] {
     border-radius: var(--sm-radius);
 }
 
+/* В колонке блока данных отступ уже задаёт `gap`: второй отступ сверху
+   отодвинул бы людей от формы, к которой они относятся. */
+.photo-details__column .people-block {
+    margin-top: 0;
+}
+
 .people-block__title {
     margin-bottom: 0.75rem;
 }
@@ -1587,7 +1593,8 @@ html[data-bs-theme="dark"] {
 }
 
 .person-card__meta,
-.person-card__author {
+.person-card__author,
+.person-card__last-name {
     margin: 0;
     color: var(--bs-secondary-color);
     font-size: 0.8125rem;

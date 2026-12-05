@@ -34,14 +34,17 @@
                     {% if link.position %}
                         <span class="person-list__position">{{ link.position }}</span>
                     {% endif %}
-                    <form class="people-list__remove" method="post"
-                          action="{% url 'photos:photo_person_remove' photo.pk link.pk %}">
-                        {% csrf_token %}
-                        <input type="hidden" name="next" value="{{ edit_url }}">
-                        <button class="btn btn-sm btn-outline-secondary" type="submit">
-                            {% trans "Снять" %}
-                        </button>
-                    </form>
+                    {% if can_remove_people %}
+                        <form class="people-list__remove" method="post"
+                              action="{% url 'photos:photo_person_remove' photo.pk link.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ people_next_url }}">
+                            <input type="hidden" name="return_page" value="{{ people_return_page }}">
+                            <button class="btn btn-sm btn-outline-secondary" type="submit">
+                                {% trans "Снять" %}
+                            </button>
+                        </form>
+                    {% endif %}
                 </li>
             {% endfor %}
         </ul>
@@ -63,9 +66,11 @@
             {% csrf_token %}
             {% comment %}
             Адрес возврата — эта же страница: без него человек после отметки
-            улетел бы в кабинет и терял место, где остановился.
+            улетел бы в кабинет и терял место, где остановился. `return_page`
+            подсказывает, что рисовать при ошибке; право сервер проверит заново.
             {% endcomment %}
-            <input type="hidden" name="next" value="{{ edit_url }}">
+            <input type="hidden" name="next" value="{{ people_next_url }}">
+            <input type="hidden" name="return_page" value="{{ people_return_page }}">
 
             {% if people_form.non_field_errors %}
                 <div class="alert alert-danger" role="alert">{{ people_form.non_field_errors }}</div>
@@ -102,12 +107,12 @@
                 текстом: разбирать его на имя и фамилию не пытаемся.
                 {% endcomment %}
                 <a class="people-form__link"
-                   href="{% url 'photos:photo_person_create' photo.pk %}?name={{ people_form.unresolved|urlencode }}">
+                   href="{% url 'photos:photo_person_create' photo.pk %}?name={{ people_form.unresolved|urlencode }}&amp;next={{ people_next_url|urlencode }}">
                     {% blocktranslate with name=people_form.unresolved %}Завести нового человека: «{{ name }}»{% endblocktranslate %}
                 </a>
             {% else %}
                 <a class="people-form__link"
-                   href="{% url 'photos:photo_person_create' photo.pk %}">
+                   href="{% url 'photos:photo_person_create' photo.pk %}?next={{ people_next_url|urlencode }}">
                     {% trans "Завести нового человека" %}
                 </a>
             {% endif %}

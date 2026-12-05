@@ -21,11 +21,13 @@ from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from apps.catalog.models import NameVisibility
+from apps.catalog.models import NameVisibility, Person
 from apps.core.models import Status
 from apps.moderation import people
 from apps.moderation.forms import QueueRejectForm
 from apps.moderation.models import ModerationAction, ModerationActionType
+from apps.photos.models import PhotoPersonRole
+from apps.photos.people import create_person_for_photo
 from tests.factories import (
     PersonFactory,
     PhotoFactory,
@@ -193,6 +195,36 @@ class TestCard:
         card = page_cards(moderator)[0]
 
         assert card.visibility_label
+
+    def test_card_shows_last_name_for_the_decision(self, moderator):
+        """Фамилия видна модератору: он решает, открывать ли её.
+
+        `public_name` при «только имя» её прячет, и без отдельной строки
+        модератор публиковал бы вслепую.
+        """
+        PersonFactory(
+            first_name="Алексей",
+            last_name="Петров",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+        )
+
+        card = page_cards(moderator)[0]
+
+        assert card.last_name == "Петров"
+        assert "Петров" not in card.name
+
+    def test_card_offers_two_visibility_choices(self, moderator):
+        """Выбор — «только имя» и «полное имя», текущее отмечено."""
+        PersonFactory(name_visibility=NameVisibility.FIRST_NAME_ONLY)
+
+        card = page_cards(moderator)[0]
+
+        assert [choice.value for choice in card.visibility_choices] == [
+            NameVisibility.FIRST_NAME_ONLY,
+            NameVisibility.FULL,
+        ]
+        assert [choice.selected for choice in card.visibility_choices] == [True, False]
+        assert all(choice.label for choice in card.visibility_choices)
 
     def test_card_shows_year_and_team(self, moderator):
         team = TeamFactory(name="Русстар")
@@ -385,6 +417,64 @@ class TestDecidePublish:
             ModerationActionType.PUBLISH
         ]
         assert "Человек опубликован." in response.content.decode()
+
+    def test_publish_with_full_visibility_opens_last_name(
+        self, client, moderator, other_user
+    ):
+        """Модератор открывает фамилию при публикации — одним решением."""
+        person = PersonFactory(
+            first_name="Алексей",
+            last_name="Петров",
+            created_by=other_user,
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+        )
+        client.force_login(moderator)
+
+        response = client.post(
+            decide_url(person.pk),
+            {"action": "publish", "name_visibility": NameVisibility.FULL},
+            follow=True,
+        )
+
+        person.refresh_from_db()
+        assert response.status_code == 200
+        assert person.status == Status.PUBLISHED
+        assert person.name_visibility == NameVisibility.FULL
+        assert person.public_name == "Алексей Петров"
+
+    def test_publish_without_visibility_keeps_first_name_only(
+        self, client, moderator, other_user
+    ):
+        """Без выбора остаётся «только имя»: умолчание безопасное."""
+        person = PersonFactory(
+            first_name="Алексей",
+            last_name="Петров",
+            created_by=other_user,
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+        )
+        client.force_login(moderator)
+
+        client.post(decide_url(person.pk), {"action": "publish"})
+
+        person.refresh_from_db()
+        assert person.status == Status.PUBLISHED
+        assert person.name_visibility == NameVisibility.FIRST_NAME_ONLY
+        assert "Петров" not in person.public_name
+
+    def test_unknown_visibility_is_bad_request(self, client, moderator, other_user):
+        """Мусор из POST не попадает в поле и не публикует человека."""
+        person = PersonFactory(created_by=other_user)
+        client.force_login(moderator)
+
+        response = client.post(
+            decide_url(person.pk),
+            {"action": "publish", "name_visibility": "everyone"},
+        )
+
+        person.refresh_from_db()
+        assert response.status_code == 400
+        assert person.status == Status.DRAFT
+        assert person.name_visibility == NameVisibility.FULL
 
 
 class TestDecideReject:
@@ -664,8 +754,23 @@ class TestPeopleTemplate:
         assert person.public_name in html
         assert person.get_name_visibility_display() in html
         assert photo.get_absolute_url() in html
-        # Скрытая фамилия не должна попасть на служебную страницу.
-        assert "Петров" not in html
+        # Фамилия видна отдельной строкой: модератор решает, открывать ли её.
+        assert "Фамилия: Петров" in html
+
+    def test_card_offers_visibility_select(self, client, moderator):
+        person = PersonFactory(
+            first_name="Алексей",
+            last_name="Петров",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+        )
+        client.force_login(moderator)
+
+        html = client.get(PEOPLE_URL).content.decode()
+
+        assert f'id="visibility-{person.pk}"' in html
+        assert 'name="name_visibility"' in html
+        assert 'value="first_name_only" selected' in html
+        assert "Если человек может быть несовершеннолетним" in html
 
     def test_card_actions_are_plain_post_forms(self, client, moderator):
         person = PersonFactory()
@@ -756,3 +861,23 @@ class TestPeopleBlockStatus:
         # Отклонённый человек — не черновик: литерал соврал бы.
         assert "не опубликован" not in html
         assert person.get_absolute_url() not in html
+
+
+class TestContributorDraftReachesQueue:
+    """Черновик от вкладчика ждёт решения в общей очереди людей."""
+
+    def test_contributor_created_person_is_listed(
+        self, moderator, other_user, baseball
+    ):
+        """Политика создания и очередь сходятся: черновик виден модератору."""
+        photo = PhotoFactory(sport=baseball)
+        person = create_person_for_photo(
+            photo,
+            Person(first_name="Пётр", last_name="Сидоров"),
+            user=other_user,
+            role=PhotoPersonRole.PLAYER,
+        )
+
+        assert person.status == Status.DRAFT
+        assert person.name_visibility == NameVisibility.FIRST_NAME_ONLY
+        assert person.pk in card_pks(moderator)

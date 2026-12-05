@@ -64,7 +64,7 @@
             недопустимы, и «Добавить» отправляло бы ещё и метаданные снимка.
             Оба POST независимы.
             {% endcomment %}
-            {% include "photos/partials/people.html" %}
+            {% include "photos/partials/people.html" with people_next_url=edit_url people_return_page="edit" can_remove_people=True %}
         </div>
     </div>
 </div>

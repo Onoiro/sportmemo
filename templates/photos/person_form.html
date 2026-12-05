@@ -34,6 +34,24 @@
         <form class="photo-details__form" method="post"
               action="{% url 'photos:photo_person_create' photo.pk %}" novalidate>
             {% csrf_token %}
+            {% comment %}
+            Адрес возврата приходит из блока людей: после успеха человек
+            остаётся на той странице, откуда пришёл, а не улетает в кабинет.
+            {% endcomment %}
+            <input type="hidden" name="next" value="{{ return_url }}">
+
+            {% if not policy.can_choose_visibility %}
+                {% comment %}
+                Вкладчик заводит человека без выбора видимости: фамилия
+                публикуется, только если год рождения доказывает
+                совершеннолетие (инвариант № 8). Пояснение стоит до полей,
+                чтобы человек понял, зачем спрашивают год, и не удивлялся
+                черновику.
+                {% endcomment %}
+                <div class="alert alert-info" role="note">
+                    {% trans "Фамилия публикуется, только если человек совершеннолетний: укажите год рождения. Человек появится на сайте после проверки модератором." %}
+                </div>
+            {% endif %}
 
             {% if form.non_field_errors %}
                 <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
@@ -94,8 +112,7 @@
 
             <div class="photo-form__actions">
                 <button class="btn btn-primary" type="submit">{% trans "Завести и отметить" %}</button>
-                <a class="btn btn-outline-secondary"
-                   href="{% url 'photos:photo_edit' photo.pk %}">
+                <a class="btn btn-outline-secondary" href="{{ return_url }}">
                     {% trans "Отмена" %}
                 </a>
             </div>

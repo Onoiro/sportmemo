@@ -6,7 +6,10 @@
 человек не показывается вовсе.
 """
 
+from datetime import date
+
 import pytest
+from django.urls import reverse
 
 from apps.catalog.models import NameKind, NameVisibility, Person, PersonName
 from apps.core.models import Status
@@ -17,11 +20,14 @@ from apps.photos.people import (
     PersonOption,
     add_person,
     create_person_for_photo,
+    is_adult_birth_year,
     people_limit_reached,
+    person_creation_policy,
     person_options,
     remove_person,
     resolve_person,
 )
+from apps.photos.services import can_remove_person
 from tests.factories import (
     ModeratorFactory,
     PersonFactory,
@@ -300,6 +306,112 @@ def test_create_person_is_published_for_trusted_author():
     assert created.moderated_by is None
 
 
+def test_create_person_by_contributor_is_draft_with_first_name_only():
+    """Вкладчик на чужом опубликованном фото не публикует фамилию.
+
+    `full`, переданный подделанным POST, политика перезаписывает:
+    фамилию несовершеннолетнего публикует модератор (инвариант № 8).
+    """
+    photo = PhotoFactory(status=Status.PUBLISHED)
+    person = Person(
+        first_name="Сергей",
+        last_name="Иванов",
+        name_visibility=NameVisibility.FULL,
+    )
+
+    created = create_person_for_photo(
+        photo,
+        person,
+        user=UserFactory(),
+        role=PhotoPersonRole.PLAYER,
+    )
+
+    assert created.status == Status.DRAFT
+    assert created.name_visibility == NameVisibility.FIRST_NAME_ONLY
+
+
+def test_create_person_by_contributor_with_adult_year_opens_full_name():
+    """Год рождения доказывает совершеннолетие — фамилия открыта.
+
+    Статус остаётся черновиком (решение владельца, вариант A): модератор
+    публикует одним кликом, но опечатка не уходит в архив сразу.
+    """
+    photo = PhotoFactory(status=Status.PUBLISHED)
+    person = Person(
+        first_name="Сергей",
+        last_name="Иванов",
+        birth_year=1975,
+        name_visibility=NameVisibility.FIRST_NAME_ONLY,
+    )
+
+    created = create_person_for_photo(
+        photo,
+        person,
+        user=UserFactory(),
+        role=PhotoPersonRole.PLAYER,
+    )
+
+    assert created.status == Status.DRAFT
+    assert created.name_visibility == NameVisibility.FULL
+    assert created.birth_year == 1975
+
+
+def test_create_person_by_contributor_with_minor_year_stays_first_name_only():
+    """Молодой год и подделанный `full` фамилию не открывают."""
+    photo = PhotoFactory(status=Status.PUBLISHED)
+    person = Person(
+        first_name="Сергей",
+        last_name="Иванов",
+        birth_year=date.today().year - 10,
+        name_visibility=NameVisibility.FULL,
+    )
+
+    created = create_person_for_photo(
+        photo,
+        person,
+        user=UserFactory(),
+        role=PhotoPersonRole.PLAYER,
+    )
+
+    assert created.name_visibility == NameVisibility.FIRST_NAME_ONLY
+
+
+def test_create_person_by_author_keeps_chosen_visibility():
+    """Автор выбирает видимость сам, политика её не трогает."""
+    author = UserFactory()
+    photo = PhotoFactory(uploaded_by=author)
+    person = Person(
+        first_name="Сергей",
+        last_name="Иванов",
+        name_visibility=NameVisibility.FIRST_NAME_ONLY,
+    )
+
+    created = create_person_for_photo(
+        photo, person, user=author, role=PhotoPersonRole.PLAYER
+    )
+
+    assert created.status == Status.DRAFT
+    assert created.name_visibility == NameVisibility.FIRST_NAME_ONLY
+
+
+def test_create_person_by_trusted_keeps_chosen_visibility():
+    """Доверенный публикует сразу и сохраняет свой выбор видимости."""
+    author = UserFactory(is_trusted=True)
+    photo = PhotoFactory(status=Status.PUBLISHED)
+    person = Person(
+        first_name="Сергей",
+        last_name="Иванов",
+        name_visibility=NameVisibility.FULL,
+    )
+
+    created = create_person_for_photo(
+        photo, person, user=author, role=PhotoPersonRole.PLAYER
+    )
+
+    assert created.status == Status.PUBLISHED
+    assert created.name_visibility == NameVisibility.FULL
+
+
 def test_create_person_writes_alias_as_name_variant():
     """Введённое в альбоме написание иначе не найдётся поиском."""
     author = UserFactory()
@@ -364,6 +476,154 @@ def test_create_person_refuses_at_limit_without_saving_person():
         create_person_for_photo(photo, person, user=author, role=PhotoPersonRole.PLAYER)
 
     assert not Person.objects.filter(first_name="Сергей", last_name="Иванов").exists()
+
+
+class TestCanRemovePerson:
+    """Снятие — отдельное право, а не `can_edit_photo`.
+
+    Доверенный снимает ошибочную отметку на опубликованном фото, но
+    не получает полную правку чужих метаданных.
+    """
+
+    def test_anonymous_cannot_remove(self, baseball):
+        photo = PhotoFactory(sport=baseball)
+
+        assert can_remove_person(None, photo) is False
+
+    def test_author_can_remove(self, user, baseball):
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+
+        assert can_remove_person(user, photo) is True
+
+    def test_moderator_of_same_sport_can_remove(self, baseball):
+        photo = PhotoFactory(sport=baseball)
+
+        assert (
+            can_remove_person(ModeratorFactory(moderated_sports=[baseball]), photo)
+            is True
+        )
+
+    def test_moderator_of_another_sport_cannot_remove(self, baseball, softball):
+        photo = PhotoFactory(sport=softball)
+
+        moderator = ModeratorFactory(moderated_sports=[baseball])
+        assert can_remove_person(moderator, photo) is False
+
+    def test_trusted_can_remove_on_published_photo(self, baseball):
+        photo = PhotoFactory(sport=baseball, status=Status.PUBLISHED)
+
+        assert can_remove_person(UserFactory(is_trusted=True), photo) is True
+
+    def test_trusted_cannot_remove_on_foreign_draft(self, baseball):
+        photo = PhotoFactory(sport=baseball, status=Status.DRAFT)
+
+        assert can_remove_person(UserFactory(is_trusted=True), photo) is False
+
+    def test_regular_user_cannot_remove(self, baseball):
+        photo = PhotoFactory(sport=baseball, status=Status.PUBLISHED)
+
+        assert can_remove_person(UserFactory(), photo) is False
+
+
+class TestIsAdultBirthYear:
+    """Совершеннолетие по году: запас в год, потому что даты нет."""
+
+    def test_born_2007_is_adult_in_2026(self):
+        assert is_adult_birth_year(2007, today=date(2026, 12, 5)) is True
+
+    def test_born_2008_is_not_adult_in_2026(self):
+        """Восемнадцать может ещё не исполниться — фамилия закрыта."""
+        assert is_adult_birth_year(2008, today=date(2026, 12, 5)) is False
+
+    def test_empty_year_is_not_adult(self):
+        assert is_adult_birth_year(None, today=date(2026, 12, 5)) is False
+
+    def test_future_year_is_not_adult(self):
+        assert is_adult_birth_year(2030, today=date(2026, 12, 5)) is False
+
+    def test_margin_moves_with_today(self):
+        """Порог считается от текущего года, а не от зашитой даты."""
+        assert is_adult_birth_year(2008, today=date(2027, 1, 1)) is True
+        assert is_adult_birth_year(2009, today=date(2027, 1, 1)) is False
+
+
+class TestPersonCreationPolicy:
+    """Правило создания: статус и видимость имени.
+
+    Обычный вошедший не выбирает видимость: фамилию публикует модератор.
+    """
+
+    def test_regular_user_gets_draft_first_name_only(self, baseball):
+        photo = PhotoFactory(sport=baseball, status=Status.PUBLISHED)
+
+        policy = person_creation_policy(UserFactory(), photo)
+
+        assert policy.status == Status.DRAFT
+        assert policy.name_visibility == NameVisibility.FIRST_NAME_ONLY
+        assert policy.can_choose_visibility is False
+
+    def test_regular_user_with_adult_year_gets_full_name(self, baseball):
+        """Год доказывает совершеннолетие — фамилию можно открыть сразу."""
+        photo = PhotoFactory(sport=baseball, status=Status.PUBLISHED)
+
+        policy = person_creation_policy(UserFactory(), photo, birth_year=1975)
+
+        assert policy.status == Status.DRAFT
+        assert policy.name_visibility == NameVisibility.FULL
+        assert policy.can_choose_visibility is False
+
+    def test_regular_user_with_minor_year_gets_first_name_only(self, baseball):
+        photo = PhotoFactory(sport=baseball, status=Status.PUBLISHED)
+
+        policy = person_creation_policy(
+            UserFactory(), photo, birth_year=date.today().year - 10
+        )
+
+        assert policy.name_visibility == NameVisibility.FIRST_NAME_ONLY
+
+    def test_author_choice_does_not_depend_on_birth_year(self, user, baseball):
+        """У привилегированного видимость из формы, год её не меняет."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+
+        policy = person_creation_policy(user, photo, birth_year=1975)
+
+        assert policy.name_visibility is None
+        assert policy.can_choose_visibility is True
+
+    def test_anonymous_gets_draft_first_name_only(self, baseball):
+        photo = PhotoFactory(sport=baseball, status=Status.PUBLISHED)
+
+        policy = person_creation_policy(None, photo)
+
+        assert policy.status == Status.DRAFT
+        assert policy.can_choose_visibility is False
+
+    def test_author_gets_draft_and_choice(self, user, baseball):
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+
+        policy = person_creation_policy(user, photo)
+
+        assert policy.status == Status.DRAFT
+        assert policy.name_visibility is None
+        assert policy.can_choose_visibility is True
+
+    def test_moderator_gets_draft_and_choice(self, baseball):
+        photo = PhotoFactory(sport=baseball)
+
+        policy = person_creation_policy(
+            ModeratorFactory(moderated_sports=[baseball]), photo
+        )
+
+        assert policy.status == Status.DRAFT
+        assert policy.can_choose_visibility is True
+
+    def test_trusted_gets_published_and_choice(self, baseball):
+        photo = PhotoFactory(sport=baseball, status=Status.PUBLISHED)
+
+        policy = person_creation_policy(UserFactory(is_trusted=True), photo)
+
+        assert policy.status == Status.PUBLISHED
+        assert policy.can_choose_visibility is True
 
 
 def _form(photo, user, data):
@@ -463,6 +723,164 @@ def test_create_form_accepts_confirmed_namesake():
 
 def _create_form(photo, user, data):
     return PersonCreateForm(data=data, photo=photo, user=user)
+
+
+def test_create_form_hides_visibility_from_regular_user():
+    """Обычный вкладчик не видит поле: фамилию публикует модератор."""
+    photo = PhotoFactory(status=Status.PUBLISHED)
+
+    form = PersonCreateForm(photo=photo, user=UserFactory())
+
+    assert "name_visibility" not in form.fields
+    assert form.policy.can_choose_visibility is False
+
+
+def test_create_form_is_valid_without_visibility_for_regular_user():
+    """Поле убрано — форма обязана быть валидной без него."""
+    photo = PhotoFactory(status=Status.PUBLISHED)
+
+    form = _create_form(
+        photo,
+        UserFactory(),
+        {"first_name": "Пётр", "last_name": "Сидоров", "role": "player"},
+    )
+
+    assert form.is_valid()
+
+
+def test_create_form_forces_first_name_only_for_regular_user():
+    """`full` из подделанного POST не проходит: инвариант № 8."""
+    photo = PhotoFactory(status=Status.PUBLISHED)
+
+    form = _create_form(
+        photo,
+        UserFactory(),
+        {
+            "first_name": "Пётр",
+            "last_name": "Сидоров",
+            "name_visibility": NameVisibility.FULL,
+            "role": "player",
+        },
+    )
+
+    assert form.is_valid()
+    person = form.save(commit=False)
+    assert person.name_visibility == NameVisibility.FIRST_NAME_ONLY
+
+
+def test_create_form_birth_year_is_optional():
+    """Год рождения не обязателен: у ветеранов его часто не помнят."""
+    photo = PhotoFactory(status=Status.PUBLISHED)
+
+    form = _create_form(
+        photo,
+        UserFactory(),
+        {"first_name": "Пётр", "last_name": "Сидоров", "role": "player"},
+    )
+
+    assert "birth_year" in form.fields
+    assert form.fields["birth_year"].required is False
+    assert form.is_valid()
+
+
+def test_create_form_saves_birth_year():
+    """Год доходит до несохранённого человека вместе с остальными полями."""
+    photo = PhotoFactory(status=Status.PUBLISHED)
+
+    form = _create_form(
+        photo,
+        UserFactory(),
+        {
+            "first_name": "Пётр",
+            "last_name": "Сидоров",
+            "birth_year": "1975",
+            "role": "player",
+        },
+    )
+
+    assert form.is_valid()
+    assert form.save(commit=False).birth_year == 1975
+
+
+def test_create_form_opens_full_name_for_adult_year():
+    """Год доказывает совершеннолетие — фамилия открывается."""
+    photo = PhotoFactory(status=Status.PUBLISHED)
+
+    form = _create_form(
+        photo,
+        UserFactory(),
+        {
+            "first_name": "Пётр",
+            "last_name": "Сидоров",
+            "birth_year": "1975",
+            "name_visibility": NameVisibility.FIRST_NAME_ONLY,
+            "role": "player",
+        },
+    )
+
+    assert form.is_valid()
+    assert form.save(commit=False).name_visibility == NameVisibility.FULL
+
+
+def test_create_form_rejects_future_birth_year():
+    """Будущий год — опечатка, а не утверждение о человеке."""
+    photo = PhotoFactory(status=Status.PUBLISHED)
+
+    form = _create_form(
+        photo,
+        UserFactory(),
+        {
+            "first_name": "Пётр",
+            "last_name": "Сидоров",
+            "birth_year": str(date.today().year + 1),
+            "role": "player",
+        },
+    )
+
+    assert not form.is_valid()
+    assert "birth_year" in form.errors
+
+
+def test_create_form_shows_visibility_to_author():
+    """Автор выбирает видимость имени сам."""
+    author = UserFactory()
+    photo = PhotoFactory(uploaded_by=author)
+
+    form = PersonCreateForm(photo=photo, user=author)
+
+    assert "name_visibility" in form.fields
+    assert form.policy.can_choose_visibility is True
+
+
+def test_create_form_shows_visibility_to_moderator(baseball):
+    """Модератор области видит поле: он и решает судьбу фамилии."""
+    photo = PhotoFactory(sport=baseball)
+
+    form = PersonCreateForm(
+        photo=photo, user=ModeratorFactory(moderated_sports=[baseball])
+    )
+
+    assert "name_visibility" in form.fields
+
+
+def test_create_form_keeps_author_visibility_choice():
+    """Выбор автора доходит до несохранённого человека."""
+    author = UserFactory()
+    photo = PhotoFactory(uploaded_by=author)
+
+    form = _create_form(
+        photo,
+        author,
+        {
+            "first_name": "Пётр",
+            "last_name": "Сидоров",
+            "name_visibility": NameVisibility.FULL,
+            "role": "player",
+        },
+    )
+
+    assert form.is_valid()
+    assert form.save(commit=False).name_visibility == NameVisibility.FULL
 
 
 def test_confirmed_form_saves_person_with_link():
@@ -602,8 +1020,84 @@ class TestPhotoPersonAdd:
         assert "person_name" in response.context["people_form"].errors
         assert PhotoPerson.objects.filter(photo=photo).count() == 0
 
-    def test_foreign_photo_gives_404(self, client, user, other_user, baseball):
+    def test_contributor_adds_person_to_foreign_published_photo(
+        self, client, user, other_user, baseball
+    ):
+        """Отметить существующего может любой вошедший: знание не у автора."""
         photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        person = _published_person(first_name="Сергей", last_name="Иванов")
+        client.force_login(other_user)
+
+        response = client.post(
+            _url(ADD_URL, photo), {"person_name": "Иванов Сергей", "role": "player"}
+        )
+
+        assert response.status_code == 302
+        link = PhotoPerson.objects.get(photo=photo, person=person)
+        assert link.added_by == other_user
+
+    def test_contributor_returns_to_contribute_page(
+        self, client, user, other_user, baseball
+    ):
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        _published_person(first_name="Сергей", last_name="Иванов")
+        client.force_login(other_user)
+        contribute_url = f"/photos/{photo.pk}/contribute/"
+
+        response = client.post(
+            _url(ADD_URL, photo),
+            {
+                "person_name": "Иванов Сергей",
+                "role": "player",
+                "next": contribute_url,
+            },
+        )
+
+        assert response.status_code == 302
+        assert response["Location"] == contribute_url
+
+    def test_contributor_invalid_name_returns_contribute_page(
+        self, client, user, other_user, baseball
+    ):
+        """Невалидное имя у вкладчика рисует дополнение, а не правку."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        client.force_login(other_user)
+
+        response = client.post(
+            _url(ADD_URL, photo),
+            {
+                "person_name": "Неизвестный Никто",
+                "role": "player",
+                "return_page": "contribute",
+            },
+        )
+
+        assert response.status_code == 400
+        assert response.templates[0].name == "photos/contribute.html"
+        assert "person_name" in response.context["people_form"].errors
+        assert not PhotoPerson.objects.filter(photo=photo).exists()
+
+    def test_forged_return_page_edit_renders_contribute(
+        self, client, user, other_user, baseball
+    ):
+        """`return_page` — подсказка: право проверяется заново."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        client.force_login(other_user)
+
+        response = client.post(
+            _url(ADD_URL, photo),
+            {
+                "person_name": "Неизвестный Никто",
+                "role": "player",
+                "return_page": "edit",
+            },
+        )
+
+        assert response.status_code == 400
+        assert response.templates[0].name == "photos/contribute.html"
+
+    def test_foreign_draft_gives_404(self, client, user, other_user, baseball):
+        photo = PhotoFactory(uploaded_by=user, sport=baseball, status=Status.DRAFT)
         _published_person(first_name="Сергей", last_name="Иванов")
         client.force_login(other_user)
 
@@ -613,18 +1107,6 @@ class TestPhotoPersonAdd:
 
         assert response.status_code == 404
         assert not PhotoPerson.objects.filter(photo=photo).exists()
-
-    def test_moderator_of_another_sport_gives_404(self, client, baseball, softball):
-        """Область модератора проверяет `can_edit_photo`."""
-        photo = PhotoFactory(sport=softball)
-        _published_person(first_name="Сергей", last_name="Иванов")
-        client.force_login(ModeratorFactory(moderated_sports=[baseball]))
-
-        response = client.post(
-            _url(ADD_URL, photo), {"person_name": "Иванов Сергей", "role": "player"}
-        )
-
-        assert response.status_code == 404
 
 
 class TestPhotoPersonRemove:
@@ -679,6 +1161,27 @@ class TestPhotoPersonRemove:
 
         assert client.post(_url(REMOVE_URL, photo, link)).status_code == 404
 
+    def test_trusted_removes_link_on_foreign_published_photo(
+        self, client, user, baseball
+    ):
+        """Доверенный исправляет ошибочную отметку, не получая правки фото."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        link = PhotoPersonFactory(photo=photo)
+        client.force_login(UserFactory(is_trusted=True))
+
+        response = client.post(_url(REMOVE_URL, photo, link))
+
+        assert response.status_code == 302
+        assert not PhotoPerson.objects.filter(pk=link.pk).exists()
+
+    def test_trusted_cannot_remove_on_foreign_draft(self, client, user, baseball):
+        photo = PhotoFactory(uploaded_by=user, sport=baseball, status=Status.DRAFT)
+        link = PhotoPersonFactory(photo=photo)
+        client.force_login(UserFactory(is_trusted=True))
+
+        assert client.post(_url(REMOVE_URL, photo, link)).status_code == 404
+        assert PhotoPerson.objects.filter(pk=link.pk).exists()
+
 
 class TestPhotoPersonCreate:
     """Создание человека из правки: доступ и возврат на правку."""
@@ -692,8 +1195,53 @@ class TestPhotoPersonCreate:
         assert response.status_code == 302
         assert response["Location"] == f"{LOGIN_URL}?next={url}"
 
-    def test_foreign_photo_gives_404(self, client, user, other_user, baseball):
+    def test_contributor_creates_person_on_foreign_published_photo(
+        self, client, user, other_user, baseball
+    ):
+        """Обычный вкладчик заводит черновик с именем без фамилии."""
         photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        client.force_login(other_user)
+
+        response = client.post(
+            _url(NEW_URL, photo),
+            {
+                "first_name": "Сергей",
+                "last_name": "Иванов",
+                "name_visibility": NameVisibility.FULL,
+                "role": "player",
+            },
+        )
+
+        assert response.status_code == 302
+        assert response["Location"] == f"/photos/{photo.pk}/"
+        person = Person.objects.get(first_name="Сергей", last_name="Иванов")
+        assert person.created_by == other_user
+        assert person.status == Status.DRAFT
+        assert person.name_visibility == NameVisibility.FIRST_NAME_ONLY
+        assert PhotoPerson.objects.filter(photo=photo, person=person).exists()
+
+    def test_create_page_shows_policy_to_contributor(
+        self, client, user, other_user, baseball
+    ):
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        client.force_login(other_user)
+
+        response = client.get(_url(NEW_URL, photo))
+
+        assert response.status_code == 200
+        assert response.context["policy"].can_choose_visibility is False
+        assert response.context["return_url"] == f"/photos/{photo.pk}/"
+        html = response.content.decode()
+        assert (
+            "Фамилия публикуется, только если человек совершеннолетний: "
+            "укажите год рождения." in html
+        )
+        assert f'name="next" value="/photos/{photo.pk}/"' in html
+        assert f'href="/photos/{photo.pk}/"' in html
+        assert 'name="birth_year"' in html
+
+    def test_foreign_draft_gives_404(self, client, user, other_user, baseball):
+        photo = PhotoFactory(uploaded_by=user, sport=baseball, status=Status.DRAFT)
         client.force_login(other_user)
 
         assert client.get(_url(NEW_URL, photo)).status_code == 404
@@ -701,12 +1249,6 @@ class TestPhotoPersonCreate:
             client.post(_url(NEW_URL, photo), {"first_name": "Сергей"}).status_code
             == 404
         )
-
-    def test_moderator_of_another_sport_gives_404(self, client, baseball, softball):
-        photo = PhotoFactory(sport=softball)
-        client.force_login(ModeratorFactory(moderated_sports=[baseball]))
-
-        assert client.get(_url(NEW_URL, photo)).status_code == 404
 
     def test_post_creates_person_and_returns_to_edit(self, client, user, baseball):
         photo = PhotoFactory(uploaded_by=user, sport=baseball)
@@ -720,6 +1262,7 @@ class TestPhotoPersonCreate:
                 "name_visibility": NameVisibility.FULL,
                 "role": "player",
                 "alias": "Сережа Иванов",
+                "next": _url(EDIT_URL, photo),
             },
         )
 
@@ -730,6 +1273,24 @@ class TestPhotoPersonCreate:
         assert person.status == Status.DRAFT
         assert PersonName.objects.filter(person=person, value="Сережа Иванов").exists()
         assert PhotoPerson.objects.filter(photo=photo, person=person).exists()
+
+    def test_success_without_next_goes_to_photo(self, client, user, baseball):
+        """Без `next` возврат ведёт на страницу фото, а не в кабинет."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        client.force_login(user)
+
+        response = client.post(
+            _url(NEW_URL, photo),
+            {
+                "first_name": "Сергей",
+                "last_name": "Иванов",
+                "name_visibility": NameVisibility.FULL,
+                "role": "player",
+            },
+        )
+
+        assert response.status_code == 302
+        assert response["Location"] == f"/photos/{photo.pk}/"
 
 
 class TestPhotoPeoplePage:
@@ -813,6 +1374,38 @@ class TestPhotoPeoplePage:
         html = response.content.decode()
         assert "Новый человек" in html
         assert 'value="Сергей Иванов"' in html
+
+
+class TestPhotoDetailPeopleLink:
+    """Ссылка «Знаете, кто здесь?» на публичной странице фото."""
+
+    def test_signed_in_user_sees_link_on_published_photo(self, client, baseball):
+        photo = PhotoFactory(sport=baseball)
+        client.force_login(UserFactory())
+
+        html = client.get(f"/photos/{photo.pk}/").content.decode()
+
+        assert "Люди на фото" in html
+        assert "Пока никто не отмечен." in html
+        assert "Знаете, кто здесь?" in html
+        assert f"/photos/{photo.pk}/contribute/#photo-people" in html
+
+    def test_anonymous_does_not_see_link(self, client, baseball):
+        photo = PhotoFactory(sport=baseball)
+
+        html = client.get(f"/photos/{photo.pk}/").content.decode()
+
+        assert "Знаете, кто здесь?" not in html
+        assert "Люди на фото" not in html
+
+    def test_author_does_not_see_link_on_draft(self, client, baseball):
+        """Черновик не публичный: вклад со страницы фото ему не нужен."""
+        photo = PhotoFactory(sport=baseball, status=Status.DRAFT)
+        client.force_login(photo.uploaded_by)
+
+        html = client.get(f"/photos/{photo.pk}/").content.decode()
+
+        assert "Знаете, кто здесь?" not in html
 
 
 class TestPhotoPeopleFlow:
@@ -995,3 +1588,137 @@ class TestPersonMergeFromForm:
 
         assert target in offered
         assert created not in offered
+
+
+class TestCommunityPeopleScenario:
+    """Сквозной сценарий 6.2: вкладчик, модератор и права на снятие."""
+
+    def test_contributor_flow_through_moderation(
+        self, client, user, other_user, moderator, baseball
+    ):
+        """Отметка и новый человек проходят путь до публикации модератором."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        existing = _published_person(first_name="Сергей", last_name="Иванов")
+        detail_url = f"/photos/{photo.pk}/"
+        contribute_url = f"/photos/{photo.pk}/contribute/"
+
+        # Другой вошедший открывает чужое опубликованное фото и находит
+        # точку входа: знание «кто на снимке» есть не только у владельца.
+        client.force_login(other_user)
+        html = client.get(detail_url).content.decode()
+        assert "Знаете, кто здесь?" in html
+        assert contribute_url + "#photo-people" in html
+
+        # Существующий человек отмечается сразу и помнит вкладчика.
+        added = client.post(
+            _url(ADD_URL, photo),
+            {
+                "person_name": existing.full_name,
+                "role": "player",
+                "next": contribute_url,
+                "return_page": "contribute",
+            },
+        )
+        assert added.status_code == 302
+        assert added["Location"] == contribute_url
+        link = PhotoPerson.objects.get(photo=photo, person=existing)
+        assert link.added_by == other_user
+        assert existing.public_name in client.get(detail_url).content.decode()
+
+        # Новый человек от вкладчика — черновик без фамилии, даже если
+        # подделанный POST прислал `full`.
+        created = client.post(
+            _url(NEW_URL, photo),
+            {
+                "first_name": "Пётр",
+                "last_name": "Сидоров",
+                "name_visibility": NameVisibility.FULL,
+                "role": "player",
+                "next": contribute_url,
+            },
+        )
+        assert created.status_code == 302
+        assert created["Location"] == contribute_url
+        person = Person.objects.get(first_name="Пётр", last_name="Сидоров")
+        assert person.status == Status.DRAFT
+        assert person.name_visibility == NameVisibility.FIRST_NAME_ONLY
+        assert person.created_by == other_user
+        # Черновик виден на фото подписью, но без ссылки.
+        html = client.get(detail_url).content.decode()
+        assert person.public_name in html
+        assert person.get_absolute_url() not in html
+
+        # Модератор находит черновик в очереди людей и публикует.
+        client.force_login(moderator)
+        queue_html = client.get(reverse("moderation:people")).content.decode()
+        assert person.public_name in queue_html
+        decided = client.post(
+            reverse("moderation:person_decide", args=[person.pk]),
+            {"action": "publish"},
+        )
+        assert decided.status_code == 302
+        person.refresh_from_db()
+        assert person.status == Status.PUBLISHED
+
+        # После публикации ссылка на человека появляется на странице фото.
+        client.force_login(other_user)
+        html = client.get(detail_url).content.decode()
+        assert person.get_absolute_url() in html
+
+    def test_remove_rights_after_contribution(self, client, user, other_user, baseball):
+        """Снять может автор и доверенный, но не обычный вкладчик."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        person = _published_person(first_name="Сергей", last_name="Иванов")
+        link = PhotoPersonFactory(photo=photo, person=person)
+
+        client.force_login(other_user)
+        assert client.post(_url(REMOVE_URL, photo, link)).status_code == 404
+        assert PhotoPerson.objects.filter(pk=link.pk).exists()
+
+        client.force_login(user)
+        removed = client.post(_url(REMOVE_URL, photo, link))
+        assert removed.status_code == 302
+        assert not PhotoPerson.objects.filter(pk=link.pk).exists()
+
+        trusted_link = PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(UserFactory(is_trusted=True))
+        assert client.post(_url(REMOVE_URL, photo, trusted_link)).status_code == 302
+        assert not PhotoPerson.objects.filter(pk=trusted_link.pk).exists()
+
+    def test_limit_message_does_not_create_person(
+        self, client, user, other_user, baseball
+    ):
+        """При пределе человек не заводится, а сообщение объясняет отказ."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        for _ in range(MAX_PHOTO_PEOPLE):
+            PhotoPersonFactory(photo=photo)
+        client.force_login(other_user)
+
+        response = client.post(
+            _url(NEW_URL, photo),
+            {"first_name": "Пётр", "last_name": "Сидоров", "role": "player"},
+            follow=True,
+        )
+
+        assert f"не больше {MAX_PHOTO_PEOPLE} человек" in response.content.decode()
+        assert not Person.objects.filter(
+            first_name="Пётр", last_name="Сидоров"
+        ).exists()
+
+    def test_foreign_draft_is_closed_to_all_people_actions(
+        self, client, user, other_user, baseball
+    ):
+        """Чужой черновик фото отвечает 404 на все три действия."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball, status=Status.DRAFT)
+        person = _published_person(first_name="Сергей", last_name="Иванов")
+        link = PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(other_user)
+
+        added = client.post(
+            _url(ADD_URL, photo),
+            {"person_name": person.full_name, "role": "player"},
+        )
+        assert added.status_code == 404
+        assert client.get(_url(NEW_URL, photo)).status_code == 404
+        assert client.post(_url(REMOVE_URL, photo, link)).status_code == 404
+        assert PhotoPerson.objects.filter(pk=link.pk).exists()

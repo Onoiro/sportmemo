@@ -33,6 +33,14 @@
     </div>
     <div class="person-card__body">
         <p class="person-card__name">{{ card.name }}</p>
+        {% if card.last_name %}
+            {% comment %}
+            Фамилия отдельной строкой: `public_name` при «только имя» её
+            прячет, а модератор решает, открывать ли её, и должен видеть,
+            что именно открывает. Страница закрыта ролью и `noindex`.
+            {% endcomment %}
+            <p class="person-card__last-name">{% trans "Фамилия" %}: {{ card.last_name }}</p>
+        {% endif %}
         <p class="person-card__visibility">{{ card.visibility_label }}</p>
         {% if card.year or card.team %}
             <p class="person-card__meta">
@@ -59,6 +67,24 @@
             {% csrf_token %}
             <input type="hidden" name="action" value="publish">
             <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            {% comment %}
+            Видимость выбирается здесь же: новый человек от вкладчика
+            приходит с «только имя», и открыть фамилию может только
+            модератор. Варианты и отметку текущего считает `people.py`.
+            {% endcomment %}
+            <label class="form-label person-card__visibility-label"
+                   for="visibility-{{ card.pk }}">
+                {% trans "Видимость имени" %}
+            </label>
+            <select class="form-select form-select-sm"
+                    id="visibility-{{ card.pk }}" name="name_visibility">
+                {% for choice in card.visibility_choices %}
+                    <option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>
+                {% endfor %}
+            </select>
+            <p class="form-text person-card__visibility-hint">
+                {% trans "Если человек может быть несовершеннолетним, оставьте «только имя»." %}
+            </p>
             <button class="btn btn-primary btn-sm" type="submit">
                 {% trans "Опубликовать" %}
             </button>

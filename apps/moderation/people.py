@@ -30,6 +30,11 @@ from apps.moderation import services
 # с телефона — столько же, сколько в очереди черновиков.
 PEOPLE_PAGE_SIZE = 12
 
+# Видимости, которые модератор выбирает при публикации. `hidden` не
+# предлагается: очередь публикует человека, а не прячет его. «Только имя»
+# стоит первым — это значение по умолчанию для вклада сообщества.
+VISIBILITY_OPTIONS = ("first_name_only", "full")
+
 
 def _PersonModel():
     return apps.get_model("catalog.Person")
@@ -152,6 +157,48 @@ def _image_url(photo) -> str | None:
 
 
 @dataclass(frozen=True)
+class VisibilityChoice:
+    """Вариант видимости имени в карточке: значение, подпись, выбран ли."""
+
+    value: str
+    label: str
+    selected: bool
+
+
+def visibility_choices(person) -> tuple[VisibilityChoice, ...]:
+    """Варианты видимости с готовой подписью и отметкой текущего.
+
+    Шаблон печатает `selected` и не сравнивает значения с моделью: правило
+    «шаблон ничего не сравнивает» держится и здесь.
+    """
+    labels = dict(_PersonModel()._meta.get_field("name_visibility").choices)
+    return tuple(
+        VisibilityChoice(
+            value=value,
+            label=str(labels[value]),
+            selected=person.name_visibility == value,
+        )
+        for value in VISIBILITY_OPTIONS
+    )
+
+
+def set_visibility(person, value) -> bool:
+    """Сменить видимость имени перед публикацией. `False` — без изменений.
+
+    Значение проверяется здесь, а не только в представлении: мусор из POST
+    не должен попасть в поле с `choices`. `update_fields` даёт одну запись
+    истории вместо двух и обновляет `updated_at`.
+    """
+    if value not in VISIBILITY_OPTIONS:
+        raise ValueError("Неизвестная видимость имени")
+    if person.name_visibility == value:
+        return False
+    person.name_visibility = value
+    person.save(update_fields=["name_visibility", "updated_at"])
+    return True
+
+
+@dataclass(frozen=True)
 class PersonCard:
     """Карточка человека с готовыми полями.
 
@@ -161,7 +208,9 @@ class PersonCard:
 
     pk: int
     name: str
+    last_name: str
     visibility_label: str
+    visibility_choices: tuple[VisibilityChoice, ...]
     year: int | None
     team: str
     author: str
@@ -175,16 +224,21 @@ class PersonCard:
 def build_card(person, photo=None) -> PersonCard:
     """Карточка человека.
 
-    Имя — `public_name`, а не `display_name`: служебная страница не повод
-    раскрывать скрытую фамилию. Подпись видимости рядом показывает
-    модератору, что именно он публикует.
+    Имя — `public_name`, а не `display_name`: скрытая фамилия не должна
+    попадать в подпись сама собой. Но фамилия выводится отдельной строкой
+    и рядом стоит выбор видимости: модератор решает, публиковать ли её,
+    и должен видеть, что именно открывает. Страница закрыта ролью и
+    `noindex`, поэтому показ фамилии здесь — рабочая необходимость, а не
+    утечка.
     """
     year, team = _membership_fields(person)
     title, url, note, image_url = _photo_fields(photo)
     return PersonCard(
         pk=person.pk,
         name=person.public_name,
+        last_name=person.last_name,
         visibility_label=str(person.get_name_visibility_display()),
+        visibility_choices=visibility_choices(person),
         year=year,
         team=team,
         author=_author(person),
