@@ -139,6 +139,7 @@ class TestSitemapPages:
             f"http://{SITE_DOMAIN}/events/",
             f"http://{SITE_DOMAIN}/years/",
             f"http://{SITE_DOMAIN}/photos/identify/",
+            f"http://{SITE_DOMAIN}/about/",
         ]
 
     def test_static_pages_have_no_lastmod(self, client):

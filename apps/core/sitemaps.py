@@ -35,6 +35,9 @@ class StaticSitemap(Sitemap):
             # Страница помощи индексируется: цель архива — чтобы снимок
             # нашли, и неполные фото должны попадать в поиск.
             "photos:identify",
+            # Единственная точка рассказа о проекте и просьбы о поддержке:
+            # ссылку присылают после личного разговора, её должны найти.
+            "core:about",
         ]
         if not settings.SPORTMEMO_LEGAL_DRAFT:
             items += ["core:privacy", "core:terms", "core:data_deletion"]

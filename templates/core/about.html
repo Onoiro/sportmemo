@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+    {% include "partials/breadcrumbs.html" %}
+{% endblock %}
+
+{% block content %}
+{% url 'core:rules' as rules_url %}
+<div class="container">
+    <header class="page-header">
+        <h1 class="page-header__title">{% trans "О проекте" %}</h1>
+    </header>
+
+    <section class="detail-section">
+        <h2 class="h4 section-title">{% trans "Кто и зачем" %}</h2>
+        <div class="detail-section__text">
+            <p>
+                SportMemo - публичный архив спортивных фотографий. На старте -
+                бейсбол в России: профессиональные и любительские, юношеские
+                и ветеранские команды, турниры, тренировки и люди, которые
+                в них играли.
+            </p>
+            <p>
+                Проект делает Андрей Богатырёв - бывший профессиональный
+                бейсболист. У него самого есть бумажный архив: отпечатки, сканы,
+                газетные вырезки. Эти снимки годами лежат в альбомах, не
+                находятся в интернете и часто теряются вместе с альбомом.
+            </p>
+            <p>
+                SportMemo собирает такие архивы в одном месте. Главное здесь -
+                не картинки сами по себе, а подписи: кто на фото, какая команда,
+                событие и год. Снимок с подписью становится частью истории
+                спорта, а без неё остаётся просто старой фотографией.
+            </p>
+            <p>
+                Что публикуем и чего не публикуем - на странице
+                <a href="{{ rules_url }}">«Правила сервиса»</a>.
+            </p>
+        </div>
+    </section>
+
+    <section class="detail-section">
+        <h2 class="h4 section-title">{% trans "Как помочь" %}</h2>
+        <div class="detail-section__text">
+            <p>
+                <strong>{% trans "Материалами и временем" %}.</strong>
+                Присылайте свои архивы: сканы и пересъёмки старых снимков.
+                Уточняйте имена, команды и годы под фотографиями. Если узнали
+                человека на снимке - напишите об этом. Помогайте с модерацией:
+                проверять черновики и отвечать на сообщения об ошибках можно
+                с телефона.
+            </p>
+            <p class="d-flex flex-wrap gap-2 my-3">
+                <a class="btn btn-primary" href="{% url 'photos:photo_upload' %}">
+                    <i class="bi bi-upload" aria-hidden="true"></i>
+                    {% trans "Загрузить фото" %}
+                </a>
+                <a class="btn btn-outline-primary" href="mailto:{{ contact_email }}">
+                    <i class="bi bi-envelope" aria-hidden="true"></i>
+                    {% trans "Написать на info@" %}
+                </a>
+            </p>
+            <p>
+                <strong>{% trans "Финансово" %}.</strong>
+                SportMemo - некоммерческий проект. Разработкой и поддержкой
+                проекта я занимаюсь на свои личные средства: сервер, домен,
+                хранилище фотографий и почту оплачиваю сам. Если хотите помочь
+                с этими расходами - можно сделать добровольный взнос любой
+                суммы.
+            </p>
+            {% if donate_url %}
+                <p class="my-3">
+                    <a class="btn btn-primary" href="{{ donate_url }}"
+                       target="_blank" rel="noopener">
+                        <i class="bi bi-heart" aria-hidden="true"></i>
+                        {% trans "Поддержать проект" %}
+                    </a>
+                </p>
+            {% endif %}
+            <p class="text-body-secondary small">
+                Взнос добровольный и не подлежит возврату. Он не влияет
+                на модерацию и не даёт прав на фотографии. Проект ведёт
+                один человек.
+            </p>
+            <p>
+                Если хотите, чтобы вас упомянули, - напишите
+                на <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.
+            </p>
+        </div>
+    </section>
+</div>
+{% endblock %}

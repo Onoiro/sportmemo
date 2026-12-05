@@ -130,6 +130,34 @@ def rules(request):
     return render(request, "core/rules.html", context)
 
 
+@require_GET
+def about(request):
+    """О проекте и о том, как помочь: страница открыта анонимно.
+
+    Ссылка на сервис взносов и контакт передаются из представления,
+    а не глобальным процессором: они нужны одной странице, и общий контекст
+    тянул бы их на каждую. Пустая ссылка — штатное состояние: кнопки нет,
+    остаётся контакт.
+    """
+    context = {
+        "donate_url": settings.SPORTMEMO_DONATE_URL,
+        "contact_email": settings.SPORTMEMO_CONTACT_EMAIL,
+        "meta": page_meta(
+            request,
+            title=_("О проекте"),
+            description=_(
+                "Кто ведёт архив SportMemo, зачем он нужен и как помочь "
+                "материалами, временем или добровольным взносом."
+            ),
+        ),
+        "breadcrumbs": [
+            {"url": reverse("core:home"), "label": _("Главная")},
+            {"label": _("О проекте")},
+        ],
+    }
+    return render(request, "core/about.html", context)
+
+
 def _legal_page(request, template, *, title, description):
     """Общее для трёх юридических страниц: метатеги и крошки.
 

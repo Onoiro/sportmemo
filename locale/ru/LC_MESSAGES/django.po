@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 21:28+0300\n"
+"POT-Creation-Date: 2026-12-05 23:00+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -62,13 +62,13 @@ msgstr[1] "%(count)d аккаунта анонимизированы."
 msgstr[2] "%(count)d аккаунтов анонимизировано."
 msgstr[3] "%(count)d аккаунтов анонимизировано."
 
-#: apps/accounts/consents.py:44 apps/core/views.py:176
-#: templates/core/terms.html:18 templates/partials/footer.html:33
+#: apps/accounts/consents.py:44 apps/core/views.py:204
+#: templates/core/terms.html:18 templates/partials/footer.html:34
 msgid "Пользовательское соглашение"
 msgstr "Пользовательское соглашение"
 
-#: apps/accounts/consents.py:51 apps/core/views.py:162
-#: templates/core/privacy.html:15 templates/partials/footer.html:30
+#: apps/accounts/consents.py:51 apps/core/views.py:190
+#: templates/core/privacy.html:15 templates/partials/footer.html:31
 msgid "Политика конфиденциальности"
 msgstr "Политика конфиденциальности"
 
@@ -226,13 +226,13 @@ msgstr "Профиль обновлён"
 #: apps/catalog/views.py:465 apps/catalog/views.py:529
 #: apps/catalog/views.py:571 apps/catalog/views.py:602
 #: apps/catalog/views.py:666 apps/catalog/views.py:708
-#: apps/catalog/views.py:735 apps/core/views.py:126 apps/core/views.py:149
-#: apps/core/views.py:222 apps/core/views.py:273 apps/moderation/views.py:142
-#: apps/moderation/views.py:189 apps/moderation/views.py:346
-#: apps/moderation/views.py:487 apps/photos/views.py:288
-#: apps/photos/views.py:365 apps/photos/views.py:412 apps/photos/views.py:580
-#: apps/photos/views.py:590 apps/photos/views.py:652 apps/photos/views.py:743
-#: apps/photos/views.py:900 apps/search/views.py:40
+#: apps/catalog/views.py:735 apps/core/views.py:126 apps/core/views.py:154
+#: apps/core/views.py:177 apps/core/views.py:250 apps/core/views.py:301
+#: apps/moderation/views.py:142 apps/moderation/views.py:189
+#: apps/moderation/views.py:346 apps/moderation/views.py:487
+#: apps/photos/views.py:288 apps/photos/views.py:365 apps/photos/views.py:412
+#: apps/photos/views.py:580 apps/photos/views.py:590 apps/photos/views.py:652
+#: apps/photos/views.py:743 apps/photos/views.py:900 apps/search/views.py:40
 #: templates/partials/footer.html:21
 msgid "Главная"
 msgstr "Главная"
@@ -1223,7 +1223,20 @@ msgstr ""
 "Что публикует SportMemo, чего в архиве не будет и как сообщить об ошибке или "
 "нарушении прав."
 
-#: apps/core/views.py:164 templates/core/privacy.html:18
+#: apps/core/views.py:147 apps/core/views.py:155 templates/core/about.html:12
+#: templates/partials/footer.html:24
+msgid "О проекте"
+msgstr "О проекте"
+
+#: apps/core/views.py:149
+msgid ""
+"Кто ведёт архив SportMemo, зачем он нужен и как помочь материалами, временем "
+"или добровольным взносом."
+msgstr ""
+"Кто ведёт архив SportMemo, зачем он нужен и как помочь материалами, временем "
+"или добровольным взносом."
+
+#: apps/core/views.py:192 templates/core/privacy.html:18
 msgid ""
 "Как SportMemo обрабатывает персональные данные, зачем они нужны и что вы "
 "можете потребовать."
@@ -1231,7 +1244,7 @@ msgstr ""
 "Как SportMemo обрабатывает персональные данные, зачем они нужны и что вы "
 "можете потребовать."
 
-#: apps/core/views.py:178 templates/core/terms.html:21
+#: apps/core/views.py:206 templates/core/terms.html:21
 msgid ""
 "Правила пользования SportMemo: что можно загружать, какие права вы передаёте "
 "и как принимаются решения."
@@ -1239,12 +1252,12 @@ msgstr ""
 "Правила пользования SportMemo: что можно загружать, какие права вы передаёте "
 "и как принимаются решения."
 
-#: apps/core/views.py:190 templates/core/data_deletion.html:10
-#: templates/partials/footer.html:36
+#: apps/core/views.py:218 templates/core/data_deletion.html:10
+#: templates/partials/footer.html:37
 msgid "Удаление данных"
 msgstr "Удаление данных"
 
-#: apps/core/views.py:192 templates/core/data_deletion.html:13
+#: apps/core/views.py:220 templates/core/data_deletion.html:13
 msgid ""
 "Что происходит с данными после удаления аккаунта и как потребовать удаления "
 "конкретного снимка или имени."
@@ -1252,23 +1265,23 @@ msgstr ""
 "Что происходит с данными после удаления аккаунта и как потребовать удаления "
 "конкретного снимка или имени."
 
-#: apps/core/views.py:216 apps/core/views.py:223 apps/core/views.py:274
+#: apps/core/views.py:244 apps/core/views.py:251 apps/core/views.py:302
 #: apps/photos/views.py:746 templates/core/home.html:123
 #: templates/core/year_list.html:11 templates/partials/footer.html:14
 #: templates/partials/navbar.html:21
 msgid "Годы"
 msgstr "Годы"
 
-#: apps/core/views.py:218
+#: apps/core/views.py:246
 msgid "Хронология архива SportMemo: годы и фотографии каждого года."
 msgstr "Хронология архива SportMemo: годы и фотографии каждого года."
 
-#: apps/core/views.py:268 apps/core/views.py:275 apps/photos/views.py:749
+#: apps/core/views.py:296 apps/core/views.py:303 apps/photos/views.py:749
 #, python-format
 msgid "%(year)s год"
 msgstr "%(year)s год"
 
-#: apps/core/views.py:269
+#: apps/core/views.py:297
 #, python-format
 msgid "Фотографии %(year)s года в архиве SportMemo."
 msgstr "Фотографии %(year)s года в архиве SportMemo."
@@ -3268,6 +3281,35 @@ msgstr ""
 msgid "Войти и написать"
 msgstr "Войти и написать"
 
+#: templates/core/about.html:16
+msgid "Кто и зачем"
+msgstr "Кто и зачем"
+
+#: templates/core/about.html:43
+msgid "Как помочь"
+msgstr "Как помочь"
+
+#: templates/core/about.html:46
+msgid "Материалами и временем"
+msgstr "Материалами и временем"
+
+#: templates/core/about.html:55 templates/core/home.html:133
+#: templates/partials/navbar.html:30 templates/photos/my_photos.html:162
+msgid "Загрузить фото"
+msgstr "Загрузить фото"
+
+#: templates/core/about.html:59
+msgid "Написать на info@"
+msgstr "Написать на info@"
+
+#: templates/core/about.html:63
+msgid "Финансово"
+msgstr "Финансово"
+
+#: templates/core/about.html:73
+msgid "Поддержать проект"
+msgstr "Поддержать проект"
+
 #: templates/core/home.html:55
 msgid "Бейсбольный стадион МГУ в Москве вечером"
 msgstr "Бейсбольный стадион МГУ в Москве вечером"
@@ -3312,11 +3354,6 @@ msgstr "Состав по годам, города и история клубо�
 #: templates/core/home.html:125
 msgid "Хронология архива: что происходило в каждом году."
 msgstr "Хронология архива: что происходило в каждом году."
-
-#: templates/core/home.html:133 templates/partials/navbar.html:30
-#: templates/photos/my_photos.html:162
-msgid "Загрузить фото"
-msgstr "Загрузить фото"
 
 #: templates/core/home.html:135
 msgid "Оцифруйте снимок из бумажного альбома — архив пополнится."
@@ -3662,13 +3699,15 @@ msgstr "Необязательно, но с пояснением разбира�
 
 #: templates/moderation/report_form.html:62
 msgid ""
-"Жалоба не требует регистрации. Если вы вошли, модератор увидит, от кого она."
+"Сообщить об ошибке можно без регистрации. Если вы вошли в аккаунт, модератор "
+"увидит, от кого сообщение."
 msgstr ""
-"Жалоба не требует регистрации. Если вы вошли, модератор увидит, от кого она."
+"Сообщить об ошибке можно без регистрации. Если вы вошли в аккаунт, модератор "
+"увидит, от кого сообщение."
 
 #: templates/moderation/report_form.html:63
-msgid "Если вы не вошли, ответить вам мы не сможем — напишите на"
-msgstr "Если вы не вошли, ответить вам мы не сможем — напишите на"
+msgid "Если не вошли - ответить вам мы не сможем: напишите на"
+msgstr "Если не вошли - ответить вам мы не сможем: напишите на"
 
 #: templates/moderation/report_list.html:13
 msgid "Открытые жалобы ваших видов спорта: свежие сверху"

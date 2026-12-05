@@ -461,6 +461,12 @@ Components and pages. The rules for visibility, privacy and their reasoning live
 - `/photos/upload/`, `/photos/<pk>/edit/`, `/photos/mine/` (3.2, 3.3) and `/rules/`
   (`core:rules`) are the two upload steps, the author cabinet and the service rules. Both
   step forms and the cabinet are `noindex`; `/rules/` is indexed.
+- `/about/` (`core:about`) is "About the project": the only place where the project
+  describes itself and asks for support. It has three blocks — who and why, how to help
+  with material and time, and money. The "Support the project" button appears only when
+  `SPORTMEMO_DONATE_URL` (`DONATE_URL` in env) is set; otherwise the page shows the
+  `info@` contact. The link sits in the footer, there are no banners on the home page,
+  and the page is indexed and listed in `StaticSitemap`.
 - `/photos/mine/` with tabs (0.29.0, P3-23; labels fixed in 0.29.2) has five tabs via
   `?tab=`: "All", "Published", "Under review", "Not published", "Removed". "Not published"
   covers `rejected`, `hidden`, `deleted` and `failed` at once: a photo hidden by a moderator
@@ -880,6 +886,12 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   Drafts never appear on any public page.
 - A new public page takes its queryset from `apps/core/shortcuts.py` instead of building the
   `public.published()` chain by hand: the filtering rule must live in one place.
+- **The `/about/` page is the only place that asks for support.** The link sits in the
+  footer, there are no banners on the home page. A contribution is voluntary, not
+  refundable, does not affect moderation and gives no rights to photos. The word
+  "sponsor" is not used; acknowledgements are added by hand in the template, only with
+  written consent, and anonymity is an equal option. No `Supporter` model is created
+  while there are fewer than ten acknowledgements.
 - **Pure photo-processing functions live in `apps/photos/processing.py`** and do not import
   models, storage settings or Celery: PIL in → PIL out. The pipeline and field writes live in
   `apps/photos/services.py`. There must be no second implementation: the backfill command and

@@ -355,6 +355,10 @@ SERVER_EMAIL = DEFAULT_FROM_EMAIL
 # Контакт для обращений. В 5.5 из этой же переменной возьмётся
 # LEGAL_CONTACT_EMAIL оператора ПДн: второй адрес не заводим.
 SPORTMEMO_CONTACT_EMAIL = env("CONTACT_EMAIL", default="info@sportmemo.ru")
+# Ссылка на сервис добровольных взносов. Пусто — кнопки нет, на странице
+# остаётся только контакт. На стейдже не задаётся: реальные платежи
+# со стейджа не принимаем.
+SPORTMEMO_DONATE_URL = env("DONATE_URL", default="")
 
 # --- Celery ---
 CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")
