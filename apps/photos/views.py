@@ -122,7 +122,7 @@ def _caption_from_comment(request, photo):
     которую видит публика. Нецифровой `from_comment` — мусор в адресе,
     а не ошибка.
     """
-    if (photo.caption or "").strip():
+    if photo.display_caption:
         return ""
     value = request.GET.get("from_comment", "")
     if not value.isdigit():
@@ -468,7 +468,7 @@ def _contribute_context(request, photo, form, people_form=None):
             {"url": reverse("core:home"), "label": _("Главная")},
             {
                 "url": reverse("photos:photo_detail", args=[photo.pk]),
-                "label": photo.title or _("Фотография"),
+                "label": photo.display_caption or _("Фотография"),
             },
             {"label": _("Дополнить сведения")},
         ],
@@ -646,7 +646,7 @@ def photo_person_create(request, pk):
             {"url": reverse("core:home"), "label": _("Главная")},
             {
                 "url": reverse("photos:photo_detail", args=[photo.pk]),
-                "label": photo.title or _("Фотография"),
+                "label": photo.display_caption or _("Фотография"),
             },
             {
                 "url": reverse("photos:photo_contribute", args=[photo.pk]),
@@ -805,11 +805,11 @@ def photo_detail(request, pk):
                 "label": _("%(year)s год") % {"year": photo.year},
             },
         ]
-    breadcrumbs.append({"label": photo.title or _("Фотография")})
+    breadcrumbs.append({"label": photo.display_caption or _("Фотография")})
 
     # Заголовок и подпись фото — авторский текст, он и попадает в карточку.
     # Обрезку до 160 символов и абсолютные адреса делает `page_meta`.
-    title = photo.title or str(_("Фотография"))
+    title = photo.display_caption or str(_("Фотография"))
     # Люди уже предвыбраны: флаг считается из памяти и не делает запрос
     # на каждую отметку. Черновик список пропусков не показывает: там он
     # читался бы как ошибка, а автор и так на форме правки.
@@ -853,9 +853,7 @@ def photo_detail(request, pk):
         "meta": page_meta(
             request,
             title=title,
-            description=photo.caption
-            or photo.title
-            or _("Фотография из архива SportMemo"),
+            description=photo.display_caption or _("Фотография из архива SportMemo"),
             # Только превью: откат на оригинал означал бы, что в `og:image`
             # уходит файл с EXIF и GPS. Нет превью — общая заглушка сайта.
             image=photo.preview,

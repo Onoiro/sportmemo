@@ -393,21 +393,33 @@ class TestPhotoDetailsForm:
     def test_valid_details_pass(self, user, baseball):
         photo = _draft(user, baseball)
 
-        form = _details_form(user, photo, title="Финал", year=1994)
+        form = _details_form(user, photo, caption="Финал", year=1994)
 
         assert form.is_valid(), form.errors
 
     @pytest.mark.django_db
     def test_save_writes_fields(self, user, baseball):
         photo = _draft(user, baseball)
-        form = _details_form(user, photo, title="Финал", caption="Финал 1994")
+        form = _details_form(user, photo, caption="Финал 1994")
 
         assert form.is_valid(), form.errors
         form.save()
 
         photo.refresh_from_db()
-        assert photo.title == "Финал"
         assert photo.caption == "Финал 1994"
+
+    @pytest.mark.django_db
+    def test_title_is_not_part_of_the_form(self, user, baseball):
+        """У фото одно текстовое поле: заголовок остался историческим."""
+        photo = _draft(user, baseball)
+        form = _details_form(user, photo, title="Финал", caption="Подпись")
+
+        assert form.is_valid(), form.errors
+        form.save()
+
+        photo.refresh_from_db()
+        assert photo.title == ""
+        assert photo.caption == "Подпись"
 
     @pytest.mark.django_db
     def test_year_out_of_range_is_rejected(self, user, baseball):
@@ -419,13 +431,14 @@ class TestPhotoDetailsForm:
         assert "Год должен быть между" in _errors_text(form)
 
     @pytest.mark.django_db
-    def test_year_must_match_taken_date(self, user, baseball):
+    def test_taken_date_is_not_part_of_the_form(self, user, baseball):
+        """Точная дата больше не спрашивается: форма её не знает."""
         photo = _draft(user, baseball)
 
         form = _details_form(user, photo, year=1994, taken_date="1995-05-01")
 
-        assert not form.is_valid()
-        assert "не совпадает с годом" in _errors_text(form)
+        assert form.is_valid(), form.errors
+        assert "taken_date" not in form.fields
 
     @pytest.mark.django_db
     def test_own_draft_team_is_found(self, user, baseball):
@@ -852,7 +865,7 @@ class TestUploadedPhotoIsNotPublic:
         client.force_login(user)
         client.post(
             UPLOAD_URL,
-            {"original": make_upload(), "title": "Финал", "year": 1994},
+            {"original": make_upload(), "caption": "Финал", "year": 1994},
         )
         return Photo.objects.get()
 
@@ -1100,7 +1113,6 @@ class TestPhotoEditView:
         response = client.post(
             self._edit_url(photo),
             {
-                "title": "Финал",
                 "caption": "Финал 1994 года",
                 "year": 1994,
                 "team_name": "Соколы (Тула)",
@@ -1110,7 +1122,6 @@ class TestPhotoEditView:
         assert response.status_code == 302
         assert response["Location"] == MY_PHOTOS_URL
         photo.refresh_from_db()
-        assert photo.title == "Финал"
         assert photo.caption == "Финал 1994 года"
         assert photo.year == 1994
         assert photo.team == team
@@ -1139,12 +1150,12 @@ class TestPhotoEditView:
         photo = _draft(user, baseball, status=Status.PUBLISHED)
         client.force_login(user)
 
-        response = client.post(self._edit_url(photo), {"title": "Уточнение"})
+        response = client.post(self._edit_url(photo), {"caption": "Уточнение"})
 
         assert response.status_code == 302
         photo.refresh_from_db()
         assert photo.status == Status.PUBLISHED
-        assert photo.title == "Уточнение"
+        assert photo.caption == "Уточнение"
 
     def test_created_team_name_is_prefilled(self, client, user, baseball):
         """Возврат из формы команды подставляет название, а не теряет его."""

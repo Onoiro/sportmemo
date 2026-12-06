@@ -60,8 +60,8 @@
                     <div class="upload-card__body">
                         <p class="upload-card__title">
                             {% if photo.is_page_available %}<a href="{{ photo.get_absolute_url }}">{% endif %}
-                            {% if photo.title %}
-                                {{ photo.title }}
+                            {% if photo.display_caption %}
+                                {{ photo.display_caption }}
                             {% elif photo.original_filename %}
                                 {{ photo.original_filename }}
                             {% else %}

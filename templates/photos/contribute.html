@@ -22,7 +22,7 @@
         <div class="photo-details__media">
             {% if photo.thumbnail %}
                 <img class="photo-details__image" src="{{ photo.thumbnail.url }}"
-                     alt="{{ photo.title }}" loading="lazy" decoding="async">
+                     alt="{{ photo.alt_text }}" loading="lazy" decoding="async">
             {% else %}
                 <div class="photo-details__placeholder">
                     <i class="bi bi-image" aria-hidden="true"></i>

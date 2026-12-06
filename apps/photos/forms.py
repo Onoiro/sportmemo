@@ -277,10 +277,8 @@ class PhotoDetailsForm(BootstrapFormMixin, forms.ModelForm):
     field_order = [
         "team_name",
         "event_name",
-        "title",
         "caption",
         "year",
-        "taken_date",
         "source_origin",
         "source_note",
     ]
@@ -288,32 +286,30 @@ class PhotoDetailsForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = Photo
         # `team` и `event` сюда не входят: они приходят названием и ставятся
-        # в объект в `save()` после резолва.
+        # в объект в `save()` после резолва. `title` и `taken_date` тоже
+        # не входят: у фото одно текстовое поле для человека, а точная дата
+        # осталась историческим полем админки.
         fields = [
-            "title",
             "caption",
             "year",
-            "taken_date",
             "source_origin",
             "source_note",
         ]
         labels = {
-            "title": _("Заголовок"),
             "caption": _("Подпись"),
             "year": _("Год"),
-            "taken_date": _("Дата съёмки"),
             "source_origin": _("Откуда снимок"),
             "source_note": _("Уточнение"),
         }
         help_texts = {
-            "title": _("Одна строка о снимке. Можно оставить пустым."),
-            "caption": _("Кто на фото, что происходит, чем снимок важен."),
+            "caption": _(
+                "Кто на фото, что происходит, когда и где. Можно оставить пустым."
+            ),
             "year": _("Если знаете. Год из файла — только подсказка."),
             "source_note": _("Например: архив И. Иванова или Советский спорт, 1994."),
         }
         widgets = {
             "caption": forms.Textarea(attrs={"rows": 4}),
-            "taken_date": forms.DateInput(attrs={"type": "date"}),
         }
 
     def __init__(self, *args, user=None, **kwargs):
@@ -410,9 +406,8 @@ class PhotoDetailsForm(BootstrapFormMixin, forms.ModelForm):
         )
 
     def _check_year(self, cleaned_data):
-        """Год в пределах истории спорта и согласован с датой съёмки."""
+        """Год в пределах истории спорта."""
         year = cleaned_data.get("year")
-        taken_date = cleaned_data.get("taken_date")
         if year is None:
             return
         current_year = timezone.localdate().year
@@ -421,12 +416,6 @@ class PhotoDetailsForm(BootstrapFormMixin, forms.ModelForm):
                 "year",
                 _("Год должен быть между %(min)s и %(max)s.")
                 % {"min": MIN_PHOTO_YEAR, "max": current_year},
-            )
-            return
-        if taken_date is not None and year != taken_date.year:
-            self.add_error(
-                "taken_date",
-                _("Дата съёмки не совпадает с годом %(year)s.") % {"year": year},
             )
 
 
@@ -450,10 +439,8 @@ class PhotoContributeForm(PhotoDetailsForm):
     CONTRIBUTE_FIELDS = (
         "team_name",
         "event_name",
-        "title",
         "caption",
         "year",
-        "taken_date",
         "source_origin",
         "source_note",
     )
@@ -464,10 +451,8 @@ class PhotoContributeForm(PhotoDetailsForm):
     _COMPLETENESS_KEYS = {
         "team_name": "team",
         "event_name": "event",
-        "title": "title",
         "caption": "caption",
         "year": "year",
-        "taken_date": "taken_date",
     }
 
     def __init__(self, *args, **kwargs):
@@ -513,7 +498,6 @@ class PhotoContributeForm(PhotoDetailsForm):
         for name in list(self.fields):
             if self._is_field_filled(name, fresh):
                 self._drop_field(name, cleaned_data)
-        self._check_taken_date(fresh, cleaned_data)
         self._check_source(cleaned_data)
         return cleaned_data
 
@@ -527,10 +511,8 @@ class PhotoContributeForm(PhotoDetailsForm):
         photo = self.instance
         fields = []
         for name in (
-            "title",
             "caption",
             "year",
-            "taken_date",
             "source_origin",
             "source_note",
         ):
@@ -551,12 +533,6 @@ class PhotoContributeForm(PhotoDetailsForm):
                 continue
             setattr(photo, attr, resolved)
             fields.append(attr)
-        taken_date = self.cleaned_data.get("taken_date")
-        if taken_date is not None and not photo.year and "year" not in fields:
-            # `Photo.save()` вывел бы год в памяти, но `update_fields`
-            # записал бы только перечисленные поля.
-            photo.year = taken_date.year
-            fields.append("year")
         if commit and fields:
             photo.save(update_fields=[*fields, "updated_at"])
         self.has_changes = bool(fields)
@@ -566,7 +542,6 @@ class PhotoContributeForm(PhotoDetailsForm):
         """Перечитать фото: за время открытия страницы его могли изменить."""
         only = (
             "year",
-            "taken_date",
             "team_id",
             "event_id",
             "title",
@@ -590,32 +565,6 @@ class PhotoContributeForm(PhotoDetailsForm):
         cleaned_data.pop(name, None)
         self._errors.pop(name, None)
         self.unresolved.pop(name, None)
-
-    def _check_taken_date(self, fresh, cleaned_data):
-        """Дата согласована с годом, в том числе уже сохранённым.
-
-        Родитель сверяет только год, пришедший из формы. Если год уже
-        заполнен и поля в форме нет, проверка должна опираться на базу.
-        """
-        if "taken_date" not in self.fields:
-            return
-        taken_date = cleaned_data.get("taken_date")
-        if taken_date is None:
-            return
-        if "year" not in self.fields:
-            # Родитель сверял дату со старым значением из POST, а поле года
-            # уже убрано: его ошибка могла остаться от чужого значения.
-            self._errors.pop("taken_date", None)
-        year = cleaned_data.get("year") if "year" in self.fields else fresh.year
-        if year is None:
-            # Год выведется из даты при сохранении; диапазон проверяем
-            # родительским правилом, чтобы сообщение осталось одним.
-            self._check_year({"year": taken_date.year, "taken_date": taken_date})
-        elif year != taken_date.year and "year" not in self.fields:
-            self.add_error(
-                "taken_date",
-                _("Дата съёмки не совпадает с годом %(year)s.") % {"year": year},
-            )
 
     def _check_source(self, cleaned_data):
         """Уточнение без происхождения потерялось бы при выводе."""

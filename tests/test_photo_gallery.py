@@ -167,16 +167,26 @@ class TestPhotoDetail:
 
         assert response.status_code == 200
 
-    def test_shows_title_caption_and_year(self, client, photo):
+    def test_shows_caption_and_year(self, client, photo):
+        """У фото один публичный текст: подпись важнее старого заголовка."""
         photo.caption = "Финал первенства"
         photo.year = 1994
         photo.save()
 
         html = client.get(photo.get_absolute_url()).content.decode()
 
-        assert photo.title in html
         assert "Финал первенства" in html
+        assert photo.title not in html
         assert "1994" in html
+
+    def test_title_is_shown_when_caption_is_empty(self, client, photo):
+        """Старое фото с текстом в заголовке не теряет описание."""
+        photo.caption = ""
+        photo.save()
+
+        html = client.get(photo.get_absolute_url()).content.decode()
+
+        assert photo.title in html
 
     def test_shows_source_and_people(self, client, photo, person):
         source = SourceFactory(publication="Советский спорт")

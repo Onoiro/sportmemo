@@ -5,7 +5,7 @@
 {% endcomment %}
 <a class="photo-card" href="{{ photo.get_absolute_url }}">
     {% if photo.thumbnail %}
-        <img class="photo-card__image" src="{{ photo.thumbnail.url }}" alt="{{ photo.title }}"
+        <img class="photo-card__image" src="{{ photo.thumbnail.url }}" alt="{{ photo.alt_text }}"
              width="{{ photo.width|default:400 }}" height="{{ photo.height|default:300 }}"
              loading="lazy" decoding="async">
     {% else %}
@@ -27,11 +27,8 @@
         {% if photo.has_people is False %}
             <span class="badge-status badge-status--identify">{% trans "Помогите опознать" %}</span>
         {% endif %}
-        {% if photo.title %}
-            <h3 class="photo-card__title h6">{{ photo.title }}</h3>
-        {% endif %}
-        {% if photo.caption %}
-            <p class="photo-card__caption">{{ photo.caption }}</p>
+        {% if photo.display_caption %}
+            <p class="photo-card__caption">{{ photo.display_caption }}</p>
         {% endif %}
         {% if photo.team or photo.event %}
             <p class="photo-card__meta">

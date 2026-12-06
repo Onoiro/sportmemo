@@ -147,10 +147,10 @@ def photo_schema(request, photo) -> dict | None:
         "@type": "ImageObject",
         "contentUrl": content_url,
         "url": _page_url(request, photo),
-        "name": photo.title or str(_("Фотография")),
+        "name": photo.display_caption or str(_("Фотография")),
     }
-    if photo.caption:
-        block["description"] = photo.caption
+    if photo.display_caption:
+        block["description"] = photo.display_caption
     if photo.width and photo.height:
         block["width"] = photo.width
         block["height"] = photo.height

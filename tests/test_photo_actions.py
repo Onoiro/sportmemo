@@ -454,6 +454,9 @@ class TestCaptionFromComment:
             uploaded_by=UserFactory(),
             sport=baseball,
             status=Status.PUBLISHED,
+            # У фото нет текста, пока его не заполнили: фабричный заголовок
+            # сделал бы подпись непустой и скрыл бы кнопку.
+            title="",
             **kwargs,
         )
 
@@ -625,10 +628,8 @@ class TestPhotoActionsJourney:
         response = client.post(
             reverse("photos:photo_edit", args=[photo.pk]),
             {
-                "title": "Финал 1994",
                 "caption": "",
-                "year": "",
-                "taken_date": "",
+                "year": 1994,
                 "team_name": "",
                 "event_name": "",
                 "source_origin": "",
@@ -643,7 +644,8 @@ class TestPhotoActionsJourney:
         assert response.status_code == 302
         photo.refresh_from_db()
         assert photo.status == Status.DRAFT
-        assert photo.title == "Финал 1994"
+        assert photo.year == 1994
+        assert photo.display_caption == ""
         assert photo.moderation_reason == ""
         assert is_pending(photo) is True
 
@@ -684,10 +686,8 @@ class TestPhotoActionsJourney:
         response = client.post(
             edit_url,
             {
-                "title": "Финал 1994",
                 "caption": "слева Макаров",
                 "year": "",
-                "taken_date": "",
                 "team_name": "",
                 "event_name": "",
                 "source_origin": "",
@@ -734,6 +734,7 @@ class TestPhotoPageQueryBudget:
             uploaded_by=author,
             sport=baseball,
             status=Status.PUBLISHED,
+            title="",
         )
 
         with django_assert_num_queries(0):

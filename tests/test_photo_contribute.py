@@ -40,8 +40,8 @@ from tests.utils import make_upload
 pytestmark = pytest.mark.django_db
 
 
-def test_empty_photo_lists_all_seven_items():
-    """Пустое фото даёт все семь пунктов в порядке формы."""
+def test_empty_photo_lists_all_five_items():
+    """Пустое фото даёт все пять пунктов в порядке формы."""
     photo = PhotoFactory(
         title="",
         caption="",
@@ -59,10 +59,8 @@ def test_empty_photo_lists_all_seven_items():
     assert all(isinstance(item, MissingItem) for item in items)
     assert [str(item.label) for item in items] == [
         "Год",
-        "Дата съёмки",
         "Команда",
         "Событие",
-        "Заголовок",
         "Подпись",
         "Источник",
     ]
@@ -80,17 +78,41 @@ def test_filled_year_removes_year_item():
 
 def test_whitespace_caption_is_not_filled():
     """Подпись из пробелов — не заполнение."""
-    photo = PhotoFactory(caption="   ")
+    photo = PhotoFactory(title="", caption="   ")
 
     assert is_filled(photo, "caption") is False
     assert "caption" in [item.key for item in missing_items(photo)]
 
 
 def test_whitespace_title_is_not_filled():
-    """Заголовок из пробелов — не заполнение."""
-    photo = PhotoFactory(title="  \t ")
+    """Заголовок из пробелов — не заполнение текста фото."""
+    photo = PhotoFactory(title="  \t ", caption="")
 
-    assert is_filled(photo, "title") is False
+    assert is_filled(photo, "caption") is False
+
+
+def test_title_fills_caption():
+    """Старый заголовок считается тем же текстом, что подпись."""
+    photo = PhotoFactory(title="Финал 1994", caption="")
+
+    assert is_filled(photo, "caption") is True
+    assert "caption" not in [item.key for item in missing_items(photo)]
+
+
+def test_caption_wins_over_title():
+    """Подпись важнее заголовка: у фото один публичный текст."""
+    photo = PhotoFactory(title="Старый заголовок", caption="Новая подпись")
+
+    assert photo.display_caption == "Новая подпись"
+
+
+def test_taken_date_is_not_a_completeness_item():
+    """Дата съёмки больше не спрашивается у человека."""
+    photo = PhotoFactory(taken_date=None)
+
+    assert "taken_date" not in MISSING_KEYS
+    with pytest.raises(ValueError):
+        is_filled(photo, "taken_date")
 
 
 def test_source_note_without_origin_is_not_filled():
@@ -118,17 +140,13 @@ def test_source_origin_is_filled():
     assert is_filled(photo, "source") is True
 
 
-def test_date_team_and_event_fill_their_items():
-    """Дата, команда и событие убирают свои пункты."""
-    photo = PhotoFactory(
-        taken_date="1994-07-01",
-        team=TeamFactory(),
-        event=EventFactory(),
-    )
+def test_team_and_event_fill_their_items():
+    """Команда и событие убирают свои пункты."""
+    photo = PhotoFactory(team=TeamFactory(), event=EventFactory())
 
     filled = {key for key in MISSING_KEYS if is_filled(photo, key)}
 
-    assert {"taken_date", "team", "event"} <= filled
+    assert {"team", "event"} <= filled
 
 
 def test_unknown_key_raises():
@@ -400,9 +418,9 @@ class TestPhotoContributeForm:
 
         form = PhotoContributeForm(instance=photo, user=user)
 
-        assert "title" not in form.fields
+        assert "caption" not in form.fields
         assert "year" not in form.fields
-        assert "caption" in form.fields
+        assert "team_name" in form.fields
 
     def test_full_photo_has_no_fields(self, user, baseball):
         """У полного фото формы нет, и ссылка на странице не нужна."""
@@ -436,7 +454,7 @@ class TestPhotoContributeForm:
         """Пустое поле заполняется и сохраняется в базу."""
         photo = _empty_photo(user, baseball)
         form = PhotoContributeForm(
-            data={"title": "Финал", "caption": "Подача"},
+            data={"caption": "Подача"},
             instance=photo,
             user=user,
         )
@@ -445,7 +463,6 @@ class TestPhotoContributeForm:
         form.save()
 
         photo.refresh_from_db()
-        assert photo.title == "Финал"
         assert photo.caption == "Подача"
         assert form.has_changes is True
 
@@ -453,7 +470,7 @@ class TestPhotoContributeForm:
         """Подделанный POST не перезаписывает заполненное поле."""
         photo = _empty_photo(user, baseball, title="Финал")
         form = PhotoContributeForm(
-            data={"title": "Другое название"},
+            data={"caption": "Другое название"},
             instance=photo,
             user=user,
         )
@@ -462,7 +479,7 @@ class TestPhotoContributeForm:
         form.save()
 
         photo.refresh_from_db()
-        assert photo.title == "Финал"
+        assert photo.caption == ""
         assert form.has_changes is False
 
     def test_team_and_event_are_resolved_by_name(self, user, baseball):
@@ -530,39 +547,20 @@ class TestPhotoContributeForm:
         assert "source_origin" in form.errors
         assert "Выберите, откуда снимок" in str(form.errors["source_origin"])
 
-    def test_date_derives_year(self, user, baseball):
-        """Дата съёмки выводит год и год попадает в базу."""
+    def test_taken_date_is_not_in_the_form(self, user, baseball):
+        """Точная дата осталась историческим полем админки."""
         photo = _empty_photo(user, baseball)
-        form = PhotoContributeForm(
-            data={"taken_date": "1994-07-01"},
-            instance=photo,
-            user=user,
-        )
+        form = PhotoContributeForm(instance=photo, user=user)
 
-        assert form.is_valid(), form.errors
-        form.save()
-
-        photo.refresh_from_db()
-        assert photo.year == 1994
-
-    def test_date_must_match_saved_year(self, user, baseball):
-        """Дата сверяется с годом, который уже лежит в базе."""
-        photo = _empty_photo(user, baseball, year=1994)
-        form = PhotoContributeForm(
-            data={"taken_date": "1995-07-01"},
-            instance=photo,
-            user=user,
-        )
-
-        assert not form.is_valid()
-        assert "taken_date" in form.errors
+        assert "taken_date" not in form.fields
+        assert "title" not in form.fields
 
     def test_save_does_not_touch_team_when_field_absent(self, user, baseball):
         """Отсутствующее в форме поле не отвязывает команду."""
         team = TeamFactory(sport=baseball)
         photo = _empty_photo(user, baseball, team=team)
         form = PhotoContributeForm(
-            data={"title": "Финал"},
+            data={"caption": "Финал"},
             instance=photo,
             user=user,
         )
@@ -579,7 +577,7 @@ class TestPhotoContributeForm:
         photo = _empty_photo(user, baseball)
         before = photo.history.count()
         form = PhotoContributeForm(
-            data={"title": "Финал"},
+            data={"caption": "Финал"},
             instance=photo,
             user=user,
         )
@@ -593,7 +591,7 @@ class TestPhotoContributeForm:
         """Поле, заполненное после открытия страницы, не перезаписывается."""
         photo = _empty_photo(user, baseball)
         form = PhotoContributeForm(
-            data={"title": "Чужой заголовок"},
+            data={"caption": "Чужой текст"},
             instance=photo,
             user=user,
         )
@@ -605,6 +603,7 @@ class TestPhotoContributeForm:
 
         photo.refresh_from_db()
         assert photo.title == "Заголовок модератора"
+        assert photo.caption == ""
         assert form.has_changes is False
 
 
@@ -635,7 +634,7 @@ class TestPhotoContributePage:
 
     def test_signed_in_user_opens_published_photo(self, client, baseball):
         """Любой вошедший открывает дополнение чужого опубликованного фото."""
-        photo = _empty_photo(UserFactory(), baseball, title="Финал")
+        photo = _empty_photo(UserFactory(), baseball)
         client.force_login(UserFactory())
 
         response = client.get(_contribute_url(photo))
@@ -688,10 +687,12 @@ class TestPhotoContributePage:
         photo = _empty_photo(UserFactory(), baseball)
         client.force_login(UserFactory())
 
-        response = client.post(_contribute_url(photo), {"title": "Финал"}, follow=True)
+        response = client.post(
+            _contribute_url(photo), {"caption": "Финал"}, follow=True
+        )
 
         photo.refresh_from_db()
-        assert photo.title == "Финал"
+        assert photo.caption == "Финал"
         assert response.redirect_chain[-1][0] == reverse(
             "photos:photo_detail", args=[photo.pk]
         )
@@ -699,13 +700,13 @@ class TestPhotoContributePage:
 
     def test_post_with_filled_field_does_not_change_db(self, client, baseball):
         """Подделанный POST не перезаписывает чужой вклад."""
-        photo = _empty_photo(UserFactory(), baseball, title="Финал")
+        photo = _empty_photo(UserFactory(), baseball, caption="Финал")
         client.force_login(UserFactory())
 
-        client.post(_contribute_url(photo), {"title": "Другое название"})
+        client.post(_contribute_url(photo), {"caption": "Другое название"})
 
         photo.refresh_from_db()
-        assert photo.title == "Финал"
+        assert photo.caption == "Финал"
 
     def test_team_query_prefills_name(self, client, baseball):
         """`?team=` подставляет название после создания команды."""
@@ -743,13 +744,14 @@ class TestPhotoContributePage:
         assert photo.year is None
 
     def test_page_shows_only_empty_fields(self, client, baseball):
-        """Заполненный заголовок в разметку не попадает, подпись — попадает."""
+        """Заполненный текст фото в разметку не попадает, пустой — попадает."""
         photo = _empty_photo(UserFactory(), baseball, title="Финал")
         client.force_login(UserFactory())
 
         html = client.get(_contribute_url(photo)).content.decode()
 
-        assert 'name="caption"' in html
+        assert 'name="year"' in html
+        assert 'name="caption"' not in html
         assert 'name="title"' not in html
 
     def test_full_photo_has_no_form(self, client, baseball):
@@ -780,7 +782,8 @@ class TestPhotoContributePage:
             reverse("photos:photo_edit", args=[photo.pk])
         ).content.decode()
 
-        assert 'name="title"' in html
+        assert 'name="caption"' in html
+        assert 'name="title"' not in html
         assert 'id="team-options"' in html
         assert 'id="event-options"' in html
 
@@ -884,19 +887,20 @@ class TestPhotoContributeScenario:
         html = client.get(url).content.decode()
         for name in ("year", "team_name", "caption"):
             assert f'name="{name}"' not in html
-        # Незаполненный заголовок остаётся доступен.
-        assert 'name="title"' in html
+        # Текста у фото по-прежнему нет: подпись закрыта, но заголовка
+        # в форме не существует вовсе.
+        assert 'name="title"' not in html
 
     def test_forged_post_after_contribution_keeps_value(self, client, baseball):
         """Повторный POST с заполненным полем не меняет чужой вклад."""
-        photo = _empty_photo(UserFactory(), baseball, year=1994)
+        photo = _empty_photo(UserFactory(), baseball, year=1994, caption="Подача")
         client.force_login(UserFactory())
 
-        client.post(_contribute_url(photo), {"year": 1995, "title": "Финал"})
+        client.post(_contribute_url(photo), {"year": 1995, "caption": "Чужой"})
 
         photo.refresh_from_db()
         assert photo.year == 1994
-        assert photo.title == "Финал"
+        assert photo.caption == "Подача"
 
 
 class TestContributePeople:

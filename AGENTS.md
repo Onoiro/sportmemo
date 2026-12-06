@@ -694,7 +694,15 @@ clears the field and the `objectURL`. **The EXIF year hint comes from the server
 removed from the vendor directory). A failed name resolution leads to the "Create team “…”"
 link (`?name=` in `team_create` prefills the form): the error text is escaped, so a link
 cannot go inside it, and `PhotoDetailsForm.unresolved` hands the unresolved names to the
-template. **The author is asked about the photo source** (3.8): two fields at the end of the
+template. **A photo has one text field for people — the caption** (2026-12-06): "Title"
+(`title`) and "Date taken" (`taken_date`) stay in the model and the admin, but are gone
+from user forms. Two text fields about the same thing confused people, and the exact date
+affected neither filters nor navigation. The public text is built by
+`Photo.display_caption`: the caption, or the old title when the caption is empty, so old
+photos keep their description. One rule covers the page, the card, SEO and structured data;
+templates print it ready. `Photo.alt_text` builds the image `alt`. "Date taken" is still
+shown on the photo page when a moderator enters it in the admin. In the completeness rule
+"Caption" counts as filled when either text is present. **The author is asked about the photo source** (3.8): two fields at the end of the
 step 2 form — "Where the photo comes from" (`source_origin`, five choices plus the empty
 "not specified") and "Clarification" (`source_note`). The source sits last: it is an extra
 question, not the main one, and it never becomes required — the form gains no new required

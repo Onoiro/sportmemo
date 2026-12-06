@@ -30,10 +30,8 @@ class MissingItem:
 
 MISSING_LABELS = {
     "year": _("Год"),
-    "taken_date": _("Дата съёмки"),
     "team": _("Команда"),
     "event": _("Событие"),
-    "title": _("Заголовок"),
     "caption": _("Подпись"),
     "source": _("Источник"),
 }
@@ -58,16 +56,15 @@ def is_filled(photo, key: str) -> bool:
     """
     if key == "year":
         return photo.year is not None
-    if key == "taken_date":
-        return photo.taken_date is not None
     if key == "team":
         return photo.team_id is not None
     if key == "event":
         return photo.event_id is not None
-    if key == "title":
-        return bool((photo.title or "").strip())
     if key == "caption":
-        return bool((photo.caption or "").strip())
+        # У фото одно пользовательское текстовое поле, но у старых снимков
+        # текст лежит в заголовке: для читателя это та же подпись, и
+        # правило обязано совпадать с `Photo.display_caption`.
+        return bool(photo.display_caption)
     if key == "source":
         # `source_note` здесь не участвует: это уточнение к источнику,
         # и без происхождения `source_display()` его не покажет.
@@ -104,16 +101,17 @@ def empty_fields_q() -> Q:
     SQL-копия `is_filled()`. Пустой текст проверяется регулярным выражением,
     а не равенством пустой строке: Python-правило делает `.strip()` и считает
     строку из пробелов незаполненной, поэтому SQL обязан считать так же.
-    `source_note` не участвует: без происхождения его никто не покажет.
+    Текст считается заполненным, если непуста подпись **или** заголовок:
+    у старых фото описание осталось в заголовке, и `display_caption`
+    показывает именно его. `taken_date` в правиле нет: поле больше не
+    спрашивается у человека и остаётся историческим.
     """
     return (
         Q(year__isnull=True)
-        | Q(taken_date__isnull=True)
         | Q(team__isnull=True)
         | Q(event__isnull=True)
         | (Q(source__isnull=True) & Q(source_origin=""))
-        | Q(title__regex=r"^\s*$")
-        | Q(caption__regex=r"^\s*$")
+        | (Q(caption__regex=r"^\s*$") & Q(title__regex=r"^\s*$"))
     )
 
 

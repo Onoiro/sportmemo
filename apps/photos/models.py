@@ -341,7 +341,26 @@ class Photo(TimeStampedModel, StatusModel, SoftDeleteModel, MergeableModel):
         ]
 
     def __str__(self):
-        return self.title or f"Фото #{self.pk}"
+        return self.display_caption or f"Фото #{self.pk}"
+
+    @property
+    def display_caption(self) -> str:
+        """Текст фото для публичного вывода: подпись, иначе заголовок.
+
+        Заголовок остался историческим полем и в пользовательских формах
+        больше не спрашивается: человек заполняет одну подпись. Старые
+        фото, у которых текст лежит в заголовке, не должны потерять
+        описание, поэтому правило одно на страницу, карточку, SEO и поиск.
+        """
+        caption = (self.caption or "").strip()
+        if caption:
+            return caption
+        return (self.title or "").strip()
+
+    @property
+    def alt_text(self) -> str:
+        """Подпись картинки для `alt`: текст фото или нейтральное слово."""
+        return self.display_caption or str(_("Фотография"))
 
     def get_absolute_url(self):
         """Ссылка на страницу фото.

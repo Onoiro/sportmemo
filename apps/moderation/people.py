@@ -137,7 +137,7 @@ def _photo_fields(photo) -> tuple[str, str | None, str, str | None]:
     if photo is None:
         return "", None, str(_("снимок не указан")), None
 
-    title = photo.title or photo.original_filename or str(_("Фотография"))
+    title = photo.display_caption or photo.original_filename or str(_("Фотография"))
     if photo.is_deleted or photo.merged_into_id:
         return title, None, str(_("снимок удалён")), None
     return title, photo.get_absolute_url(), "", _image_url(photo)

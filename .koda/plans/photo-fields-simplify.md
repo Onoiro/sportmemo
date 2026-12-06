@@ -38,7 +38,7 @@
 
 ## Шаги
 
-1. [ ] **Единое правило текста фото и неполноты**
+1. [x] **Единое правило текста фото и неполноты**
    - Файлы:
      - `apps/photos/models.py` — свойства `display_caption` и `alt_text`;
        `__str__` через `display_caption`.
@@ -47,20 +47,20 @@
        пунктов; `caption` считается заполненной при любом из двух текстов;
        `empty_fields_q()` без `taken_date`.
 
-2. [ ] **Формы: убрать заголовок и дату из ввода**
+2. [x] **Формы: убрать заголовок и дату из ввода**
    - Файлы:
      - `apps/photos/forms.py` — `PhotoDetailsForm`: `field_order`,
        `Meta.fields`, `labels`, `help_texts`, `widgets`, `_check_year`;
        `PhotoContributeForm`: `CONTRIBUTE_FIELDS`, `_COMPLETENESS_KEYS`,
        `_check_taken_date`, `save()`, `_fresh_photo()`.
 
-3. [ ] **Представления, SEO и микроразметка**
+3. [x] **Представления, SEO и микроразметка**
    - Файлы:
      - `apps/photos/views.py` — крошки, `<title>`, `description`,
        `_caption_from_comment`.
      - `apps/core/schema.py` — `ImageObject.name` и `description`.
 
-4. [ ] **Шаблоны: один текст вместо двух**
+4. [x] **Шаблоны: один текст вместо двух**
    - Файлы:
      - `templates/photos/photo_detail.html`
      - `templates/photos/partials/card.html`
@@ -70,7 +70,7 @@
      - `templates/photos/person_form.html`
      - `templates/photos/partials/details_fields.html` (проверка якоря)
 
-5. [ ] **Тесты**
+5. [x] **Тесты**
    - Файлы:
      - `tests/test_photo_upload.py`
      - `tests/test_photo_contribute.py`
@@ -80,12 +80,12 @@
        `tests/test_seo.py`, `tests/test_search_index.py`,
        `tests/test_photo_dedup.py` — прогнать и поправить упавшее.
 
-6. [ ] **Локализация и документация**
+6. [x] **Локализация и документация**
    - Файлы:
      - `locale/ru`, `locale/en` — `make i18n`, снять `fuzzy`.
      - `README.md` — описание второго шага.
      - `KODA.md`, `AGENTS.md` — правило про одно текстовое поле.
 
-7. [ ] **Проверка и коммит**
+7. [x] **Проверка и коммит**
    - `make lint && make test`; ручная проверка страниц; bump версии
      (patch) и коммит.

@@ -231,7 +231,7 @@ def _title(obj, spec) -> str:
     """
     if not spec.needs_processed:
         return str(obj)
-    return obj.title or obj.original_filename or str(_("Фотография"))
+    return obj.display_caption or obj.original_filename or str(_("Фотография"))
 
 
 def _author(obj, spec) -> str:
