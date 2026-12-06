@@ -1,17 +1,25 @@
 {% load i18n %}
 {% comment %}
-Ссылка «Сообщить об ошибке» на страницах фото, команды и события.
+Две ссылки обратной связи на страницах фото, команды и события.
 
-Адресуется тому же объекту, что и блок комментариев, и берёт его
+Адресуются тому же объекту, что и блок комментариев, и берут его
 из общего контекста (`comment_target`, `comment_target_key`): отдельного
 параметра не нужно, а два источника цели однажды разошлись бы.
+
+Разделение осознанное: уточнение к данным чаще исправляет автор, и модератор
+не должен тратить время на то, что решается без него. Нарушение — другое
+дело, его разбирает модератор.
 
 Ведёт на отдельную страницу, а не открывает модальное окно: работает
 без JavaScript, и ссылку можно переслать другому человеку.
 {% endcomment %}
 <p class="report-link">
-    <a href="{% url 'moderation:report_add' %}?target={{ comment_target_key }}&amp;object_id={{ comment_target.pk }}&amp;next={{ request.get_full_path|urlencode }}">
+    <a class="report-link__item" href="{% url 'moderation:report_add' %}?target={{ comment_target_key }}&amp;object_id={{ comment_target.pk }}&amp;reason=wrong_data&amp;next={{ request.get_full_path|urlencode }}">
+        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+        {% trans "Уточнить сведения" %}
+    </a>
+    <a class="report-link__item" href="{% url 'moderation:report_add' %}?target={{ comment_target_key }}&amp;object_id={{ comment_target.pk }}&amp;reason=copyright&amp;next={{ request.get_full_path|urlencode }}">
         <i class="bi bi-flag" aria-hidden="true"></i>
-        {% trans "Сообщить об ошибке" %}
+        {% trans "Сообщить о нарушении" %}
     </a>
 </p>

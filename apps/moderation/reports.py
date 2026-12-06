@@ -13,18 +13,26 @@
 Модели жалоб импортируются напрямую: это своё приложение, цикла нет.
 Чужие модели (`catalog`, `photos`) тянутся через `content_type`, иначе
 модуль потянул бы за собой всё приложение ради одного заголовка.
+
+Уточнение сведений (`wrong_data`, `wrong_person`) — обращение к автору,
+а не сигнал о нарушении. Правило «адресовано автору» живёт здесь двумя
+копиями: `is_author_addressed()` для одного объекта и `author_addressed_q()`
+для выборок. Копии обязаны совпадать: разойдись они — жалоба скрылась бы
+от модератора, но не эскалировалась, или наоборот. Согласие держит тест.
 """
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
+from django.apps import apps
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.shortcuts import paginate
-from apps.moderation.models import Report, ReportStatus
+from apps.moderation.models import Report, ReportReason, ReportStatus
 
 # Порция списка. Карточка жалобы легче карточки фото (превью цели
 # не грузим), но 20 — уже предел для телефона.
@@ -33,6 +41,104 @@ REPORT_PAGE_SIZE = 20
 # Жалоба, которую ещё можно разобрать. Решённые и отклонённые живут
 # в админке: интерфейс про работу, а не про отчёт.
 OPEN_STATUSES = (ReportStatus.NEW, ReportStatus.IN_REVIEW)
+
+# Уточнение сведений — замечание к данным, а не сигнал о нарушении.
+# Его решает автор: он правит знакомую форму за минуту, а модератор
+# на такой жалобе только тратит время.
+AUTHOR_REASONS = (ReportReason.WRONG_DATA, ReportReason.WRONG_PERSON)
+
+# Сколько уточнение живёт у автора, прежде чем модератор увидит его сам.
+# Неделя — достаточно, чтобы человек открыл почту, и не так долго,
+# чтобы замечание потерялось.
+ESCALATION_AGE = timedelta(days=7)
+
+
+def target_author(obj):
+    """Автор цели: у фото `uploaded_by`, у команды и события `created_by`.
+
+    Поля разные, поэтому правило одно на три модели, а не три копии
+    у вызывающего кода: маршрутизация и письмо автору обязаны понимать
+    «автор» одинаково.
+    """
+    if obj is None:
+        return None
+    author = getattr(obj, "uploaded_by", None)
+    if author is None:
+        author = getattr(obj, "created_by", None)
+    return author
+
+
+def is_author_addressed(report) -> bool:
+    """Адресовано ли уточнение автору, а не модератору.
+
+    Уточнение уходит автору, только если замечание исправимо правкой
+    сведений и есть кому его показать: заявитель вошёл, у цели есть живой
+    автор, и это не сам заявитель. Всё остальное — работа модератора,
+    и такая жалоба должна попасть в очередь сразу.
+    """
+    if report.reason not in AUTHOR_REASONS:
+        return False
+    if report.reporter_id is None:
+        return False
+    author = target_author(report.content_object)
+    if author is None:
+        return False
+    if not author.is_active or author.is_anonymized:
+        return False
+    return author.pk != report.reporter_id
+
+
+def _author_addressed_reports():
+    """Жалобы, которые SQL считает адресованными автору.
+
+    Три `Exists` по типу цели: `Photo.uploaded_by` и `created_by`
+    у команды и события — разные поля, одним фильтром их не выразить.
+    Модели тянутся лениво: импорт на уровне модуля дал бы цикл
+    `moderation` → `catalog`/`photos`, как в `queue.py`.
+
+    Тип цели фильтруется строками, а не `ContentType.objects.get_for_model()`:
+    запрос за строкой добавился бы к каждому списку жалоб.
+    """
+    photo = apps.get_model("photos", "Photo")
+    team = apps.get_model("catalog", "Team")
+    event = apps.get_model("catalog", "Event")
+
+    def author_exists(model, field):
+        """Есть ли у цели живой автор, отличный от заявителя."""
+        qs = model.objects.filter(
+            pk=OuterRef("object_id"),
+            **{f"{field}__isnull": False},
+            **{f"{field}__is_active": True},
+            **{f"{field}__anonymized_at__isnull": True},
+        )
+        return Exists(qs.exclude(**{f"{field}_id": OuterRef("reporter_id")}))
+
+    return Report.objects.filter(
+        reporter__isnull=False,
+        reason__in=AUTHOR_REASONS,
+    ).filter(
+        (
+            Q(content_type__app_label="photos", content_type__model="photo")
+            & author_exists(photo, "uploaded_by")
+        )
+        | (
+            Q(content_type__app_label="catalog", content_type__model="team")
+            & author_exists(team, "created_by")
+        )
+        | (
+            Q(content_type__app_label="catalog", content_type__model="event")
+            & author_exists(event, "created_by")
+        )
+    )
+
+
+def author_addressed_q() -> Q:
+    """SQL-версия `is_author_addressed()` для выборок и эскалации.
+
+    Одна точка правила: `open_reports()` и эскалация берут его отсюда,
+    иначе жалоба была бы скрыта от модератора, но не эскалирована.
+    """
+    return Q(pk__in=_author_addressed_reports().values("pk"))
 
 
 def open_reports(user):
@@ -46,10 +152,18 @@ def open_reports(user):
     Свои жалобы исключаются через `Q(reporter__isnull=True) | ~Q(...)`:
     `exclude(reporter=user)` выбросил бы и анонимные жалобы, потому что
     сравнение с `NULL` не бывает истинным.
+
+    Новое уточнение, адресованное автору, у модератора не показывается:
+    пока автор может исправить данные сам, решение принимать некому.
+    `IN_REVIEW` виден всегда — эскалация уже случилась. Уточнение без
+    автора, от анонима или от самого автора не скрывается: оно сразу
+    у модераторов. Стал автор неактивным — `Exists` перестаёт совпадать,
+    и жалоба появляется в списке сама.
     """
     qs = Report.objects.filter(status__in=OPEN_STATUSES).select_related(
         "content_type", "reporter", "sport"
     )
+    qs = qs.exclude(Q(status=ReportStatus.NEW) & author_addressed_q())
 
     sport_ids = user.moderated_sport_ids()
     if sport_ids is not None:
@@ -62,6 +176,88 @@ def open_reports(user):
     # Свежие сверху: свежая жалоба о нарушении прав не должна ждать неделю,
     # в отличие от очереди черновиков, где старое важнее.
     return qs.order_by("-created_at", "-pk")
+
+
+def escalate_overdue_reports(now=None) -> int:
+    """Отдать модератору уточнения, на которые автор не ответил за неделю.
+
+    Уточнение скрыто от модератора, пока автор может исправить данные сам.
+    Но автор мог не открыть почту или забросить альбом, и замечание
+    не должно потеряться: через `ESCALATION_AGE` жалоба возвращается
+    в очередь сама. Неделя — срок, за который человек успевает прочитать
+    письмо, и не настолько долгий, чтобы ошибка в архиве жила месяцами.
+
+    `save()`, а не `queryset.update()`: `simple_history` пишет запись
+    только на `save()`, и в истории жалобы должен остаться след перевода.
+    Поэтому же `update_fields` перечисляет `updated_at`: `auto_now` сработает
+    лишь для поля из списка, а дата изменения идёт в `lastmod` админки.
+
+    Идемпотентна: второй вызов не находит `NEW` и возвращает 0.
+    """
+    moment = now or timezone.now()
+    overdue = list(
+        Report.objects.filter(
+            status=ReportStatus.NEW,
+            created_at__lt=moment - ESCALATION_AGE,
+        ).filter(author_addressed_q())
+    )
+    for report in overdue:
+        report.status = ReportStatus.IN_REVIEW
+        report.save(update_fields=["status", "updated_at"])
+    return len(overdue)
+
+
+def resolve_author_reports(obj, user) -> int:
+    """Закрыть открытые уточнения по объекту, который только что правили.
+
+    Уточнение сведений — обращение к автору, и его решение — сама правка:
+    замечание больше не висит в очереди, а в истории жалобы остаётся,
+    кто и когда её закрыл. Журнал `ModerationAction` не пишется: это
+    не решение модератора, а следствие изменения объекта, и запись
+    «жалоба решена» от имени автора размыла бы журнал решений.
+
+    Закрываются только открытые уточнения (`wrong_data`, `wrong_person`).
+    Нарушение прав правкой сведений не решается: его по-прежнему разбирает
+    модератор, поэтому `copyright` здесь не трогается.
+
+    Текст честно говорит, кто правил: автор объекта дополнил сведения
+    или исправление пришло от вкладчика либо модератора. Один и тот же
+    текст на все случаи врал бы в истории жалобы.
+
+    `save()`, а не `queryset.update()`: `simple_history` пишет запись
+    только на `save()`, и в истории жалобы должен остаться след закрытия.
+    """
+    content_type = ContentType.objects.get_for_model(obj)
+    reports = Report.objects.filter(
+        content_type=content_type,
+        object_id=obj.pk,
+        status__in=OPEN_STATUSES,
+        reason__in=AUTHOR_REASONS,
+    )
+    author = target_author(obj)
+    if author is not None and getattr(user, "pk", None) == author.pk:
+        resolution = str(_("Автор дополнил сведения"))
+    else:
+        resolution = str(_("Сведения исправлены"))
+
+    now = timezone.now()
+    closed = 0
+    for report in reports:
+        report.status = ReportStatus.RESOLVED
+        report.resolution = resolution
+        report.resolved_by = user
+        report.resolved_at = now
+        report.save(
+            update_fields=[
+                "status",
+                "resolution",
+                "resolved_by",
+                "resolved_at",
+                "updated_at",
+            ]
+        )
+        closed += 1
+    return closed
 
 
 def is_open(report) -> bool:

@@ -8,9 +8,13 @@
 {% block content %}
 <div class="container">
     <header class="page-header">
-        <h1 class="page-header__title">{% trans "Сообщить об ошибке" %}</h1>
+        <h1 class="page-header__title">{{ page_title }}</h1>
         <p class="page-header__lead">
-            {% trans "Расскажите, что указано неверно: модератор проверит и поправит." %}
+            {% if is_correction %}
+                {% trans "Автор увидит замечание и поправит данные." %}
+            {% else %}
+                {% trans "Модератор проверит и примет решение." %}
+            {% endif %}
         </p>
     </header>
 
@@ -33,6 +37,13 @@
             <div class="report-form__field">
                 <label class="form-label" for="{{ form.reason.id_for_label }}">{{ form.reason.label }}</label>
                 {{ form.reason }}
+                <div class="form-text">
+                    {% if is_correction %}
+                        {% trans "Уточнение увидит автор объекта. Если он не ответит, через неделю его увидит модератор." %}
+                    {% else %}
+                        {% trans "Сообщение сразу увидит модератор." %}
+                    {% endif %}
+                </div>
                 {{ form.reason.errors }}
             </div>
 
@@ -57,11 +68,20 @@
                 <a class="btn btn-outline-secondary" href="{{ next_url }}">{% trans "Отмена" %}</a>
             </div>
 
-            <p class="report-form__note">
-                {% trans "Сообщить об ошибке можно без регистрации. Если вы вошли в аккаунт, модератор увидит, от кого сообщение." %}
-                {% trans "Если не вошли - ответить вам мы не сможем: напишите на" %}
-                {{ contact_email }}.
-            </p>
+            {% comment %}
+            Строка про модератора и контактный адрес верна только для
+            обращений, которые уходят модераторам. Уточнение вошедшего
+            получает автор, и «модератор увидит, от кого сообщение» было бы
+            неправдой. Анонимное уточнение тоже уходит модераторам: заявителя
+            без аккаунта автору не адресовать.
+            {% endcomment %}
+            {% if not is_correction or not user.is_authenticated %}
+                <p class="report-form__note">
+                    {% trans "Сообщить об ошибке можно без регистрации. Если вы вошли в аккаунт, модератор увидит, от кого сообщение." %}
+                    {% trans "Если не вошли - ответить вам мы не сможем: напишите на" %}
+                    {{ contact_email }}.
+                </p>
+            {% endif %}
         </form>
     </div>
 </div>

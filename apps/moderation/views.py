@@ -1,5 +1,7 @@
 """Представления модерации: жалоба, очередь черновиков и разбор жалоб."""
 
+import logging
+
 from django.apps import apps
 from django.conf import settings
 from django.contrib import messages
@@ -26,12 +28,15 @@ from apps.moderation.forms import (
     ReportForm,
     ReportResolutionForm,
 )
-from apps.moderation.models import Report
+from apps.moderation.models import Report, ReportReason
+from apps.moderation.tasks import enqueue_report_author_email
 
 # Сутки: повторная жалоба того же пользователя на тот же объект с той же
 # причиной считается случайным дублем. Анонимов не проверяем — их не за что
 # зацепить, лимиты по IP отложены (P2-17).
 DUPLICATE_WINDOW = timezone.timedelta(days=1)
+
+logger = logging.getLogger(__name__)
 
 
 def _safe_next(request, target_obj):
@@ -46,6 +51,19 @@ def _safe_next(request, target_obj):
     ):
         return value
     return target_obj.get_absolute_url()
+
+
+def _reason_from_request(request):
+    """Причина из адреса: неизвестное значение не ошибка, а «неверные данные».
+
+    Опечатка в ссылке не должна давать 400 — то же правило, что у фильтров
+    каталога. Пустой адрес ведёт в уточнение: это самый частый и безопасный
+    вход, а нарушение человек выберет сам.
+    """
+    value = request.POST.get("reason") or request.GET.get("reason", "")
+    if value in ReportReason.values:
+        return value
+    return ReportReason.WRONG_DATA
 
 
 def _is_duplicate(user, target_obj, reason):
@@ -76,6 +94,15 @@ def report_add(request):
     )
     next_url = _safe_next(request, target_obj)
 
+    reason_value = _reason_from_request(request)
+    # Группа причины меняет только тексты страницы: что записать и кому
+    # отправить, решает причина в форме, а не адрес.
+    is_correction = reason_value in (
+        ReportReason.WRONG_DATA,
+        ReportReason.WRONG_PERSON,
+    )
+    page_title = _("Уточнить сведения") if is_correction else _("Сообщить о нарушении")
+
     if request.method == "POST":
         form = ReportForm(request.POST)
         if form.is_valid():
@@ -100,8 +127,22 @@ def report_add(request):
                 reason=reason,
                 comment=form.cleaned_data["comment"],
             )
-            notify_moderators_new_report(report, request=request)
-            messages.success(request, _("Спасибо! Модератор проверит."))
+            if reports.is_author_addressed(report):
+                # Уточнение — обращение к автору: он правит знакомую форму
+                # за минуту, а модератор на таком замечании только тратит
+                # время. Письмо ставится фоном; ошибку почты или брокера
+                # глотаем, как письмо модераторам: жалоба уже записана,
+                # а через неделю её всё равно увидит модератор.
+                try:
+                    enqueue_report_author_email(report)
+                except Exception:  # noqa: BLE001 — жалоба уже записана
+                    logger.exception(
+                        "Письмо автору по жалобе #%s не отправлено", report.pk
+                    )
+                messages.success(request, _("Спасибо! Уточнение отправлено автору."))
+            else:
+                notify_moderators_new_report(report, request=request)
+                messages.success(request, _("Спасибо! Модератор проверит."))
             # Анониму ответить некуда: письмо о решении уходит на адрес
             # аккаунта, а его нет. Адрес подсказываем сразу, пока человек
             # ещё на сайте, — иначе решение останется ему неизвестным.
@@ -120,6 +161,7 @@ def report_add(request):
             initial={
                 "target": target_key(target_obj),
                 "object_id": target_obj.pk,
+                "reason": reason_value,
                 "next": request.GET.get("next", ""),
             }
         )
@@ -129,19 +171,21 @@ def report_add(request):
         "target_obj": target_obj,
         "target_key": target_key(target_obj),
         "next_url": next_url,
+        "is_correction": is_correction,
+        "page_title": page_title,
         # Адрес обращения берётся из настройки, а не пишется в шаблоне:
         # в 5.5 тот же адрес станет контактом оператора ПДн.
         "contact_email": settings.SPORTMEMO_CONTACT_EMAIL,
         "meta": page_meta(
             request,
-            title=_("Сообщить об ошибке"),
+            title=page_title,
             noindex=True,
             nofollow=True,
         ),
         "breadcrumbs": [
             {"url": reverse("core:home"), "label": _("Главная")},
             {"url": target_obj.get_absolute_url(), "label": str(target_obj)},
-            {"label": _("Сообщить об ошибке")},
+            {"label": page_title},
         ],
     }
     return render(request, "moderation/report_form.html", context)
@@ -464,6 +508,11 @@ def reports_list(request):
     # Служебная страница, а не объект архива: 403 честнее 404, как в очереди.
     if not request.user.is_moderator:
         raise PermissionDenied
+
+    # Просроченные уточнения отдаются модератору при открытии списка:
+    # Celery beat в проекте нет, а страницу разбора и так открывают ради
+    # работы. Команда `reports_escalate` нужна, когда её никто не открывает.
+    reports.escalate_overdue_reports()
 
     # Пустая область не значит «жалоб нет»: жалобы без вида спорта видны
     # всем, поэтому список строится всегда, а плашка объясняет остальное.

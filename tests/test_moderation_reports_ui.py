@@ -27,6 +27,7 @@ from apps.moderation.models import (
     ModerationAction,
     ModerationActionType,
     Report,
+    ReportReason,
     ReportStatus,
 )
 from tests.factories import ModeratorFactory, PhotoFactory, UserFactory
@@ -103,6 +104,96 @@ class TestComposition:
         # Свежая жалоба важнее: в отличие от очереди черновиков, где
         # старое ждёт дольше, претензию о правах нельзя откладывать.
         assert ids.index(newer.pk) < ids.index(older.pk)
+
+
+class TestAuthorAddressedHidden:
+    """Новое уточнение живёт у автора, а не в очереди модератора.
+
+    Пока автор может исправить данные сам, решать модератору нечего.
+    Скрывается ровно случай «уточнение вошедшего к живому чужому автору»:
+    всё остальное — аноним, автор без аккаунта, сам автор, другая причина —
+    попадает в список сразу.
+    """
+
+    def test_new_correction_is_hidden(self, client, moderator):
+        author = UserFactory()
+        report = report_for(
+            PhotoFactory(uploaded_by=author),
+            reporter=UserFactory(),
+            reason=ReportReason.WRONG_DATA,
+        )
+        client.force_login(moderator)
+
+        assert report.pk not in card_ids(client.get(reports_url()))
+
+    def test_in_review_correction_is_listed(self, client, moderator):
+        """Эскалация уже случилась — модератор должен видеть жалобу."""
+        author = UserFactory()
+        report = report_for(
+            PhotoFactory(uploaded_by=author),
+            reporter=UserFactory(),
+            reason=ReportReason.WRONG_DATA,
+            status=ReportStatus.IN_REVIEW,
+        )
+        client.force_login(moderator)
+
+        assert report.pk in card_ids(client.get(reports_url()))
+
+    def test_correction_without_author_is_listed(self, client, moderator):
+        report = report_for(
+            PhotoFactory(uploaded_by=None),
+            reporter=UserFactory(),
+            reason=ReportReason.WRONG_DATA,
+        )
+        client.force_login(moderator)
+
+        assert report.pk in card_ids(client.get(reports_url()))
+
+    def test_anonymous_correction_is_listed(self, client, moderator):
+        report = report_for(
+            PhotoFactory(), reporter=None, reason=ReportReason.WRONG_DATA
+        )
+        client.force_login(moderator)
+
+        assert report.pk in card_ids(client.get(reports_url()))
+
+    def test_correction_from_author_is_listed(self, client, moderator):
+        author = UserFactory()
+        report = report_for(
+            PhotoFactory(uploaded_by=author),
+            reporter=author,
+            reason=ReportReason.WRONG_DATA,
+        )
+        client.force_login(moderator)
+
+        assert report.pk in card_ids(client.get(reports_url()))
+
+    def test_violation_is_listed(self, client, moderator):
+        report = report_for(
+            PhotoFactory(),
+            reporter=UserFactory(),
+            reason=ReportReason.COPYRIGHT,
+        )
+        client.force_login(moderator)
+
+        assert report.pk in card_ids(client.get(reports_url()))
+
+    def test_author_became_inactive_report_appears(self, client, moderator):
+        """Автор ушёл — правило само возвращает жалобу модератору."""
+        author = UserFactory()
+        report = report_for(
+            PhotoFactory(uploaded_by=author),
+            reporter=UserFactory(),
+            reason=ReportReason.WRONG_DATA,
+        )
+        client.force_login(moderator)
+
+        assert report.pk not in card_ids(client.get(reports_url()))
+
+        author.is_active = False
+        author.save(update_fields=["is_active"])
+
+        assert report.pk in card_ids(client.get(reports_url()))
 
 
 class TestSportScope:

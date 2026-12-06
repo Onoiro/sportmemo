@@ -6,11 +6,13 @@
 """
 
 import pytest
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import FieldError
 from django.db.models import Exists, OuterRef
 from django.urls import reverse
 
 from apps.core.models import Status
+from apps.moderation.models import ReportReason, ReportStatus
 from apps.photos.completeness import (
     MISSING_KEYS,
     PEOPLE_KEY,
@@ -30,6 +32,7 @@ from tests.factories import (
     PersonFactory,
     PhotoFactory,
     PhotoPersonFactory,
+    ReportFactory,
     SourceFactory,
     SportFactory,
     TeamFactory,
@@ -614,6 +617,17 @@ def _contribute_url(photo):
     return reverse("photos:photo_contribute", args=[photo.pk])
 
 
+def _correction(photo, reason=ReportReason.WRONG_DATA):
+    """Уточнение к сведениям фото: тип цели и вид спорта — из фото."""
+    return ReportFactory(
+        content_type=ContentType.objects.get_for_model(photo),
+        object_id=photo.pk,
+        sport=photo.sport,
+        reporter=UserFactory(),
+        reason=reason,
+    )
+
+
 class TestPhotoContributePage:
     """Страница дополнения: доступ, отсев полей и сохранение."""
 
@@ -901,6 +915,32 @@ class TestPhotoContributeScenario:
         photo.refresh_from_db()
         assert photo.year == 1994
         assert photo.caption == "Подача"
+
+
+class TestContributeClosesCorrection:
+    """Дополнение сведений снимает уточнение, ради которого пришли."""
+
+    def test_contributor_closes_open_correction(self, client, baseball):
+        photo = _empty_photo(UserFactory(), baseball)
+        report = _correction(photo)
+        client.force_login(UserFactory())
+
+        client.post(_contribute_url(photo), {"caption": "Финал"})
+
+        report.refresh_from_db()
+        assert report.status == ReportStatus.RESOLVED
+        assert report.resolution == "Сведения исправлены"
+
+    def test_copyright_report_stays_open(self, client, baseball):
+        """Нарушение прав вкладом в сведения не решается."""
+        photo = _empty_photo(UserFactory(), baseball)
+        report = _correction(photo, reason=ReportReason.COPYRIGHT)
+        client.force_login(UserFactory())
+
+        client.post(_contribute_url(photo), {"caption": "Финал"})
+
+        report.refresh_from_db()
+        assert report.status == ReportStatus.NEW
 
 
 class TestContributePeople:

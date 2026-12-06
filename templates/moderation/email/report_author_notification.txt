@@ -1,0 +1,13 @@
+{% load i18n %}{% trans "Уточнение сведений в архиве SportMemo" %}
+
+{% trans "Объект" %}: {{ target }}
+{% trans "Страница объекта" %}: {{ target_url }}
+{% trans "Причина" %}: {{ reason }}
+{% if report.comment %}{% trans "Пояснение" %}: {{ report.comment }}
+{% endif %}
+{% trans "Исправить сведения" %}: {{ edit_url }}
+
+{% trans "Уточнение отправил" %}: {{ report.reporter }}
+
+{% trans "Если всё указано верно, ничего делать не нужно: через неделю уточнение увидит модератор." %}
+{% trans "Если остались вопросы, напишите на" %} {{ contact_email }}.

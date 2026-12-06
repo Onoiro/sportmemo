@@ -246,8 +246,14 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.46.0; development branch `master`; 2168 tests passing on Python 3.12
-  and 3.13 (`make test`); linter clean (`make lint`). Version 0.46.0 (sub-stage 6.4)
+- Version: 0.47.0; development branch `master`; 2245 tests passing on Python 3.12
+  and 3.13 (`make test`); linter clean (`make lint`). Version 0.47.0 (sub-stage 6.5)
+  sends a data correction to the author: "Add details" and "Report a violation"
+  are now two links, the author gets an email and fixes the data in the familiar
+  form, and a moderator sees the note after seven days if the author did not
+  answer. The rules live in `apps/moderation/reports.py`; escalation starts on
+  opening `/moderation/reports/` and from the `reports_escalate` command.
+  Version 0.46.0 (sub-stage 6.4)
   puts the photo actions on the photo page: "Edit" for the author and a moderator of
   the sport area, "Send for review" for a rejected processed photo, "Share" for
   a public photo, and "Use as caption" under a published comment. Version 0.45.0
@@ -383,8 +389,11 @@ constructor". Legal pages and SMTP are stage 5.
   "What is missing" block (including "People on the photo"), gallery cards carry
   a "Help identify" badge, and `/photos/identify/` collects incomplete photos with
   a team filter; the incompleteness rule lives in `completeness.py`, and the
-  `has_people` annotation comes from `with_people_flag()`. Next is 6.4 (actions on
-  the photo page).
+  `has_people` annotation comes from `with_people_flag()`. Sub-stage 6.4 (0.46.0)
+  is closed: actions on the photo page. Sub-stage 6.5 (0.47.0) is closed: a data
+  correction goes to the author, not to a moderator; after seven days it escalates
+  when `/moderation/reports/` is opened and from the `reports_escalate` command;
+  editing or completing an object closes the correction. Next is 6.6 (emails).
 - Baseball theme, step 4A (0.38.0): the seam divider is cut from a real photo of
   a baseball (14 px) and the home page is denser, so the tiles stay on the first
   screen. The seam was later removed from markup (2026-12-04), see below.
@@ -517,6 +526,12 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   the sport area, "Send for review" for a rejected processed photo, "Share" for a public photo
   and "Use as caption" under a published comment. Moderation buttons are still absent here:
   the decision lives in the queue.
+- Feedback on photo, team and event pages (6.5) is two links: "Add details"
+  (`?reason=wrong_data`) and "Report a violation" (`?reason=copyright`). Both lead to
+  `/reports/add/` and pass `target`, `object_id`, `reason` and `next`. A signed-in person's
+  correction goes to the author by email, a violation goes to moderators at once; the report
+  page changes its title, lead and breadcrumb by the reason group. A person page has no links:
+  it is not in the report target allowlist.
 - Public queries: `SoftDeleteQuerySet.published()` (filters by `status=Status.PUBLISHED`).
   The `.visible()` method was **removed** in 3.1: after decision 2.1 it filtered nothing, and
   an empty wrapper would lie to the reader. Shared entry points live in
@@ -1708,3 +1723,32 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   stay in the htmx response after a comment is sent, so the context computes it and not only
   `photo_detail`.
 
+- **A data correction (`wrong_data` / `wrong_person`) goes to the author, not to a
+  moderator**, when the reporter is signed in, the target has an active non-anonymized
+  author, and that author is not the reporter. Otherwise the report goes to moderators at
+  once. This is a message to the person who can fix the data in a minute, not a signal of
+  a violation.
+- **`is_author_addressed()` and `author_addressed_q()` in `apps/moderation/reports.py` are
+  the single point of the rule.** The Python version serves routing of one object, the SQL
+  version serves `open_reports()` and escalation; a mandatory test keeps them in agreement.
+  `open_reports()` hides new author-addressed corrections until escalation; `IN_REVIEW` is
+  always shown, and a correction without a live author appears in the list by itself.
+- **`escalate_overdue_reports()` moves `NEW` → `IN_REVIEW` after seven days**
+  (`ESCALATION_AGE`). There are two entry points: opening `/moderation/reports/` (lazy
+  escalation) and the `manage.py reports_escalate` command for cron/systemd. The project has
+  no Celery beat, so we do not add a second infrastructure. The move uses `save()`, not
+  `update()`, because the `Report` history must keep the trace.
+- **`resolve_author_reports()` closes open corrections when an object is edited or
+  completed** (`photo_edit`, `photo_contribute`, `team_update`, `event_update`). It does not
+  write `ModerationAction`: this is not a moderator decision but a result of the edit. The
+  resolution text names honestly who edited: "Author added details" or "Details were fixed".
+  `copyright` is not closed — fixing data does not resolve a rights violation.
+- **There are two feedback links: "Add details" (`wrong_data`) and "Report a violation"
+  (`copyright`).** `wrong_person` stays a choice in the correction form: a person page is
+  not in the report targets, and a third link on every photo would be noise. `report_add`
+  reads `reason` from GET and ignores an unknown value — a typo in a link must not give 400.
+- **The email to the author about a correction is queued by
+  `enqueue_report_author_email()`** after the reporter email pattern. An SMTP error does not
+  cancel the report: it is already saved, and in a week a moderator will see it.
+  `enqueue_report_author_email()` is called directly, without `transaction.on_commit`:
+  `report_add` does not hold a row lock.

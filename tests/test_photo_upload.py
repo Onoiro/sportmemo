@@ -4,6 +4,7 @@ import io
 from datetime import timedelta
 
 import pytest
+from django.contrib.contenttypes.models import ContentType
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.utils import timezone
@@ -12,6 +13,7 @@ from PIL import Image
 from apps.catalog.models import Event, Team
 from apps.core.models import Status
 from apps.core.shortcuts import PHOTO_PAGE_SIZE, default_sport, visible_photos
+from apps.moderation.models import ReportStatus
 from apps.photos import services
 from apps.photos.forms import PhotoDetailsForm, PhotoFileForm
 from apps.photos.models import Photo, ProcessingStatus, Source, SourceOrigin
@@ -21,7 +23,7 @@ from apps.photos.processing import (
     MIN_SIDE_PX,
     PHASH_HEX_LENGTH,
 )
-from tests.factories import PhotoFactory, TeamFactory
+from tests.factories import PhotoFactory, ReportFactory, TeamFactory, UserFactory
 from tests.utils import make_image_file, make_upload
 
 
@@ -1156,6 +1158,23 @@ class TestPhotoEditView:
         photo.refresh_from_db()
         assert photo.status == Status.PUBLISHED
         assert photo.caption == "Уточнение"
+
+    def test_author_edit_closes_correction(self, client, user, baseball):
+        """Правка сведений закрывает уточнение, к которому она относилась."""
+        photo = _draft(user, baseball, status=Status.PUBLISHED)
+        report = ReportFactory(
+            content_type=ContentType.objects.get_for_model(photo),
+            object_id=photo.pk,
+            sport=photo.sport,
+            reporter=UserFactory(),
+        )
+        client.force_login(user)
+
+        client.post(self._edit_url(photo), {"caption": "Исправлено"})
+
+        report.refresh_from_db()
+        assert report.status == ReportStatus.RESOLVED
+        assert report.resolution == "Автор дополнил сведения"
 
     def test_created_team_name_is_prefilled(self, client, user, baseball):
         """Возврат из формы команды подставляет название, а не теряет его."""

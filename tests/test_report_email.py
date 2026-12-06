@@ -19,16 +19,24 @@ from django.contrib.contenttypes.models import ContentType
 from django.core import mail
 from django.core.management import call_command
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.emails import notify_moderators, send_user_email
 from apps.moderation import services
+from apps.moderation.emails import notify_author_report
 from apps.moderation.models import (
     ModerationAction,
     ModerationActionType,
     Report,
     ReportStatus,
 )
-from tests.factories import ModeratorFactory, PhotoFactory, UserFactory
+from tests.factories import (
+    EventFactory,
+    ModeratorFactory,
+    PhotoFactory,
+    TeamFactory,
+    UserFactory,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -66,6 +74,76 @@ def grant_report_permissions(user):
     )
     user.user_permissions.add(*permissions)
     return user
+
+
+class TestAuthorNotification:
+    """Письмо автору уточнения: адресат, ссылка на правку и срок."""
+
+    def test_letter_goes_to_author(self, user, other_user, photo):
+        report = report_for(photo, reporter=other_user, reason="wrong_data")
+
+        assert notify_author_report(report) == 1
+
+        assert mail.outbox[0].to == [user.email]
+        body = mail.outbox[0].body
+        assert str(photo) in body
+        assert "неверные данные" in body
+        assert reverse("photos:photo_edit", args=[photo.pk]) in body
+        assert "через неделю" in body
+
+    def test_subject_names_the_target(self, user, other_user, photo):
+        report = report_for(photo, reporter=other_user, reason="wrong_data")
+
+        notify_author_report(report)
+
+        assert str(photo) in mail.outbox[0].subject
+
+    def test_inactive_author_gets_nothing(self, other_user):
+        author = UserFactory(is_active=False)
+        photo = PhotoFactory(uploaded_by=author)
+        report = report_for(photo, reporter=other_user, reason="wrong_data")
+
+        assert notify_author_report(report) == 0
+        assert mail.outbox == []
+
+    def test_anonymized_author_gets_nothing(self, other_user):
+        author = UserFactory(anonymized_at=timezone.now())
+        photo = PhotoFactory(uploaded_by=author)
+        report = report_for(photo, reporter=other_user, reason="wrong_data")
+
+        assert notify_author_report(report) == 0
+        assert mail.outbox == []
+
+    def test_self_report_gets_nothing(self, user, photo):
+        """Страховка: маршрутизация такой жалобы автору не отдаст."""
+        report = report_for(photo, reporter=user, reason="wrong_data")
+
+        assert notify_author_report(report) == 0
+        assert mail.outbox == []
+
+    def test_team_letter_links_to_team_edit(self, user, other_user):
+        team = TeamFactory(created_by=user)
+        report = report_for(team, reporter=other_user, reason="wrong_data")
+
+        notify_author_report(report)
+
+        assert reverse("catalog:team_update", args=[team.slug]) in mail.outbox[0].body
+
+    def test_event_letter_links_to_event_edit(self, user, other_user):
+        event = EventFactory(created_by=user)
+        report = report_for(event, reporter=other_user, reason="wrong_data")
+
+        notify_author_report(report)
+
+        assert reverse("catalog:event_update", args=[event.slug]) in mail.outbox[0].body
+
+    def test_missing_target_gets_nothing(self, other_user):
+        report = report_for(
+            PhotoFactory(), reporter=other_user, reason="wrong_data", object_id=999999
+        )
+
+        assert notify_author_report(report) == 0
+        assert mail.outbox == []
 
 
 class TestServiceDecisionEmail:

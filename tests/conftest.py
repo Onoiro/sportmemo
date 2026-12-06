@@ -1,6 +1,7 @@
 """Общие фикстуры тестов SportMemo."""
 
 import pytest
+from django.utils import translation
 
 from apps.accounts.models import User, UserRole
 from apps.catalog.models import Event, Person, Team
@@ -44,6 +45,19 @@ def cleared_cache():
     cache.clear()
     yield
     cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def default_language():
+    """Сбросить язык после теста.
+
+    `LocaleMiddleware` активирует язык запроса и не возвращает прежний:
+    запрос с `Accept-Language: en` оставляет английский в потоке, и
+    следующий тест в том же процессе xdist проверяет переводы вместо
+    русских строк. Сброс возвращает исходное состояние проекта.
+    """
+    yield
+    translation.deactivate()
 
 
 @pytest.fixture(autouse=True)

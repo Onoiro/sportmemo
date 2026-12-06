@@ -2159,8 +2159,17 @@ html[data-bs-theme="dark"] {
 /* --- Жалоба на ошибку --- */
 
 .report-link {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
     margin: 1.5rem 0 0;
     font-size: 0.9375rem;
+}
+
+.report-link__item {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: center;
 }
 
 .report-shell {

@@ -34,6 +34,7 @@ from apps.core.shortcuts import (
     visible_photos,
     with_people_flag,
 )
+from apps.moderation.reports import resolve_author_reports
 from apps.moderation.services import initial_status_for
 
 TEAM_PAGE_SIZE = 24
@@ -549,6 +550,9 @@ def team_update(request, slug):
         form = TeamForm(request.POST, request.FILES, instance=team, sport=team.sport)
         if form.is_valid():
             form.save()
+            # Уточнение к сведениям решается правкой: иначе оно осталось бы
+            # висеть в очереди после исправления.
+            resolve_author_reports(team, request.user)
             messages.success(request, _("Изменения сохранены."))
             return redirect(team.get_absolute_url())
     else:
@@ -686,6 +690,7 @@ def event_update(request, slug):
         form = EventForm(request.POST, instance=event, sport=event.sport)
         if form.is_valid():
             form.save()
+            resolve_author_reports(event, request.user)
             messages.success(request, _("Изменения сохранены."))
             return redirect(event.get_absolute_url())
     else:

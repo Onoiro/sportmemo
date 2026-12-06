@@ -277,14 +277,14 @@ qs = qs.exclude(Q(status=ReportStatus.NEW) & author_addressed_q())
 
 ## 3. Шаги
 
-### 1. [ ] Ветка
+### 1. [x] Ветка
 
 - Навыки: koda-coder.
 - Файлы: —
 - Содержание: `git switch -c feature/author-corrections` от `master`.
 - Критерий: ветка создана, `git status` чист, версия 0.46.1.
 
-### 2. [ ] Две ссылки и причина из адреса
+### 2. [x] Две ссылки и причина из адреса
 
 - Навыки: koda-coder.
 - Файлы: `templates/partials/report_link.html`,
@@ -306,7 +306,7 @@ qs = qs.exclude(Q(status=ReportStatus.NEW) & author_addressed_q())
   человека ссылок нет»; «`?reason=copyright` выбирает нарушение»;
   «неизвестный `reason` не ломает страницу»; старые проверки обновлены.
 
-### 3. [ ] Правило маршрутизации
+### 3. [x] Правило маршрутизации
 
 - Навыки: koda-coder.
 - Файлы: `apps/moderation/reports.py`,
@@ -324,7 +324,7 @@ qs = qs.exclude(Q(status=ReportStatus.NEW) & author_addressed_q())
   «причина `copyright` — False»; «`wrong_person` — True»; SQL-выборка
   совпадает с Python-правилом.
 
-### 4. [ ] Маршрутизация при создании и письмо автору
+### 4. [x] Маршрутизация при создании и письмо автору
 
 - Навыки: koda-coder.
 - Файлы: `apps/moderation/views.py`, `apps/moderation/emails.py`,
@@ -344,7 +344,7 @@ qs = qs.exclude(Q(status=ReportStatus.NEW) & author_addressed_q())
   пояснение, ссылку на правку и срок»; «сбой SMTP не отменяет жалобу»;
   «письмо автору не уходит неактивному и анонимизированному».
 
-### 5. [ ] Скрытие уточнений от модераторов
+### 5. [x] Скрытие уточнений от модераторов
 
 - Навыки: koda-coder.
 - Файлы: `apps/moderation/reports.py`,
@@ -356,7 +356,7 @@ qs = qs.exclude(Q(status=ReportStatus.NEW) & author_addressed_q())
   «после эскалации — в списке»; «автор стал неактивным — жалоба появилась»;
   «счётчик запросов списка не вырос от числа жалоб».
 
-### 6. [ ] Эскалация через 7 дней
+### 6. [x] Эскалация через 7 дней
 
 - Навыки: koda-coder.
 - Файлы: `apps/moderation/reports.py`, `apps/moderation/views.py`,
@@ -374,7 +374,7 @@ qs = qs.exclude(Q(status=ReportStatus.NEW) & author_addressed_q())
   «открытие страницы эскалирует и показывает жалобу»; «команда печатает
   число»; история `Report` выросла на запись.
 
-### 7. [ ] Закрытие уточнений при правке
+### 7. [x] Закрытие уточнений при правке
 
 - Навыки: koda-coder.
 - Файлы: `apps/moderation/reports.py`, `apps/photos/views.py`,
@@ -394,7 +394,7 @@ qs = qs.exclude(Q(status=ReportStatus.NEW) & author_addressed_q())
   «правка команды и события закрывает своё уточнение»; «история жалобы
   выросла»; «журнал `ModerationAction` пуст».
 
-### 8. [ ] Тексты страницы жалобы
+### 8. [x] Тексты страницы жалобы
 
 - Навыки: koda-coder.
 - Файлы: `templates/moderation/report_form.html`,
@@ -406,7 +406,7 @@ qs = qs.exclude(Q(status=ReportStatus.NEW) & author_addressed_q())
   «нарушение: „Сообщить о нарушении“ и строка про модератора»;
   «аноним видит контактный адрес».
 
-### 9. [ ] Локализация
+### 9. [x] Локализация
 
 - Навыки: koda-coder.
 - Файлы: `locale/ru/LC_MESSAGES/django.po`,
@@ -419,7 +419,7 @@ qs = qs.exclude(Q(status=ReportStatus.NEW) & author_addressed_q())
 - Критерий: `fuzzy`-блоков нет, пустых английских `msgstr` нет,
   `make lint` чист.
 
-### 10. [ ] Документация, бэклог, версия
+### 10. [x] Документация, бэклог, версия
 
 - Навыки: koda-coder, semver-checker.
 - Файлы: `KODA.md`, `AGENTS.md`, `.koda/backlog.md`,
@@ -456,7 +456,7 @@ qs = qs.exclude(Q(status=ReportStatus.NEW) & author_addressed_q())
 - Критерий: правила в обоих файлах совпадают по смыслу; `git status` чист;
   `uv.lock` синхронизирован; план, бэклог и мастер-план обновлены.
 
-### 11. [ ] Слияние в `master`
+### 11. [x] Слияние в `master`
 
 - Навыки: koda-coder.
 - Файлы: —

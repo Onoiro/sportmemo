@@ -30,6 +30,7 @@ from apps.core.shortcuts import (
     visible_photos,
     with_people_flag,
 )
+from apps.moderation.reports import resolve_author_reports
 from apps.moderation.services import initial_status_for
 from apps.photos import cabinet, people, services, share
 from apps.photos.completeness import missing_items
@@ -344,6 +345,9 @@ def photo_edit(request, pk):
         form = PhotoDetailsForm(request.POST, instance=photo, user=request.user)
         if form.is_valid():
             form.save()
+            # Уточнение к сведениям решается самой правкой: жалоба не должна
+            # висеть в очереди после того, как данные исправлены.
+            resolve_author_reports(photo, request.user)
             if photo.status == Status.PUBLISHED:
                 messages.success(
                     request,
@@ -499,6 +503,9 @@ def photo_contribute(request, pk):
             # право проверяется заново, иначе вклад лёг бы в закрытое фото.
             form.instance = _get_contributable_photo_or_404(request, pk)
             form.save()
+            # Вклад закрывает уточнение так же, как правка автора: замечание
+            # к сведениям больше не актуально.
+            resolve_author_reports(form.instance, request.user)
             messages.success(request, _("Спасибо! Сведения дополнены."))
             return redirect("photos:photo_detail", pk=photo.pk)
     else:

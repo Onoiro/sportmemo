@@ -6,13 +6,16 @@
 """
 
 import pytest
+from django.contrib.contenttypes.models import ContentType
 from django.core import mail
 from django.urls import reverse
 
 from apps.catalog.forms import MAX_DESCRIPTION_LENGTH, MIN_FOUNDED_YEAR, EventForm
 from apps.catalog.models import Event
 from apps.core.models import Status
+from apps.moderation.models import ReportStatus
 from apps.photos.models import Photo
+from tests.factories import ReportFactory, UserFactory
 from tests.utils import make_image_file
 
 pytestmark = pytest.mark.django_db
@@ -399,6 +402,22 @@ class TestEventUpdate:
         html = client.get(update_url(event)).content.decode()
 
         assert 'content="noindex, nofollow"' in html
+
+    def test_editing_closes_correction(self, client, event):
+        """Правка события снимает уточнение к его сведениям."""
+        report = ReportFactory(
+            content_type=ContentType.objects.get_for_model(event),
+            object_id=event.pk,
+            sport=event.sport,
+            reporter=UserFactory(),
+        )
+        log_in(client, event.created_by)
+
+        client.post(update_url(event), form_data(city="Тверь"))
+
+        report.refresh_from_db()
+        assert report.status == ReportStatus.RESOLVED
+        assert report.resolution == "Автор дополнил сведения"
 
 
 class TestMyEvents:
