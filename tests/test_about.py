@@ -12,6 +12,8 @@ import re
 import pytest
 from django.urls import reverse
 
+from tests.utils import without_language_switcher
+
 pytestmark = pytest.mark.django_db
 
 ABOUT_URL = reverse("core:about")
@@ -67,6 +69,13 @@ class TestAboutPage:
 
         assert sentence in html
 
+    def test_expenses_are_a_separate_sentence(self, client):
+        """Двоеточие читалось как продолжение списка, нужна точка."""
+        html = html_of(client.get(ABOUT_URL))
+
+        assert "на свои личные средства. Сервер" in html
+        assert "на свои личные средства: сервер" not in html
+
     def test_page_is_indexable(self, client):
         html = html_of(client.get(ABOUT_URL))
 
@@ -89,6 +98,17 @@ class TestDonateButton:
         assert f'href="{DONATE_URL}"' in html
         assert 'target="_blank"' in html
         assert 'rel="noopener"' in html
+
+
+class TestLocalization:
+    def test_english_about_has_no_russian_text(self, client):
+        html = client.get(ABOUT_URL, headers={"accept-language": "en"}).content.decode()
+        html = without_language_switcher(html)
+
+        assert "Who and why" in html
+        assert "How to help" in html
+        assert "Andrey Bogatyrev" in html
+        assert not any("а" <= char <= "я" for char in html)
 
 
 class TestAboutLinks:

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 23:00+0300\n"
+"POT-Creation-Date: 2026-12-06 06:34+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3261,30 +3261,115 @@ msgstr "Log in and write"
 msgid "Кто и зачем"
 msgstr "Who and why"
 
-#: templates/core/about.html:43
+#: templates/core/about.html:19
+msgid ""
+"SportMemo - публичный архив спортивных фотографий. На старте - бейсбол в "
+"России: профессиональные и любительские, юношеские и ветеранские команды, "
+"турниры, тренировки и люди, которые в них играли."
+msgstr ""
+"SportMemo is a public archive of sports photos. It starts with baseball in "
+"Russia: professional and amateur, youth and veteran teams, tournaments, "
+"training sessions, and the people who played in them."
+
+#: templates/core/about.html:22
+msgid ""
+"Проект делает Андрей Богатырёв - бывший профессиональный бейсболист. У него "
+"самого есть бумажный архив: отпечатки, сканы, газетные вырезки. Эти снимки "
+"годами лежат в альбомах, не находятся в интернете и часто теряются вместе с "
+"альбомом."
+msgstr ""
+"The project is run by Andrey Bogatyrev, a former professional baseball "
+"player. He has a paper archive of his own: prints, scans, and newspaper "
+"clippings. These photos have been lying in albums for years. They are not on "
+"the internet, and they are often lost together with the album."
+
+#: templates/core/about.html:25
+msgid ""
+"SportMemo собирает такие архивы в одном месте. Главное здесь - не картинки "
+"сами по себе, а подписи: кто на фото, какая команда, событие и год. Снимок с "
+"подписью становится частью истории спорта, а без неё остаётся просто старой "
+"фотографией."
+msgstr ""
+"SportMemo collects such archives in one place. The main thing here is not "
+"the pictures themselves but the captions: who is in the photo, which team, "
+"which event, and which year. A photo with a caption becomes part of sports "
+"history. Without a caption, it stays just an old photo."
+
+#: templates/core/about.html:28
+#, python-format
+msgid ""
+"Что публикуем и чего не публикуем - на странице <a "
+"href=\"%(rules_url)s\">«Правила сервиса»</a>."
+msgstr ""
+"What we publish and what we do not publish is on the <a "
+"href=\"%(rules_url)s\">Service rules</a> page."
+
+#: templates/core/about.html:34
 msgid "Как помочь"
 msgstr "How to help"
 
-#: templates/core/about.html:46
+#: templates/core/about.html:37
 msgid "Материалами и временем"
 msgstr "With materials and time"
 
-#: templates/core/about.html:55 templates/core/home.html:133
+#: templates/core/about.html:38
+msgid ""
+"Присылайте свои архивы: сканы и пересъёмки старых снимков. Уточняйте имена, "
+"команды и годы под фотографиями. Если узнали человека на снимке - напишите "
+"об этом. Помогайте с модерацией: проверять черновики и отвечать на сообщения "
+"об ошибках можно с телефона."
+msgstr ""
+"Send your archives: scans and re-photographs of old pictures. Add names, "
+"teams, and years under the photos. If you recognize a person in a photo, "
+"write about it. Help with moderation: you can check drafts and answer error "
+"reports from a phone."
+
+#: templates/core/about.html:43 templates/core/home.html:133
 #: templates/partials/navbar.html:30 templates/photos/my_photos.html:162
 msgid "Загрузить фото"
 msgstr "Upload a photo"
 
-#: templates/core/about.html:59
+#: templates/core/about.html:47
 msgid "Написать на info@"
 msgstr "Write to info@"
 
-#: templates/core/about.html:63
+#: templates/core/about.html:51
 msgid "Финансово"
 msgstr "Financially"
 
-#: templates/core/about.html:73
+#: templates/core/about.html:52
+msgid ""
+"SportMemo - некоммерческий проект. Разработкой и поддержкой проекта я "
+"занимаюсь на свои личные средства. Сервер, домен, хранилище фотографий и "
+"почту оплачиваю сам. Если хотите помочь с этими расходами - можно сделать "
+"добровольный взнос любой суммы."
+msgstr ""
+"SportMemo is a non-profit project. I pay for the development and support "
+"from my own money. I pay for the server, the domain, photo storage, and "
+"email myself. If you want to help with these costs, you can make a "
+"voluntary donation of any amount."
+
+#: templates/core/about.html:59
 msgid "Поддержать проект"
 msgstr "Support the project"
+
+#: templates/core/about.html:64
+msgid ""
+"Взнос добровольный и не подлежит возврату. Он не влияет на модерацию и не "
+"даёт прав на фотографии. Проект ведёт один человек."
+msgstr ""
+"The donation is voluntary and cannot be refunded. It does not affect "
+"moderation and does not give any rights to the photos. One person runs the "
+"project."
+
+#: templates/core/about.html:67
+#, python-format
+msgid ""
+"Если хотите, чтобы вас упомянули, - напишите на <a href=\"mailto:"
+"%(contact_email)s\">%(contact_email)s</a>."
+msgstr ""
+"If you want to be mentioned, write to <a href=\"mailto:"
+"%(contact_email)s\">%(contact_email)s</a>."
 
 #: templates/core/home.html:55
 msgid "Бейсбольный стадион МГУ в Москве вечером"
