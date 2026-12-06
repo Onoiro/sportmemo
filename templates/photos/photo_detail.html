@@ -38,6 +38,42 @@
 
             {% include "partials/moderation_notice.html" with obj=photo %}
 
+            {% if photo.moderation_reason and not photo.is_published %}
+                {% comment %}
+                Причина последнего решения модератора. У отклонённого фото
+                это единственное объяснение, и автор должен прочитать его
+                здесь же, а не искать в кабинете.
+                {% endcomment %}
+                <p class="photo-detail__reason">{{ photo.moderation_reason }}</p>
+            {% endif %}
+
+            {% if can_edit %}
+                {% comment %}
+                Действия относятся к снимку, а не к его сведениям, поэтому
+                стоят в шапке. Повторная отправка — форма, а не ссылка:
+                она меняет статус. `next` возвращает на эту же страницу.
+                {% endcomment %}
+                <div class="photo-detail__actions">
+                    <a class="btn btn-outline-secondary btn-sm"
+                       href="{% url 'photos:photo_edit' photo.pk %}">
+                        <i class="bi bi-pencil" aria-hidden="true"></i>
+                        {% trans "Редактировать" %}
+                    </a>
+                    {% if can_resubmit %}
+                        <form class="photo-detail__actions-form" method="post"
+                              action="{% url 'photos:photo_resubmit' photo.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="next"
+                                   value="{{ request.get_full_path }}">
+                            <button class="btn btn-primary btn-sm" type="submit">
+                                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                                {% trans "Отправить на проверку" %}
+                            </button>
+                        </form>
+                    {% endif %}
+                </div>
+            {% endif %}
+
             <dl class="photo-detail__facts">
                 {% if photo.year %}
                     <dt>{% trans "Год" %}</dt>
@@ -76,6 +112,8 @@
                 <dt>{% trans "Просмотров" %}</dt>
                 <dd>{{ photo.views_count }}</dd>
             </dl>
+
+            {% include "photos/partials/share.html" %}
 
             {% include "photos/partials/missing.html" %}
 

@@ -241,8 +241,13 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.44.1; development branch `master`; 2104 tests passing on Python 3.12
-  and 3.13 (`make test`); linter clean (`make lint`). Version 0.44.1 adds a note under
+- Version: 0.46.0; development branch `master`; 2168 tests passing on Python 3.12
+  and 3.13 (`make test`); linter clean (`make lint`). Version 0.46.0 (sub-stage 6.4)
+  puts the photo actions on the photo page: "Edit" for the author and a moderator of
+  the sport area, "Send for review" for a rejected processed photo, "Share" for
+  a public photo, and "Use as caption" under a published comment. Version 0.45.0
+  adds the "About" page with a request to support the project, and 0.45.1 translates
+  it to English. Version 0.44.1 adds a note under
   the people list: a moderator publishes a person draft, and a moderator does not
   publish their own draft — another moderator checks it. Version 0.44.0 (sub-stage 6.3)
   shows what an incomplete photo is missing, puts a "Help identify" badge on gallery
@@ -503,6 +508,10 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   photo page the "What is missing" block lists empty details and people (public photos only),
   and the "Add details" link sits inside the block and only with the right. In a gallery card
   the "Help identify" badge means "no tagged people".
+- The photo page (6.4) holds the actions of a photo: "Edit" for the author and a moderator of
+  the sport area, "Send for review" for a rejected processed photo, "Share" for a public photo
+  and "Use as caption" under a published comment. Moderation buttons are still absent here:
+  the decision lives in the queue.
 - Public queries: `SoftDeleteQuerySet.published()` (filters by `status=Status.PUBLISHED`).
   The `.visible()` method was **removed** in 3.1: after decision 2.1 it filtered nothing, and
   an empty wrapper would lie to the reader. Shared entry points live in
@@ -1665,4 +1674,24 @@ chosen automatically. The DNS zone and its gotchas are in the README section
 - **Physical deletion in the admin is forbidden** (`has_delete_permission()` returns
   `False`). Before, trying to delete a user with a comment crashed on `ProtectedError`; the
   ban removes both the crash and the temptation.
+- **The "Edit" button on the photo page follows `can_edit_photo`; the template has no separate
+  check.** The view computes the right and passes a ready flag: a second check in markup would
+  drift from the service.
+- **Resending a rejected photo is `resubmit_photo()` in `apps/photos/services.py`.** Only
+  `rejected → draft` for a processed photo: a broken file will not be fixed by another review.
+  The function clears `moderation_reason` and `moderated_*`, queues the moderator email via
+  `transaction.on_commit`, and does not write `ModerationAction` — this is the author's action,
+  not a moderator's decision; the history keeps the trace.
+- **Share links are built by `apps/photos/share.py`, the template prints them ready.** Public
+  photos only, absolute URL, `nofollow noopener`; Cyrillic goes through `quote(..., safe="")`,
+  otherwise the URL breaks.
+- **A comment becomes the caption through `?from_comment=<id>#caption`, only for an empty
+  caption and only for the author/moderator.** A foreign, hidden or draft comment is ignored:
+  unpublished text must not leak into a public caption. The rule lives in `caption_edit_base()`
+  (`apps/photos/caption.py`) and `_caption_from_comment()`; the anchor sits on the field
+  container (`id="caption"`), the `textarea` carries `id_caption`.
+- **`caption_edit_base` in `comments_context` imports `photos` lazily and only for a photo
+  target.** Comments must not pull photos at module level (app cycle), and the button has to
+  stay in the htmx response after a comment is sent, so the context computes it and not only
+  `photo_detail`.
 

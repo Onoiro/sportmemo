@@ -59,6 +59,24 @@ def comments_total(roots):
     return sum(1 + len(root.visible_replies) for root in roots)
 
 
+def _caption_edit_base(request, target_obj):
+    """Адрес правки для кнопки «Использовать в подписи» под комментарием.
+
+    Для команды и события кнопки нет: подпись есть только у фото. Импорт
+    ленивый — `comments` не должен зависеть от `photos` на этапе загрузки
+    приложений, то же правило, что у реестра целей.
+
+    Считается в контексте, а не в представлении страницы: htmx-ответ после
+    отправки комментария перерисовывает блок целиком, и кнопка иначе
+    исчезла бы до перезагрузки.
+    """
+    if target_key(target_obj) != "photo":
+        return ""
+    from apps.photos.caption import caption_edit_base
+
+    return caption_edit_base(request.user, target_obj)
+
+
 def comments_context(request, target_obj, form=None, notice="", next_url=""):
     """Контекст блока комментариев для страницы и для htmx-ответа.
 
@@ -76,6 +94,7 @@ def comments_context(request, target_obj, form=None, notice="", next_url=""):
         "comments_total": comments_total(comments),
         "comment_target": target_obj,
         "comment_target_key": target_key(target_obj),
+        "caption_edit_base": _caption_edit_base(request, target_obj),
         "comment_form": form
         or CommentForm(
             target_obj=target_obj,

@@ -9,7 +9,12 @@
 у правки это `/edit/`, у дополнения — `/contribute/`.
 {% endcomment %}
 {% for field in form %}
-    <div class="photo-details__field">
+    {% comment %}
+    Якорь `#caption` стоит на контейнере, а не на поле: у `textarea`
+    id — `id_caption`, и ссылка «Использовать в подписи» иначе
+    прокручивала бы страницу к пустоте.
+    {% endcomment %}
+    <div class="photo-details__field"{% if field.name == "caption" %} id="caption"{% endif %}>
         <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
         {{ field }}
         {% if field.name == "team_name" %}

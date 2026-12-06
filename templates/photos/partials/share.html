@@ -1,0 +1,22 @@
+{% load i18n %}
+{% if share_links %}
+    {% comment %}
+    Только публичное фото: у черновика ссылка вела бы в 404, а приглашение
+    раскрывало бы невидимый снимок. Новые вкладки не индексируются
+    (`rel="nofollow"`), внешние адреса не получают наш реферер.
+    {% endcomment %}
+    <section class="photo-detail__section photo-detail__share">
+        <h2 class="photo-detail__section-title h5">{% trans "Поделиться" %}</h2>
+        <ul class="share-links">
+            {% for link in share_links %}
+                <li class="share-links__item">
+                    <a class="share-links__link" href="{{ link.url }}"
+                       target="_blank" rel="nofollow noopener">
+                        <i class="bi {{ link.icon }}" aria-hidden="true"></i>
+                        <span>{{ link.title }}</span>
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    </section>
+{% endif %}

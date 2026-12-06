@@ -45,6 +45,13 @@ urlpatterns = [
         views.photo_person_remove,
         name="photo_person_remove",
     ),
+    # Повторная отправка меняет статус, поэтому POST-адрес стоит рядом
+    # с уборкой из кабинета и до общего `photos/<int:pk>/`.
+    path(
+        "photos/<int:pk>/resubmit/",
+        views.photo_resubmit,
+        name="photo_resubmit",
+    ),
     path("photos/<int:pk>/remove/", views.photo_remove, name="photo_remove"),
     path("photos/<int:pk>/restore/", views.photo_restore, name="photo_restore"),
     path("photos/<int:pk>/", views.photo_detail, name="photo_detail"),

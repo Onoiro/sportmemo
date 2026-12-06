@@ -18,10 +18,14 @@ import io
 import logging
 from datetime import timedelta
 
+from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
+from django.db import transaction
 from django.utils import timezone
 from PIL import Image, UnidentifiedImageError
 
+from apps.core.models import Status
+from apps.photos.emails import notify_moderators_resubmitted
 from apps.photos.exif import extract_exif
 from apps.photos.models import Photo, ProcessingStatus
 from apps.photos.processing import (
@@ -118,6 +122,51 @@ def can_remove_person(user, photo) -> bool:
     if can_edit_photo(user, photo):
         return True
     return user.is_trusted and photo.is_public
+
+
+def resubmit_photo(photo, user) -> bool:
+    """Вернуть отклонённое фото в очередь модерации.
+
+    `rejected` был тупиком: причина видна, а действия нет, и человек
+    загружал снимок заново. Повторная отправка переводит фото в `draft`,
+    не создавая второй копии.
+
+    След модерации очищается: объект снова ждёт решения, и старая дата
+    решения врала бы в очереди. История `simple_history` хранит и
+    отклонение, и повторную отправку, поэтому след не теряется. Журнал
+    `ModerationAction` не пишется: это действие автора, а не решение
+    модератора.
+
+    Возвращает `False`, если отправлять нечего: фото удалено, не отклонено
+    или ещё не обработано. Сломанный файл повторная проверка не исправит,
+    автору нужно загрузить другой. Без права — `PermissionDenied`:
+    представление отдаёт 404 раньше, а сервис страхует прямой вызов.
+    """
+    if not can_edit_photo(user, photo):
+        raise PermissionDenied
+    if photo.deleted_at is not None:
+        return False
+    if photo.status != Status.REJECTED:
+        return False
+    if photo.processing_status != ProcessingStatus.PROCESSED:
+        return False
+
+    photo.status = Status.DRAFT
+    photo.moderated_by = None
+    photo.moderated_at = None
+    photo.moderation_reason = ""
+    photo.save(
+        update_fields=[
+            "status",
+            "moderated_by",
+            "moderated_at",
+            "moderation_reason",
+            "updated_at",
+        ]
+    )
+    # Откат транзакции не должен оставить письма о действии, которого нет.
+    transaction.on_commit(lambda: notify_moderators_resubmitted(photo))
+    return True
 
 
 def uploads_today(user) -> int:

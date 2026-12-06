@@ -17,6 +17,20 @@
     </header>
     <p class="comment__text">{{ comment.text|linebreaksbr }}</p>
 
+    {% if caption_edit_base and comment.status == "published" %}
+        {% comment %}
+        Знание из разговора становится подписью. Только у опубликованного
+        комментария: черновик при премодерации не должен попасть в текст
+        снимка, который видит публика. Якорь ведёт к контейнеру поля,
+        у самого `textarea` id — `id_caption`.
+        {% endcomment %}
+        <a class="comment__caption"
+           href="{{ caption_edit_base }}?from_comment={{ comment.pk }}#caption">
+            <i class="bi bi-pencil-square" aria-hidden="true"></i>
+            {% trans "Использовать в подписи" %}
+        </a>
+    {% endif %}
+
     {% if user.is_authenticated and not is_reply %}
         <details class="comment__reply">
             <summary class="comment__reply-summary">

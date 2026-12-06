@@ -4,6 +4,7 @@ from pathlib import Path
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.contenttypes.models import ContentType
 from django.db.models import F
 from django.http import Http404
 from django.shortcuts import redirect, render
@@ -13,6 +14,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.catalog.models import Event, Team
+from apps.comments.models import Comment
 from apps.comments.services import comments_context
 from apps.core.auth import post_action, safe_next
 from apps.core.models import Status
@@ -29,7 +31,7 @@ from apps.core.shortcuts import (
     with_people_flag,
 )
 from apps.moderation.services import initial_status_for
-from apps.photos import cabinet, people, services
+from apps.photos import cabinet, people, services, share
 from apps.photos.completeness import missing_items
 from apps.photos.exif import taken_year
 from apps.photos.forms import (
@@ -40,7 +42,7 @@ from apps.photos.forms import (
     PhotoPersonForm,
 )
 from apps.photos.identify import identify_filters, identify_photos
-from apps.photos.models import Photo, PhotoPerson
+from apps.photos.models import Photo, PhotoPerson, ProcessingStatus
 from apps.photos.source import source_display
 from apps.photos.tasks import enqueue_photo_processing
 
@@ -110,6 +112,30 @@ def _linked_initial(request, photo):
     return initial
 
 
+def _caption_from_comment(request, photo):
+    """Текст комментария, который человек захотел сделать подписью.
+
+    Подстановка идёт в `initial`, а не в базу: сохраняет человек, проверив
+    текст. Заполненную подпись не перетираем даже подделанным GET — её
+    меняют полной правкой. Комментарий ищется по этому фото и только
+    опубликованный: черновик при премодерации не должен утечь в подпись,
+    которую видит публика. Нецифровой `from_comment` — мусор в адресе,
+    а не ошибка.
+    """
+    if (photo.caption or "").strip():
+        return ""
+    value = request.GET.get("from_comment", "")
+    if not value.isdigit():
+        return ""
+    comment = Comment.public.filter(
+        pk=int(value),
+        content_type=ContentType.objects.get_for_model(photo),
+        object_id=photo.pk,
+        status=Status.PUBLISHED,
+    ).first()
+    return comment.text if comment else ""
+
+
 def _photo_edit_initial(request, photo):
     """Начальные значения второго шага: год из EXIF, источник, привязки.
 
@@ -119,10 +145,16 @@ def _photo_edit_initial(request, photo):
     Источник подсказывается из последнего фото того же автора: альбом
     оцифровывают десятками снимков, и отвечать про него каждый раз — лишняя
     работа. Автор берётся у фото, поэтому модератор не подставит свой.
+
+    Текст комментария подставляется в пустую подпись, если ссылка пришла
+    с `?from_comment=`; заполненное поле не трогается.
     """
     initial = _exif_year_initial(photo)
     initial.update(services.recent_source(photo))
     initial.update(_linked_initial(request, photo))
+    caption = _caption_from_comment(request, photo)
+    if caption:
+        initial["caption"] = caption
     return initial
 
 
@@ -329,6 +361,30 @@ def photo_edit(request, pk):
 
     context = _photo_edit_context(request, photo, form)
     return render(request, "photos/photo_details.html", context)
+
+
+@post_action("photos:my_photos")
+def photo_resubmit(request, pk):
+    """Вернуть отклонённое фото в очередь модерации.
+
+    Это действие автора, а не решение модератора: решение по-прежнему
+    принимает очередь, а здесь фото только снова становится черновиком.
+    Объект берётся через `_get_editable_photo_or_404`, поэтому чужой
+    черновик отдаёт 404, а не 403, и удалённое фото не возвращает никто.
+
+    `False` от сервиса — не ошибка, а «уже нечего отправлять»: фото могло
+    уйти в работу, пока страница была открыта. Сообщение честнее молчания,
+    но статус не трогается.
+
+    Возврат без `next` ведёт в кабинет: `resolve_url` не умеет разворачивать
+    адрес объекта без аргументов, а скрытое поле `next` форма всегда несёт.
+    """
+    photo = _get_editable_photo_or_404(request, pk)
+    if services.resubmit_photo(photo, request.user):
+        messages.success(request, _("Фото отправлено на проверку."))
+    else:
+        messages.info(request, _("Фото уже не ждёт повторной проверки."))
+    return redirect(safe_next(request, reverse("photos:photo_detail", args=[photo.pk])))
 
 
 def _photo_edit_context(request, photo, form, people_form=None):
@@ -761,9 +817,20 @@ def photo_detail(request, pk):
     missing = (
         missing_items(photo, has_people=bool(photo_persons)) if photo.is_public else []
     )
+    # Право считает сервис, а не шаблон: кнопка правки — тот же
+    # `can_edit_photo`, что и у самой формы. Повторная отправка имеет
+    # смысл только у отклонённого фото с живым файлом: сломанный кадр
+    # повторная проверка не исправит, автору нужен другой снимок.
+    can_edit = services.can_edit_photo(request.user, photo)
     context = {
         "photo": photo,
         "photo_persons": photo_persons,
+        "can_edit": can_edit,
+        "can_resubmit": (
+            can_edit
+            and photo.status == Status.REJECTED
+            and photo.processing_status == ProcessingStatus.PROCESSED
+        ),
         # Список собирает `completeness.py`, а право на вклад — сервис:
         # шаблон печатает готовые подписи и ничего не сравнивает.
         "missing": missing,
@@ -779,6 +846,10 @@ def photo_detail(request, pk):
         # проверок (привязанный `Source` побеждает, пустое — «не указано»)
         # должен жить в одном месте.
         "source_display": source_display(photo),
+        # У черновика пустой кортеж: шаблон не выводит блок и не сравнивает
+        # статусы сам. Абсолютный адрес берёт представление — модуль
+        # не знает про запрос.
+        "share_links": share.share_links(request, photo),
         "meta": page_meta(
             request,
             title=title,
