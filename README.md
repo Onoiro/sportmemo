@@ -2121,7 +2121,8 @@ uv run python manage.py photos_backfill --rehash
 make help          # список всех команд
 make lint          # проверка кода и форматирования (ruff)
 make format        # форматирование (ruff format)
-make test          # тесты (pytest)
+make test          # тесты (pytest, параллельно, с переиспользованием БД)
+make test-fresh    # тесты со свежей тестовой БД (после новых миграций)
 make test-cov      # тесты с покрытием
 make run           # сервер разработки
 make migrate       # применить миграции

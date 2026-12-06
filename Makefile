@@ -1,7 +1,7 @@
 MANAGE := uv run python manage.py
 DC := docker compose
 
-.PHONY: help install lint format format-check test test-cov migrate migrations shell superuser \
+.PHONY: help install lint format format-check test test-fresh test-cov migrate migrations shell superuser \
         run collectstatic messages compile i18n seed-demo seed-demo-flush search-reindex \
         photos-backfill photos-previews up down down-clean restart build rebuild logs ps \
         stage-deploy stage-ps stage-logs stage-shell stage-restart backup restore-check \
@@ -24,8 +24,17 @@ lint: ## Проверить код линтером и форматирован�
 format: ## Форматировать код (ruff format)
 	uv run ruff format .
 
-test: ## Запустить тесты (pytest)
-	uv run pytest
+# Тесты идут параллельно по ядрам: 12 ядер дают полный прогон за ~1.5 минуты
+# вместо 15. `--reuse-db` не пересоздаёт тестовую базу, поэтому после новых
+# миграций нужен `make test-fresh`: иначе схема останется старой и тесты
+# упадут на несуществующих таблицах. Два полных прогона одновременно
+# запускать нельзя: xdist создаёт базы `test_sportmemo_gw0…gwN`, и сессии
+# подерутся за них.
+test: ## Запустить тесты (параллельно, с переиспользованием БД)
+	uv run pytest -n auto --reuse-db
+
+test-fresh: ## Полный прогон со свежей тестовой БД (после миграций)
+	uv run pytest -n auto --create-db
 
 test-cov: ## Запустить тесты с покрытием
 	uv run pytest --cov=apps --cov=config --cov-report=term-missing

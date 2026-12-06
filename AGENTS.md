@@ -86,6 +86,11 @@ stays tidy.
 - **Run `make lint` and `make test` before every commit.** This is mandatory for any change,
   including Makefile and config files.
 - **Tests use `pytest`** (`make test`), live in `tests/`, factories in `tests/factories.py`.
+  `make test` runs in parallel (`pytest-xdist`) and reuses the test database; after new
+  migrations run `make test-fresh`, or the schema stays old. Do not start two full runs at
+  the same time: xdist creates databases `test_sportmemo_gw0…gwN`, and the sessions fight
+  over them. Test settings live in `tests/settings.py` (fast password hasher); production
+  settings stay in `config/settings.py`.
 - **Migrations:** `make migrations` / `make migrate`. Tests run against PostgreSQL (CI) or SQLite,
   with local file storage instead of MinIO.
 - **Settings come from the environment only** (`django-environ`); defaults must work for dev.
