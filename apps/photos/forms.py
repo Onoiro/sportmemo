@@ -21,7 +21,7 @@ from PIL import Image, UnidentifiedImageError
 from apps.catalog.models import Event, Person, Team
 from apps.core.forms import BootstrapFormMixin
 from apps.core.models import Status
-from apps.photos import completeness, contributions, people, services
+from apps.photos import completeness, contributions, people, services, teams
 from apps.photos.exif import extract_exif
 from apps.photos.models import Photo, PhotoPersonRole, SourceOrigin
 from apps.photos.processing import (
@@ -253,6 +253,8 @@ class PhotoDetailsForm(BootstrapFormMixin, forms.ModelForm):
         required=False,
         widget=forms.TextInput(attrs={"list": "team-options", "autocomplete": "off"}),
         help_text=_(
+            "Основная команда — та, к чьему альбому относится снимок. "
+            "Остальные команды добавляются ниже. "
             "Начните вводить — появятся команды из архива. "
             "Если нужной нет, создайте её по ссылке ниже."
         ),
@@ -349,6 +351,7 @@ class PhotoDetailsForm(BootstrapFormMixin, forms.ModelForm):
         )
         cleaned_data["event"] = self._resolve(Event, "event_name", cleaned_data, str)
         self._check_year(cleaned_data)
+        self._check_primary_team(cleaned_data)
         return cleaned_data
 
     def save(self, commit=True):
@@ -357,13 +360,43 @@ class PhotoDetailsForm(BootstrapFormMixin, forms.ModelForm):
         `team` и `event` не входят в `Meta.fields`, поэтому в объект они
         попадают только здесь. Пустое поле отвязывает фото: форма показывает
         текущее название, и стереть его — осознанное действие.
+
+        Смену основной команды проводит `teams.replace_primary()`: старая
+        не исчезает, а уходит в дополнительные. Правило живёт в модуле
+        команд, а не здесь, — его же зовёт смена основной кнопкой.
         """
         photo = super().save(commit=False)
+        # Старую основную запоминаем до присваивания: после него прежняя
+        # привязка уже не отличима от стёртой, а человек исправлял команду,
+        # а не стирал историю снимка.
+        old_team = photo.team if photo.pk else None
         photo.team = self.cleaned_data.get("team")
         photo.event = self.cleaned_data.get("event")
         if commit:
             photo.save()
+            teams.replace_primary(photo, old_team, photo.team, self.user)
         return photo
+
+    def _check_primary_team(self, cleaned_data):
+        """Дополнительные команды без основной запрещены.
+
+        Очистка поля при непустом списке — ошибка, а не молчаливое удаление
+        связей: дополнительные команды человек вводил осознанно. Поле,
+        которого нет в форме или на котором уже стоит ошибка резолва,
+        не проверяется — там своё сообщение.
+        """
+        if "team_name" not in self.fields:
+            return
+        if "team_name" in self.errors:
+            return
+        if cleaned_data.get("team") is not None:
+            return
+        if not self.instance.pk or not self.instance.photo_teams.exists():
+            return
+        self.add_error(
+            "team_name",
+            _("Укажите основную команду: у фото есть ещё команды."),
+        )
 
     def _resolve(self, model, field_name, cleaned_data, label):
         """Резолв названия в объект с понятной ошибкой при промахе.
@@ -599,6 +632,75 @@ class PhotoContributeForm(PhotoDetailsForm):
             origin = True
         if not origin:
             self.add_error("source_origin", _("Выберите, откуда снимок"))
+
+
+class PhotoTeamForm(BootstrapFormMixin, forms.Form):
+    """Добавить команду на фото: название с подсказкой, резолв на сервере.
+
+    Ввод устроен как у людей и события: поле с нативным `<datalist>`,
+    а сервер резолвит введённое. Без JavaScript остаётся обычный текст,
+    и второй реализации ввода не появляется.
+
+    Резолв идёт через `teams.resolve_team()`, подсказки — через
+    `teams.team_queryset()`: одна выборка на оба пути, иначе подсказка
+    предложила бы команду, которую резолв потом не найдёт.
+    """
+
+    team_name = forms.CharField(
+        label=_("Команда"),
+        max_length=300,
+        widget=forms.TextInput(
+            attrs={
+                # Свой id: на странице рядом стоит форма данных с полем
+                # `team_name`, и два одинаковых id ломали бы `label for`.
+                "id": "id_team_extra_name",
+                "list": "photo-team-options",
+                "autocomplete": "off",
+            }
+        ),
+        help_text=_("Начните вводить — появятся команды из архива."),
+    )
+
+    def __init__(self, *args, photo, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.photo = photo
+        self.user = user
+        # Ненайденное название шаблон выводит ссылкой «Создать команду»:
+        # в текст ошибки ссылку не вставить, он экранируется.
+        self.unresolved = ""
+        self.ambiguous = []
+
+    @property
+    def suggestions(self):
+        """Подсказки `<datalist>`: те же кандидаты, что найдёт резолв."""
+        return [team.full_name for team in teams.team_queryset(self.photo, self.user)]
+
+    def clean_team_name(self):
+        """Резолв названия: совпадение — команда, ноль — ссылка на создание.
+
+        Угадывать нельзя: фото не на той команде хуже пустой привязки.
+        Неоднозначное название («Соколы» есть в разных городах) просит
+        уточнить город, а не выбирает первую строку. Кандидатов для
+        подсказки ищет форма, но решение принимает `resolve_team()`:
+        второй копии правила резолва здесь нет.
+        """
+        value = self.cleaned_data["team_name"]
+        team = teams.resolve_team(self.photo, self.user, value)
+        if team is None:
+            candidates = list(
+                teams.team_queryset(self.photo, self.user).filter(name__iexact=value)
+            )
+            if len(candidates) > 1:
+                self.ambiguous = candidates
+                raise forms.ValidationError(
+                    _("Таких команд в архиве несколько. Уточните город или название.")
+                )
+            self.unresolved = value
+            raise forms.ValidationError(
+                _("Не удалось найти «%(name)s». Проверьте название.") % {"name": value}
+            )
+        self.cleaned_data["team"] = team
+        return value
 
 
 class PhotoPersonForm(BootstrapFormMixin, forms.Form):

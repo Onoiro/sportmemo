@@ -8,7 +8,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import F
+from django.db.models import F, Q
 from django.http import Http404, QueryDict
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -293,9 +293,9 @@ def team_detail(request, slug):
     # чтобы шаблон не делал отдельный запрос за видом спорта.
     team = Team.public.select_related("sport").get(pk=team.pk)
 
-    photos = with_people_flag(visible_photos().filter(team=team)).select_related(
-        "team", "event"
-    )
+    photos = with_people_flag(
+        visible_photos().filter(Q(team=team) | Q(extra_teams=team)).distinct()
+    ).select_related("team", "event")
     events = (
         Event.public.published()
         .filter(event_teams__team=team)
@@ -412,7 +412,11 @@ def person_detail(request, slug):
     # шаблон сделает отдельный запрос за главным фото.
     person = Person.public.select_related("avatar").get(pk=person.pk)
 
-    photos = with_people_flag(visible_photos().filter(photo_persons__person=person))
+    # Карточка печатает основную команду и событие: без предвыборки каждая
+    # карточка сделала бы свой запрос (подэтап 6.9 добавил команды в карточку).
+    photos = with_people_flag(
+        visible_photos().filter(photo_persons__person=person)
+    ).select_related("team", "event")
     # Главное фото: аватар, если он видим; иначе — самое свежее видимое фото
     # с этим человеком. Невидимый аватар игнорируется: правило прав и статуса
     # живёт в `Photo.is_public`.

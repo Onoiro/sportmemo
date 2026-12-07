@@ -26,13 +26,14 @@ from apps.photos.contributions import (
     photo_contributors,
 )
 from apps.photos.forms import PhotoContributeForm
-from apps.photos.models import Photo, PhotoPerson
+from apps.photos.models import Photo, PhotoPerson, PhotoTeam
 from tests.factories import (
     CommentFactory,
     ModeratorFactory,
     PersonFactory,
     PhotoFactory,
     PhotoPersonFactory,
+    TeamFactory,
     UserFactory,
 )
 from tests.utils import make_image_file
@@ -43,6 +44,7 @@ DETAIL_URL = "/photos/{pk}/"
 CONTRIBUTE_URL = "/photos/{pk}/contribute/"
 ADD_URL = "/photos/{pk}/people/add/"
 NEW_URL = "/photos/{pk}/people/new/"
+TEAMS_ADD_URL = "/photos/{pk}/teams/add/"
 
 
 def _published_person(first_name="Сергей", last_name="Иванов"):
@@ -80,6 +82,24 @@ def _spend_fields(contributor, count):
         photo._history_user = contributor
         photo.caption = f"Подпись {index}"
         photo.save(update_fields=["caption"])
+
+
+def _spend_team_links(contributor, count):
+    """Добавить `count` дополнительных команд на чужие фото."""
+    author = UserFactory()
+    for index in range(count):
+        photo = PhotoFactory(uploaded_by=author)
+        team = TeamFactory(
+            sport=photo.sport,
+            status=Status.PUBLISHED,
+            name=f"Команда вклада {index}",
+        )
+        PhotoTeam.objects.create(photo=photo, team=team, added_by=contributor)
+
+
+def _published_team(photo, name="Вторая команда"):
+    """Опубликованная команда вида спорта фото: её находит резолв."""
+    return TeamFactory(sport=photo.sport, status=Status.PUBLISHED, name=name)
 
 
 class TestContributionsToday:
@@ -377,6 +397,106 @@ class TestPeopleLimit:
         assert PhotoPerson.objects.filter(photo=photo, person=person).exists()
 
 
+class TestTeamContribution:
+    """Дополнительная команда считается полем суточного лимита."""
+
+    def test_team_link_counts_as_field(self, db):
+        """Добавленная команда — один пункт вклада."""
+        contributor = UserFactory()
+        _spend_team_links(contributor, 1)
+
+        assert contributions_today(contributor).teams == 1
+
+    def test_team_link_on_own_photo_is_not_counted(self, db):
+        """Команда на своём фото — авторская работа, а не вклад."""
+        contributor = UserFactory()
+        photo = PhotoFactory(uploaded_by=contributor)
+        PhotoTeam.objects.create(
+            photo=photo, team=_published_team(photo), added_by=contributor
+        )
+
+        assert contributions_today(contributor).teams == 0
+
+    def test_old_team_link_is_not_counted(self, db):
+        """Связь старше суток из окна уходит."""
+        contributor = UserFactory()
+        photo = PhotoFactory(uploaded_by=UserFactory())
+        link = PhotoTeam.objects.create(
+            photo=photo, team=_published_team(photo), added_by=contributor
+        )
+        PhotoTeam.objects.filter(pk=link.pk).update(
+            added_at=timezone.now() - timedelta(hours=25)
+        )
+
+        assert contributions_today(contributor).teams == 0
+
+    def test_teams_fill_the_field_limit(self, db):
+        """29 полей и команда дают порог: лимит общий, а не отдельный."""
+        contributor = UserFactory()
+        _spend_fields(contributor, DAILY_FIELD_LIMIT - 1)
+        _spend_team_links(contributor, 1)
+        photo = PhotoFactory(uploaded_by=UserFactory())
+
+        assert field_limit_reached(contributor, photo)
+
+    def test_below_limit_allows_add(self, client, other_user, baseball):
+        """На один пункт меньше порога — команда добавляется."""
+        _spend_fields(other_user, DAILY_FIELD_LIMIT - 1)
+        photo = PhotoFactory(uploaded_by=UserFactory(), sport=baseball)
+        team = _published_team(photo)
+        client.force_login(other_user)
+
+        response = client.post(
+            TEAMS_ADD_URL.format(pk=photo.pk), {"team_name": team.full_name}
+        )
+
+        assert response.status_code == 302
+        assert PhotoTeam.objects.filter(photo=photo, team=team).exists()
+
+    def test_add_stops_at_limit(self, client, other_user, baseball):
+        """На пороге команда не добавляется, отказ объяснён."""
+        _spend_fields(other_user, DAILY_FIELD_LIMIT)
+        photo = PhotoFactory(uploaded_by=UserFactory(), sport=baseball)
+        team = _published_team(photo)
+        client.force_login(other_user)
+
+        response = client.post(
+            TEAMS_ADD_URL.format(pk=photo.pk),
+            {"team_name": team.full_name},
+            follow=True,
+        )
+
+        assert "За сутки можно добавить" in response.content.decode()
+        assert not PhotoTeam.objects.filter(photo=photo, team=team).exists()
+
+    def test_author_is_not_limited(self, client, baseball):
+        """Автор заполняет свой альбом без предела."""
+        author = UserFactory()
+        _spend_fields(author, DAILY_FIELD_LIMIT)
+        _spend_team_links(author, DAILY_FIELD_LIMIT)
+        photo = PhotoFactory(uploaded_by=author, sport=baseball)
+        team = _published_team(photo)
+        client.force_login(author)
+
+        response = client.post(
+            TEAMS_ADD_URL.format(pk=photo.pk), {"team_name": team.full_name}
+        )
+
+        assert response.status_code == 302
+        assert PhotoTeam.objects.filter(photo=photo, team=team).exists()
+
+    def test_trusted_and_moderator_are_exempt(self, db):
+        """Доверенный автор и модератор лимитом не ограничены."""
+        trusted = UserFactory(is_trusted=True)
+        moderator = ModeratorFactory()
+        _spend_fields(trusted, DAILY_FIELD_LIMIT)
+        _spend_team_links(moderator, DAILY_FIELD_LIMIT)
+        photo = PhotoFactory(uploaded_by=UserFactory())
+
+        assert not field_limit_reached(trusted, photo)
+        assert not field_limit_reached(moderator, photo)
+
+
 class TestPhotoContributors:
     """Список подписей вкладчиков, собранный из истории и отметок."""
 
@@ -397,6 +517,26 @@ class TestPhotoContributors:
         PhotoPersonFactory(photo=photo, person=PersonFactory(), added_by=contributor)
 
         assert photo_contributors(photo) == ["Борис Орлов"]
+
+    def test_team_contributor_is_listed(self, db):
+        """Кто добавил вторую команду — тоже виден."""
+        contributor = UserFactory(display_name="Борис Орлов")
+        photo = PhotoFactory(uploaded_by=UserFactory())
+        PhotoTeam.objects.create(
+            photo=photo, team=_published_team(photo), added_by=contributor
+        )
+
+        assert photo_contributors(photo) == ["Борис Орлов"]
+
+    def test_author_team_link_is_not_listed(self, db):
+        """Автор добавил команду в свой альбом — это не вклад."""
+        author = UserFactory(display_name="Автор Снимка")
+        photo = PhotoFactory(uploaded_by=author)
+        PhotoTeam.objects.create(
+            photo=photo, team=_published_team(photo), added_by=author
+        )
+
+        assert photo_contributors(photo) == []
 
     def test_same_person_is_listed_once(self, db):
         """Поля и люди одного вкладчика дают одну подпись."""
@@ -443,6 +583,22 @@ class TestPhotoContributorsBlock:
         content = response.content.decode()
         assert "Подпись дополнили:" in content
         assert "Анна Петрова" in content
+
+    def test_team_contributor_name_appears(self, client, baseball):
+        """Кто добавил команду — виден в блоке «Подпись дополнили»."""
+        contributor = UserFactory(display_name="Борис Орлов")
+        photo = PhotoFactory(uploaded_by=UserFactory(), sport=baseball)
+        team = _published_team(photo)
+        client.force_login(contributor)
+
+        response = client.post(
+            TEAMS_ADD_URL.format(pk=photo.pk),
+            {"team_name": team.full_name},
+            follow=True,
+        )
+
+        block = response.content.decode().split("photo-detail__contributors")[1]
+        assert "Борис Орлов" in block.split("</p>")[0]
 
     def test_author_is_not_listed(self, client, baseball):
         """Автор заполнял свой снимок, а не дополнял чужой."""

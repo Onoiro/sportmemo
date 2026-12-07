@@ -21,13 +21,17 @@ from apps.core.models import Status
 from apps.moderation.queue import is_pending
 from apps.moderation.services import publish_object, reject_object
 from apps.photos.caption import caption_edit_base
-from apps.photos.models import Photo, ProcessingStatus
+from apps.photos.models import Photo, PhotoTeam, ProcessingStatus
 from apps.photos.services import resubmit_photo
 from apps.photos.share import share_links, share_text
 from tests.factories import (
     CommentFactory,
+    EventFactory,
     ModeratorFactory,
+    PersonFactory,
     PhotoFactory,
+    PhotoPersonFactory,
+    TeamFactory,
     UserFactory,
 )
 from tests.utils import make_upload
@@ -741,3 +745,78 @@ class TestPhotoPageQueryBudget:
             base = caption_edit_base(author, photo)
 
         assert base == reverse("photos:photo_edit", args=[photo.pk])
+
+
+class TestTeamsOnPhotoPages:
+    """Команды на страницах фото (подэтап 6.9).
+
+    Кнопки блока живут на правке и дополнении, а не на публичной странице:
+    инвариант «кнопок модерации на публичных страницах нет» держится.
+    """
+
+    def _photo_with_extra(self, author, sport):
+        photo = PhotoFactory(
+            uploaded_by=author, sport=sport, team=TeamFactory(sport=sport)
+        )
+        PhotoTeam.objects.create(photo=photo, team=TeamFactory(sport=sport))
+        return photo
+
+    def test_author_sees_manage_buttons_on_edit(self, client, baseball):
+        author = UserFactory()
+        photo = self._photo_with_extra(author, baseball)
+        client.force_login(author)
+
+        response = client.get(reverse("photos:photo_edit", args=[photo.pk]))
+        html = response.content.decode()
+
+        assert "Сделать основной" in html
+        assert "Убрать" in html
+
+    def test_contributor_sees_block_without_manage_buttons(self, client, baseball):
+        """Добавлять может любой вошедший, снимать — только по праву."""
+        photo = self._photo_with_extra(UserFactory(), baseball)
+        client.force_login(UserFactory())
+
+        html = client.get(
+            reverse("photos:photo_contribute", args=[photo.pk])
+        ).content.decode()
+
+        assert 'id="photo-teams"' in html
+        assert "Сделать основной" not in html
+        assert "Убрать" not in html
+
+    def test_trusted_sees_manage_buttons_on_contribute(self, client, baseball):
+        photo = self._photo_with_extra(UserFactory(), baseball)
+        client.force_login(UserFactory(is_trusted=True))
+
+        html = client.get(
+            reverse("photos:photo_contribute", args=[photo.pk])
+        ).content.decode()
+
+        assert "Сделать основной" in html
+
+    def test_public_photo_has_no_team_management_buttons(self, client, baseball):
+        photo = self._photo_with_extra(UserFactory(), baseball)
+
+        html = client.get(photo.get_absolute_url()).content.decode()
+
+        assert "Сделать основной" not in html
+        assert "Убрать" not in html
+
+    def test_full_photo_shows_contribute_link_for_teams(self, client, baseball):
+        """Пустой список пропусков не должен прятать вход в блок команд."""
+        photo = PhotoFactory(
+            sport=baseball,
+            caption="Финал",
+            year=1994,
+            team=TeamFactory(sport=baseball),
+            event=EventFactory(sport=baseball),
+            source_origin="personal",
+        )
+        PhotoPersonFactory(photo=photo, person=PersonFactory())
+        client.force_login(UserFactory())
+
+        html = client.get(photo.get_absolute_url()).content.decode()
+
+        assert "Дополнить сведения" in html
+        assert "Чего не хватает" not in html

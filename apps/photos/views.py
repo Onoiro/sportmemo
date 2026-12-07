@@ -5,7 +5,7 @@ from pathlib import Path
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import F
+from django.db.models import F, Q
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -32,7 +32,7 @@ from apps.core.shortcuts import (
 )
 from apps.moderation.reports import resolve_author_reports
 from apps.moderation.services import initial_status_for
-from apps.photos import cabinet, contributions, people, services, share
+from apps.photos import cabinet, contributions, people, services, share, teams
 from apps.photos.completeness import missing_items
 from apps.photos.exif import taken_year
 from apps.photos.forms import (
@@ -41,9 +41,10 @@ from apps.photos.forms import (
     PhotoDetailsForm,
     PhotoFileForm,
     PhotoPersonForm,
+    PhotoTeamForm,
 )
 from apps.photos.identify import identify_filters, identify_photos
-from apps.photos.models import Photo, PhotoPerson, ProcessingStatus
+from apps.photos.models import Photo, PhotoPerson, PhotoTeam, ProcessingStatus
 from apps.photos.source import source_display
 from apps.photos.tasks import enqueue_photo_processing
 
@@ -225,13 +226,32 @@ def _get_removable_photo_or_404(request, pk):
     return photo
 
 
-def _people_return_page(request, photo):
-    """Какую страницу нарисовать после неудачной формы людей.
+def _get_team_manageable_photo_or_404(request, pk):
+    """Фото, у которого можно снять команду или сменить основную, или 404.
+
+    Право проверяет `can_change_teams()`: доверенный исправляет ошибочную
+    привязку на опубликованном фото, но не получает полную правку чужих
+    метаданных. Посторонним — 404, а не 403: не раскрываем существование
+    чужого черновика, то же правило, что у правки.
+    """
+    try:
+        photo = Photo.public.select_related("team", "event", "sport").get(pk=pk)
+    except Photo.DoesNotExist as exc:
+        raise Http404("Фотография не найдена") from exc
+
+    if not services.can_change_teams(request.user, photo):
+        raise Http404("Фотография не найдена")
+    return photo
+
+
+def _form_return_page(request, photo):
+    """Какую страницу нарисовать после неудачной формы на фото.
 
     `return_page` из формы — подсказка, а не право: вкладчику чужого
     опубликованного фото `edit` недоступен, и он получает `contribute`.
     Право проверяется заново, иначе подделанное поле открыло бы чужую
-    форму метаданных.
+    форму метаданных. Правило общее для форм людей и команд: две копии
+    разошлись бы при первой правке.
     """
     page = request.POST.get("return_page") or request.GET.get("return_page")
     if page == "edit" and services.can_edit_photo(request.user, photo):
@@ -250,7 +270,7 @@ def _people_error_page(request, photo, people_form):
     ошибка в имени человека выглядела бы как потеря снимка. Ошибка поля
     показывается рядом с полем, а не сообщением: так видно, что не так.
     """
-    if _people_return_page(request, photo) == "edit":
+    if _form_return_page(request, photo) == "edit":
         context = _photo_edit_context(
             request,
             photo,
@@ -272,6 +292,39 @@ def _people_error_page(request, photo, people_form):
             initial=_contribute_initial(request, photo),
         ),
         people_form=people_form,
+    )
+    return render(request, "photos/contribute.html", context, status=400)
+
+
+def _teams_error_page(request, photo, teams_form):
+    """Страница-источник с ошибкой формы команд и кодом 400.
+
+    Форма данных собирается заново: страница должна остаться целой, иначе
+    ошибка в названии команды выглядела бы как потеря снимка. Ошибка поля
+    показывается рядом с полем, а не сообщением: так видно, что не так.
+    """
+    if _form_return_page(request, photo) == "edit":
+        context = _photo_edit_context(
+            request,
+            photo,
+            PhotoDetailsForm(
+                instance=photo,
+                user=request.user,
+                initial=_photo_edit_initial(request, photo),
+            ),
+            teams_form=teams_form,
+        )
+        return render(request, "photos/photo_details.html", context, status=400)
+
+    context = _contribute_context(
+        request,
+        photo,
+        PhotoContributeForm(
+            instance=photo,
+            user=request.user,
+            initial=_contribute_initial(request, photo),
+        ),
+        teams_form=teams_form,
     )
     return render(request, "photos/contribute.html", context, status=400)
 
@@ -391,17 +444,22 @@ def photo_resubmit(request, pk):
     return redirect(safe_next(request, reverse("photos:photo_detail", args=[photo.pk])))
 
 
-def _photo_edit_context(request, photo, form, people_form=None):
-    """Контекст страницы правки: данные о снимке и блок людей.
+def _photo_edit_context(request, photo, form, people_form=None, teams_form=None):
+    """Контекст страницы правки: данные о снимке, команды и блок людей.
 
-    Одна сборка на три пути — GET правки, неудачный POST данных и
-    неудачный POST добавления человека. Разойдись они, ошибка поля
-    на одной ветке отдавалась бы сообщением, а форма теряла бы ввод.
+    Одна сборка на пути GET правки, неудачный POST данных, неудачный POST
+    добавления человека и неудачный POST добавления команды. Разойдись они,
+    ошибка поля на одной ветке отдавалась бы сообщением, а форма теряла бы
+    ввод.
 
-    Связи людей предвыбираются здесь, а не в `_get_editable_photo_or_404`:
-    её зовут и POST-действия, которым список не нужен.
+    Связи людей и команд предвыбираются здесь, а не
+    в `_get_editable_photo_or_404`: её зовут и POST-действия, которым
+    список не нужен.
     """
-    photo = Photo.public.prefetch_related("photo_persons__person").get(pk=photo.pk)
+    photo = Photo.public.prefetch_related(
+        "photo_persons__person", "photo_teams__team"
+    ).get(pk=photo.pk)
+    edit_url = reverse("photos:photo_edit", args=[photo.pk])
     return {
         "photo": photo,
         "form": form,
@@ -412,9 +470,20 @@ def _photo_edit_context(request, photo, form, people_form=None):
         # Подпись «черновик опубликует модератор»: иначе человек видит
         # плашку статуса и не понимает, что от него ещё нужно.
         "has_draft_people": people.has_draft_people(photo),
+        # Команды: список связей, форма добавления и готовые подписи.
+        # Считает модуль правил, шаблон ничего не сравнивает.
+        "photo_teams": teams.photo_teams(photo),
+        "teams_form": teams_form or PhotoTeamForm(photo=photo, user=request.user),
+        "teams_limit_reached": teams.teams_limit_reached(photo),
+        "teams_max": teams.MAX_PHOTO_TEAMS,
+        "teams_next_url": edit_url,
+        "teams_return_page": "edit",
+        # Снятие и смена основной — отдельное право: доверенный исправляет
+        # привязку, но полной правки чужого фото не получает.
+        "can_change_teams": services.can_change_teams(request.user, photo),
         # Адрес возврата из форм команды и события: после создания записи
         # человек вернётся сюда же, на второй шаг.
-        "edit_url": reverse("photos:photo_edit", args=[photo.pk]),
+        "edit_url": edit_url,
         "meta": page_meta(
             request,
             title=_("Данные фотографии"),
@@ -429,18 +498,22 @@ def _photo_edit_context(request, photo, form, people_form=None):
     }
 
 
-def _contribute_context(request, photo, form, people_form=None):
-    """Контекст страницы дополнения: поля данных и блок людей.
+def _contribute_context(request, photo, form, people_form=None, teams_form=None):
+    """Контекст страницы дополнения: поля данных, команды и блок людей.
 
-    Одна сборка на GET, неудачный POST данных и неудачный POST людей:
-    ошибка в одной форме не должна прятать другую. Список людей
-    предвыбирается здесь, чтобы карточка не делала запрос на строку.
+    Одна сборка на GET, неудачный POST данных, неудачный POST людей
+    и неудачный POST команды: ошибка в одной форме не должна прятать
+    другую. Списки предвыбираются здесь, чтобы карточка не делала запрос
+    на строку.
 
-    Блок людей показывается и у полного фото: «никто не отмечен» — тоже
-    неполнота, а правило `completeness.py` смотрит только на поля данных.
+    Блоки людей и команд показываются и у полного фото: «никто не отмечен»
+    — тоже неполнота, а вторую команду на снимке знает не только автор.
     """
-    photo = Photo.public.prefetch_related("photo_persons__person").get(pk=photo.pk)
+    photo = Photo.public.prefetch_related(
+        "photo_persons__person", "photo_teams__team"
+    ).get(pk=photo.pk)
     people_form = people_form or PhotoPersonForm(photo=photo, user=request.user)
+    contribute_url = reverse("photos:photo_contribute", args=[photo.pk])
     return {
         "photo": photo,
         "form": form,
@@ -449,9 +522,18 @@ def _contribute_context(request, photo, form, people_form=None):
         "people_limit_reached": people.people_limit_reached(photo),
         "people_max": people.MAX_PHOTO_PEOPLE,
         "has_draft_people": people.has_draft_people(photo),
+        # Команды: добавить может любой вошедший, снять и сменить основную
+        # — только по `can_change_teams`. Право считает сервис.
+        "photo_teams": teams.photo_teams(photo),
+        "teams_form": teams_form or PhotoTeamForm(photo=photo, user=request.user),
+        "teams_limit_reached": teams.teams_limit_reached(photo),
+        "teams_max": teams.MAX_PHOTO_TEAMS,
+        "teams_next_url": contribute_url,
+        "teams_return_page": "contribute",
+        "can_change_teams": services.can_change_teams(request.user, photo),
         # Ссылки форм людей возвращаются сюда, а не на правку: вкладчику
         # чужого опубликованного фото `/edit/` отдала бы 404.
-        "people_next_url": reverse("photos:photo_contribute", args=[photo.pk]),
+        "people_next_url": contribute_url,
         "people_return_page": "contribute",
         # Снятие — отдельное право: доверенный исправляет отметку,
         # но полной правки чужого фото не получает.
@@ -461,7 +543,7 @@ def _contribute_context(request, photo, form, people_form=None):
         "can_edit": services.can_edit_photo(request.user, photo),
         # Адрес возврата из форм команды и события: после создания записи
         # человек вернётся сюда же, с `?team=` или `?event=`.
-        "contribute_url": reverse("photos:photo_contribute", args=[photo.pk]),
+        "contribute_url": contribute_url,
         "meta": page_meta(
             request,
             title=_("Дополнить сведения"),
@@ -589,6 +671,111 @@ def photo_person_remove(request, pk, link_pk):
         messages.success(request, _("Отметка снята."))
     else:
         messages.info(request, _("Отметки уже нет."))
+    return redirect(safe_next(request, reverse("photos:photo_detail", args=[photo.pk])))
+
+
+@post_action("photos:my_photos")
+def photo_team_add(request, pk):
+    """Добавить команду к фото: только POST с правки или дополнения.
+
+    Вторую команду на снимке чаще знает не владелец альбома, поэтому
+    добавление повторяет правило дополнения: на опубликованное фото —
+    любой вошедший, на черновик — автор и модератор (`can_add_team`).
+    Чужой черновик отдаёт 404, а не 403.
+
+    Предел команд проверяется до создания связи: сервис вернул бы `None`,
+    и человек не понял бы, почему список не изменился. Повторный клик
+    по уже указанной команде — не ошибка, а сообщение «уже указана»:
+    порядок проверок тот же, что у людей.
+
+    Суточный предел вклада тоже стоит здесь: команда считается полем,
+    и без проверки человек обошёл бы лимит, дописывая команды вместо
+    сведений.
+    """
+    photo = _get_contributable_photo_or_404(request, pk)
+    form = PhotoTeamForm(request.POST, photo=photo, user=request.user)
+    if not form.is_valid():
+        return _teams_error_page(request, photo, form)
+
+    team = form.cleaned_data["team"]
+    # Основную не добавляют: она уже стоит в `Photo.team`, и без этой
+    # проверки человек получил бы «предел» вместо понятного ответа.
+    already = team.pk == photo.team_id or photo.photo_teams.filter(team=team).exists()
+    # Суточный предел проверяется до создания связи: сервис вернул бы
+    # `None`, и человек не понял бы, почему список не изменился. Команда
+    # считается полем, поэтому предел общий с правкой сведений.
+    if not already and contributions.field_limit_reached(request.user, photo):
+        messages.error(
+            request,
+            _("За сутки можно добавить не больше %(limit)s полей. Попробуйте позже.")
+            % {"limit": contributions.DAILY_FIELD_LIMIT},
+        )
+        return redirect(
+            safe_next(request, reverse("photos:photo_detail", args=[photo.pk]))
+        )
+    if not already and teams.teams_limit_reached(photo):
+        messages.error(
+            request,
+            _("На одном фото можно указать не больше %(max)s команд.")
+            % {"max": teams.MAX_PHOTO_TEAMS},
+        )
+        return redirect(
+            safe_next(request, reverse("photos:photo_detail", args=[photo.pk]))
+        )
+
+    link = None if already else teams.add_team(photo, team, user=request.user)
+    if link is not None:
+        messages.success(request, _("Команда добавлена на фото."))
+    elif already:
+        messages.info(request, _("Эта команда уже указана на фото."))
+    else:
+        messages.error(
+            request,
+            _("На одном фото можно указать не больше %(max)s команд.")
+            % {"max": teams.MAX_PHOTO_TEAMS},
+        )
+    return redirect(safe_next(request, reverse("photos:photo_detail", args=[photo.pk])))
+
+
+@post_action("photos:my_photos")
+def photo_team_remove(request, pk, link_pk):
+    """Снять дополнительную команду с фото: только POST.
+
+    Снимает автор, модератор области или доверенный на опубликованном
+    фото (`can_change_teams`): ошибочную привязку исправляет тот, кто
+    знает, а не только владелец альбома. Связь ищется вместе с фото:
+    номер угадывается по порядку, и по чужому можно было бы снять команду
+    с другого снимка.
+
+    Основную так не убирают — её меняют, иначе фото потеряло бы привязку
+    к альбому. Сообщение объясняет отказ, а не молчит.
+    """
+    photo = _get_team_manageable_photo_or_404(request, pk)
+    link = PhotoTeam.objects.filter(pk=link_pk, photo=photo).first()
+    if link is not None and link.team_id == photo.team_id:
+        messages.info(request, _("Основную команду меняют, а не убирают."))
+    elif link is not None and teams.remove_team(photo, link):
+        messages.success(request, _("Команда убрана с фото."))
+    else:
+        messages.info(request, _("Команды уже нет."))
+    return redirect(safe_next(request, reverse("photos:photo_detail", args=[photo.pk])))
+
+
+@post_action("photos:my_photos")
+def photo_team_primary(request, pk, link_pk):
+    """Сделать дополнительную команду основной: только POST.
+
+    Узкое действие доверенного автора на опубликованном фото: он
+    исправляет ошибку, но полной правки чужого фото не получает
+    (`can_change_teams`). Старая основная не теряется — уходит
+    в дополнительные, поэтому число команд не растёт.
+    """
+    photo = _get_team_manageable_photo_or_404(request, pk)
+    link = PhotoTeam.objects.filter(pk=link_pk, photo=photo).first()
+    if link is not None and teams.set_primary_team(photo, link.team, request.user):
+        messages.success(request, _("Основная команда изменена."))
+    else:
+        messages.info(request, _("Команда уже основная."))
     return redirect(safe_next(request, reverse("photos:photo_detail", args=[photo.pk])))
 
 
@@ -818,7 +1005,14 @@ def photo_detail(request, pk):
         Photo.public.select_related("source", "team", "event", "uploaded_by")
         # `added_by` предвыбран вместе с человеком: подпись вкладчика
         # собирается из отметок, и без предвыборки каждая дала бы запрос.
-        .prefetch_related("photo_persons__person", "photo_persons__added_by")
+        .prefetch_related(
+            "photo_persons__person",
+            "photo_persons__added_by",
+            # Команды на странице печатаются списком, а их вкладчики идут
+            # в блок подписи: без предвыборки каждая связь дала бы запрос.
+            "photo_teams__team",
+            "photo_teams__added_by",
+        )
         .get(pk=photo.pk)
     )
 
@@ -854,6 +1048,10 @@ def photo_detail(request, pk):
     # смысл только у отклонённого фото с живым файлом: сломанный кадр
     # повторная проверка не исправит, автору нужен другой снимок.
     can_edit = services.can_edit_photo(request.user, photo)
+    # Вторая команда на снимке — тоже вклад: у полного фото ссылка
+    # «Дополнить сведения» не показывалась бы, и блок команд остался бы
+    # недоступен. Право считает сервис, шаблон флаг печатает.
+    can_add_teams = photo.is_public and services.can_add_team(request.user, photo)
     context = {
         "photo": photo,
         "photo_persons": photo_persons,
@@ -866,8 +1064,9 @@ def photo_detail(request, pk):
         # Список собирает `completeness.py`, а право на вклад — сервис:
         # шаблон печатает готовые подписи и ничего не сравнивает.
         "missing": missing,
-        "can_contribute": bool(missing)
-        and services.can_contribute_photo(request.user, photo),
+        "can_add_teams": can_add_teams,
+        "can_contribute": can_add_teams
+        or (bool(missing) and services.can_contribute_photo(request.user, photo)),
         # Люди — отдельная неполнота: у полного фото «Дополнить сведения»
         # не показывается, но отметить человека всё ещё нужно. Ссылка
         # остаётся вкладом, а не кнопкой модерации на публичной странице.
@@ -935,7 +1134,11 @@ def grid(request):
 
     team = request.GET.get("team")
     if team:
-        photos = photos.filter(team__slug=team)
+        # Команда бывает основной и дополнительной: фото с двумя командами
+        # должно попасть на обе страницы, но в одной галерее — один раз.
+        photos = photos.filter(
+            Q(team__slug=team) | Q(extra_teams__slug=team)
+        ).distinct()
 
     event = request.GET.get("event")
     if event:

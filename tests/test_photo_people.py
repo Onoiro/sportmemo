@@ -14,7 +14,7 @@ from django.urls import reverse
 from apps.catalog.models import NameKind, NameVisibility, Person, PersonName
 from apps.core.models import Status
 from apps.photos.forms import PersonCreateForm, PhotoPersonForm
-from apps.photos.models import PhotoPerson, PhotoPersonRole
+from apps.photos.models import PhotoPerson, PhotoPersonRole, PhotoTeam
 from apps.photos.people import (
     MAX_PHOTO_PEOPLE,
     PersonOption,
@@ -126,6 +126,59 @@ def test_label_has_year_and_team():
     options = person_options(photo, None)
 
     assert options[0].label == "Сергей Иванов, 1971, Русстар"
+
+
+def test_extra_team_roster_goes_first():
+    """Состав второй команды фото идёт раньше остальных людей."""
+    primary = TeamFactory(name="Русстар")
+    extra = TeamFactory(name="Соколы")
+    photo = PhotoFactory(team=primary, year=1994)
+    PhotoTeam.objects.create(photo=photo, team=extra)
+    other = PersonFactory(
+        first_name="Борис", last_name="Абрамов", status=Status.PUBLISHED
+    )
+    member = PersonFactory(first_name="Яков", last_name="Яшин", status=Status.PUBLISHED)
+    TeamMembershipFactory(team=extra, person=member, year_from=1992, year_to=1996)
+
+    options = person_options(photo, None)
+
+    assert [option.person for option in options] == [member, other]
+    assert options[0].is_team_member is True
+    assert options[1].is_team_member is False
+
+
+def test_extra_team_roster_respects_year():
+    """Членство второй команды вне года снимка не делает человека своим."""
+    primary = TeamFactory(name="Русстар")
+    extra = TeamFactory(name="Соколы")
+    photo = PhotoFactory(team=primary, year=1994)
+    PhotoTeam.objects.create(photo=photo, team=extra)
+    member = PersonFactory(
+        first_name="Борис", last_name="Абрамов", status=Status.PUBLISHED
+    )
+    TeamMembershipFactory(team=extra, person=member, year_from=1998, year_to=2000)
+
+    options = person_options(photo, None)
+
+    assert options[0].person == member
+    assert options[0].is_team_member is False
+
+
+def test_label_names_extra_team():
+    """Подпись называет команду, в которой человек стоит на снимке."""
+    primary = TeamFactory(name="Русстар")
+    extra = TeamFactory(name="Соколы")
+    photo = PhotoFactory(team=primary, year=1994)
+    PhotoTeam.objects.create(photo=photo, team=extra)
+    person = PersonFactory(
+        first_name="Сергей", last_name="Иванов", status=Status.PUBLISHED
+    )
+    TeamMembershipFactory(team=extra, person=person, year_from=1990, year_to=1995)
+
+    options = person_options(photo, None)
+
+    assert options[0].label == "Сергей Иванов, 1995, Соколы"
+    assert resolve_person(photo, None, "Иванов Сергей") == options
 
 
 def test_merged_person_is_not_a_candidate():
@@ -1392,7 +1445,9 @@ class TestPhotoPeoplePage:
 
         html = client.get(_url(EDIT_URL, photo)).content.decode()
 
-        assert 'class="people-form"' not in html
+        # Блок команд переиспользует класс `people-form`, поэтому форму
+        # людей ищем по её адресу, а не по оформлению.
+        assert _url(ADD_URL, photo) not in html
         assert f"не больше {MAX_PHOTO_PEOPLE} человек" in html
 
     def test_create_page_opens_for_author(self, client, user, baseball):

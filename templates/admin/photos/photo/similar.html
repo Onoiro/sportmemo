@@ -63,8 +63,12 @@
                     {% endif %}
                 </td>
                 <td>
-                    {% if item.photo.team %}
-                        {{ item.photo.team.name }}
+                    {% comment %}
+                    У кандидата может быть несколько команд: `teams_summary`
+                    называет основную и считает остальные.
+                    {% endcomment %}
+                    {% if item.photo.teams_summary %}
+                        {{ item.photo.teams_summary }}
                     {% else %}
                         <span class="help">—</span>
                     {% endif %}

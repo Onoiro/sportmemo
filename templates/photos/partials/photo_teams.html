@@ -1,0 +1,162 @@
+{% load i18n %}
+{% comment %}
+Команды на фото — часть правки снимка, а не публичной страницы: кнопок
+модерации здесь нет. Партиал стоит после формы данных и перед блоком
+людей: вложенные формы недопустимы, а «Добавить» не должно отправлять
+ещё и метаданные снимка.
+
+Оформление взято у блока людей (`people-block`, `people-list`,
+`people-form`): это тот же список связей с формой добавления, и два
+набора классов разъехались бы по отступам. Своих стилей у блока нет.
+
+Основная команда живёт в `Photo.team`, дополнительные — в `photo_teams`.
+Порядок тот же, что у `Photo.teams`: основная первой, остальные
+по алфавиту. Ссылка ведёт на команду, только если она опубликована:
+черновик выводится текстом (правило «ссылка на неопубликованную
+сущность не создаётся нигде»).
+{% endcomment %}
+<section class="people-block" id="photo-teams">
+    <h2 class="people-block__title h5">{% trans "Команды на фото" %}</h2>
+
+    {% if photo.teams %}
+        <ul class="person-list people-list">
+            {% if photo.team %}
+                <li class="person-list__item people-list__item">
+                    {% if photo.team.is_published %}
+                        <a class="person-list__name" href="{{ photo.team.get_absolute_url }}">{{ photo.team.name }}</a>
+                    {% else %}
+                        <span class="person-list__name">{{ photo.team.name }}</span>
+                    {% endif %}
+                    <span class="badge text-bg-secondary">{% trans "основная" %}</span>
+                </li>
+            {% endif %}
+            {% for link in photo_teams %}
+                {% comment %}
+                Основная может оказаться и среди связей (битые данные после
+                ручной правки): второй раз её не печатаем. Правило дублей
+                живёт в `Photo.teams`, здесь только сравнение номеров.
+                {% endcomment %}
+                {% if link.team_id != photo.team_id %}
+                    <li class="person-list__item people-list__item">
+                        {% if link.team.is_published %}
+                            <a class="person-list__name" href="{{ link.team.get_absolute_url }}">{{ link.team.name }}</a>
+                        {% else %}
+                            <span class="person-list__name">{{ link.team.name }}</span>
+                        {% endif %}
+                        {% if can_change_teams %}
+                            {% comment %}
+                            Снять и сменить основную может автор, модератор
+                            области или доверенный на опубликованном фото.
+                            Право считает сервис, шаблон флаг печатает.
+                            {% endcomment %}
+                            <span class="people-list__remove">
+                                <form class="d-inline" method="post"
+                                      action="{% url 'photos:photo_team_primary' photo.pk link.pk %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{{ teams_next_url }}">
+                                    <input type="hidden" name="return_page" value="{{ teams_return_page }}">
+                                    <button class="btn btn-sm btn-outline-secondary" type="submit">
+                                        {% trans "Сделать основной" %}
+                                    </button>
+                                </form>
+                                <form class="d-inline" method="post"
+                                      action="{% url 'photos:photo_team_remove' photo.pk link.pk %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{{ teams_next_url }}">
+                                    <input type="hidden" name="return_page" value="{{ teams_return_page }}">
+                                    <button class="btn btn-sm btn-outline-secondary" type="submit">
+                                        {% trans "Убрать" %}
+                                    </button>
+                                </form>
+                            </span>
+                        {% endif %}
+                    </li>
+                {% endif %}
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="people-block__empty">{% trans "Пока команда не указана." %}</p>
+    {% endif %}
+
+    {% if teams_limit_reached %}
+        {% comment %}
+        Форма заменяется подписью: сервис отказал бы в добавлении, и поле
+        ввода вело бы человека в тупик. Число берётся из константы сервиса.
+        {% endcomment %}
+        <p class="people-block__limit">
+            {% blocktranslate with max=teams_max %}На одном фото можно указать не больше {{ max }} команд.{% endblocktranslate %}
+        </p>
+    {% else %}
+        <form class="people-form" method="post"
+              action="{% url 'photos:photo_team_add' photo.pk %}" novalidate>
+            {% csrf_token %}
+            {% comment %}
+            Адрес возврата — эта же страница: без него человек после
+            добавления улетел бы в кабинет и терял место, где остановился.
+            `return_page` подсказывает, что рисовать при ошибке; право
+            сервер проверит заново.
+            {% endcomment %}
+            <input type="hidden" name="next" value="{{ teams_next_url }}">
+            <input type="hidden" name="return_page" value="{{ teams_return_page }}">
+
+            {% if teams_form.non_field_errors %}
+                <div class="alert alert-danger" role="alert">{{ teams_form.non_field_errors }}</div>
+            {% endif %}
+
+            {% for field in teams_form %}
+                <div class="people-form__field">
+                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}
+                        <div class="form-text">{{ field.help_text }}</div>
+                    {% endif %}
+                    {{ field.errors }}
+                </div>
+            {% endfor %}
+
+            {% if teams_form.ambiguous %}
+                {% comment %}
+                Два клуба с одним названием не угадываются: человек выбирает
+                по подписи с городом. Список выводится после поля, потому
+                что ошибка стоит там же.
+                {% endcomment %}
+                <ul class="people-form__ambiguous">
+                    {% for team in teams_form.ambiguous %}
+                        <li>{{ team.full_name }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+
+            {% if teams_form.unresolved %}
+                {% comment %}
+                Текст ошибки экранируется, ссылку в него не вставить. Поэтому
+                выход из тупика «не нашли» стоит рядом, с уже подставленным
+                названием.
+                {% endcomment %}
+                <a class="people-form__link"
+                   href="{% url 'catalog:team_create' %}?next={{ teams_next_url|urlencode }}&amp;name={{ teams_form.unresolved|urlencode }}">
+                    {% blocktranslate with name=teams_form.unresolved %}Создать команду «{{ name }}»{% endblocktranslate %}
+                </a>
+            {% else %}
+                <a class="people-form__link"
+                   href="{% url 'catalog:team_create' %}?next={{ teams_next_url|urlencode }}">
+                    {% trans "Создать команду" %}
+                </a>
+            {% endif %}
+
+            <datalist id="photo-team-options">
+                {% comment %}
+                Значение — то, что резолв поймёт; форма отдаёт готовые
+                подписи из той же выборки, что и `resolve_team()`.
+                {% endcomment %}
+                {% for name in teams_form.suggestions %}
+                    <option value="{{ name }}"></option>
+                {% endfor %}
+            </datalist>
+
+            <div class="people-form__actions">
+                <button class="btn btn-primary" type="submit">{% trans "Добавить" %}</button>
+            </div>
+        </form>
+    {% endif %}
+</section>

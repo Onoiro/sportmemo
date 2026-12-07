@@ -40,6 +40,7 @@ from apps.photos.models import (
     Photo,
     PhotoPerson,
     PhotoPersonRole,
+    PhotoTeam,
     Source,
     SourceKind,
 )
@@ -771,6 +772,7 @@ class Command(BaseCommand):
         sources = self._seed_sources()
         photos = self._seed_photos(teams, events, sources, options["photos"])
         self._seed_photo_persons(photos, persons)
+        self._seed_photo_teams(photos)
 
         self.stdout.write(
             self.style.SUCCESS(
@@ -1037,6 +1039,33 @@ class Command(BaseCommand):
                         "added_by": self.demo_user,
                     },
                 )
+
+    def _seed_photo_teams(self, photos):
+        """Вторая команда на снимке с турнира.
+
+        На игровом кадре почти всегда две команды, а демо-архив без них
+        проверял бы страницу команды, подсказки людей и поиск только на
+        одной. Берём участника события, отличного от основной команды.
+        Свой генератор с тем же seed: общий `self.rng` уже прокручен
+        людьми, и выбор не должен от них зависеть. `update_or_create`
+        держит повторный запуск идемпотентным.
+        """
+        rng = random.Random(DEMO_SEED)
+        for photo in photos:
+            if not photo.event_id:
+                continue
+            candidates = [
+                link.team
+                for link in photo.event.event_teams.select_related("team")
+                if link.team_id != photo.team_id and link.team.deleted_at is None
+            ]
+            if not candidates:
+                continue
+            PhotoTeam.objects.update_or_create(
+                photo=photo,
+                team=rng.choice(candidates),
+                defaults={"added_by": self.demo_user},
+            )
 
     # --- служебное -----------------------------------------------------
 

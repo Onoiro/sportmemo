@@ -19,7 +19,7 @@ from django.http import QueryDict
 from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.models import Event, EventType, Team
-from apps.core.shortcuts import photos_count
+from apps.core.shortcuts import photos_count, team_photos_count
 
 # Подпись десятилетия: «1980-е». Год в подписи — начало десятилетия.
 DECADE_LABEL = _("%(start)s-е")
@@ -261,7 +261,7 @@ def team_filters(request):
     decade = selected_value(request, "decade", {value for value, _ in decades})
     sort = selected_value(request, "sort", set(TEAM_SORT_ORDER)) or DEFAULT_TEAM_SORT
 
-    queryset = published.annotate(photos_total=photos_count())
+    queryset = published.annotate(photos_total=team_photos_count())
     if city:
         queryset = queryset.filter(city__iexact=city)
     if decade:

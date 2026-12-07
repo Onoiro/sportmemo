@@ -12,6 +12,7 @@
 
 from dataclasses import dataclass
 
+from django.db.models import Q
 from django.http import QueryDict
 
 from apps.core.shortcuts import visible_photos, with_people_flag
@@ -52,13 +53,27 @@ def identify_photos():
 
 
 def _team_pairs(queryset):
-    """Пары «slug, название» команд, у которых есть неполные фото."""
-    return list(
-        queryset.filter(team__isnull=False)
-        .values_list("team__slug", "team__name")
-        .order_by("team__name", "team__slug")
-        .distinct()
+    """Пары «slug, название» команд, у которых есть неполные фото.
+
+    Команда бывает основной и дополнительной (`Photo.team` и
+    `Photo.extra_teams`), поэтому справочник собирается из обеих связей:
+    иначе фото с дополнительной командой отбиралось бы фильтром, которого
+    нет в списке.
+
+    Две выборки сливаются в Python: у связей разные имена колонок, и общий
+    `order_by` по объединению назвал бы только одну из них. Сортировка —
+    по названию, при равенстве по slug: список должен быть один и тот же
+    при каждом открытии страницы.
+    """
+    rows = list(
+        queryset.filter(team__isnull=False).values_list("team__slug", "team__name")
     )
+    rows += list(
+        queryset.filter(extra_teams__isnull=False).values_list(
+            "extra_teams__slug", "extra_teams__name"
+        )
+    )
+    return sorted(set(rows), key=lambda pair: (pair[1], pair[0]))
 
 
 def identify_filters(request):
@@ -77,7 +92,11 @@ def identify_filters(request):
         for slug, name in pairs
     )
 
-    queryset = base.filter(team__slug=selected) if selected else base
+    queryset = (
+        base.filter(Q(team__slug=selected) | Q(extra_teams__slug=selected)).distinct()
+        if selected
+        else base
+    )
 
     query = QueryDict("", mutable=True)
     if selected:

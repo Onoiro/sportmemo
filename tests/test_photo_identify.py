@@ -19,7 +19,7 @@ from django.utils import timezone
 from apps.core.models import Status
 from apps.core.shortcuts import visible_photos, with_people_flag
 from apps.photos.identify import identify_filters, identify_photos
-from apps.photos.models import SourceOrigin
+from apps.photos.models import PhotoTeam, SourceOrigin
 from tests.factories import (
     EventFactory,
     PersonFactory,
@@ -275,6 +275,28 @@ class TestIdentifyFilters:
         selected = [option for option in filters.options if option.selected]
         assert [option.value for option in selected] == [chosen.slug]
         assert filters.reset_url == "/photos/identify/"
+
+    def test_options_include_extra_team(self):
+        """Вторая команда на снимке должна попасть в справочник фильтра."""
+        extra = TeamFactory(name="Акулы")
+        photo = PhotoFactory(title="", caption="")
+        PhotoTeam.objects.create(photo=photo, team=extra)
+
+        labels = [option.label for option in self._filters().options]
+
+        assert "Акулы" in labels
+
+    def test_extra_team_filter_narrows_list(self):
+        extra = TeamFactory(name="Акулы")
+        inside = PhotoFactory(title="", caption="")
+        PhotoTeam.objects.create(photo=inside, team=extra)
+        outside = PhotoFactory(title="", caption="")
+
+        filters = self._filters({"team": extra.slug})
+
+        pks = set(filters.queryset.values_list("pk", flat=True))
+        assert pks == {inside.pk}
+        assert outside.pk not in pks
 
     @staticmethod
     def _full_fields():

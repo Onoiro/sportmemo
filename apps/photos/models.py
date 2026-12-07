@@ -201,6 +201,18 @@ class Photo(TimeStampedModel, StatusModel, SoftDeleteModel, MergeableModel):
         on_delete=models.SET_NULL,
         related_name="photos",
     )
+    # Основная команда остаётся отдельным полем, а не первой связью M2M:
+    # она значит «к чьему альбому относится снимок», и на ней держатся
+    # индекс `(team, year)`, `PhotoDetailsForm` и правила полноты.
+    # Остальные команды нужны только для поиска и показа.
+    extra_teams = models.ManyToManyField(
+        "catalog.Team",
+        verbose_name=_("ещё команды"),
+        through="PhotoTeam",
+        through_fields=("photo", "team"),
+        related_name="extra_photos",
+        blank=True,
+    )
     year = models.SmallIntegerField(_("год"), null=True, blank=True, db_index=True)
     taken_date = models.DateField(_("дата съёмки"), null=True, blank=True)
     title = models.CharField(_("заголовок"), max_length=300, blank=True)
@@ -362,6 +374,62 @@ class Photo(TimeStampedModel, StatusModel, SoftDeleteModel, MergeableModel):
         """Подпись картинки для `alt`: текст фото или нейтральное слово."""
         return self.display_caption or str(_("Фотография"))
 
+    @property
+    def teams(self) -> tuple:
+        """Основная команда и дополнительные, без дублей.
+
+        Основная идёт первой: она значит «к чьему альбому относится
+        снимок», и её человек ищет в подписи. Дополнительные сортируются
+        по названию, чтобы порядок не зависел от порядка добавления.
+
+        Основная может оказаться и в `photo_teams` (битые данные после
+        ручной правки): дубликат отсекается, иначе одна команда стояла
+        бы на странице дважды.
+        """
+        extra = []
+        seen = set()
+        if self.team_id:
+            seen.add(self.team_id)
+            primary = self.team
+        else:
+            primary = None
+        for link in self.photo_teams.all():
+            if link.team_id in seen:
+                continue
+            seen.add(link.team_id)
+            extra.append(link.team)
+        extra.sort(key=lambda team: team.name.casefold())
+        if primary is None:
+            return tuple(extra)
+        return (primary, *extra)
+
+    @property
+    def extra_team_names(self) -> list:
+        """Названия дополнительных команд: для поиска и тестов."""
+        return [team.name for team in self.teams if team.pk != self.team_id]
+
+    @property
+    def teams_summary(self) -> str:
+        """Подпись команд для карточки: название или «название, ещё N».
+
+        На карточке места мало, а полный список команд там не нужен:
+        основная названа, остальные сжаты в число.
+        """
+        teams = self.teams
+        if not teams:
+            return ""
+        if len(teams) == 1:
+            return teams[0].name
+        return _("%(name)s, ещё %(count)d") % {
+            "name": teams[0].name,
+            "count": len(teams) - 1,
+        }
+
+    @property
+    def teams_heading(self) -> str:
+        """Заголовок списка команд на странице фото: «Команда» / «Команды»."""
+        return str(_("Команды") if len(self.teams) > 1 else _("Команда"))
+
     def get_absolute_url(self):
         """Ссылка на страницу фото.
 
@@ -481,6 +549,7 @@ class Photo(TimeStampedModel, StatusModel, SoftDeleteModel, MergeableModel):
         from apps.catalog.models import Person
         from apps.comments.models import Comment
         from apps.moderation.models import Report
+        from apps.photos.teams import merge_photo_teams
 
         for link in self.photo_persons.select_related("person"):
             # `UniqueConstraint(photo, person)`: массовый `update()` упал бы
@@ -527,6 +596,66 @@ class Photo(TimeStampedModel, StatusModel, SoftDeleteModel, MergeableModel):
                 filled.append(field)
         if filled:
             target.save(update_fields=[*filled, "updated_at"])
+
+        # Дополнительные команды переносим после заполнения полей: чистка
+        # «основная не входит в дополнительные» должна видеть итоговую
+        # основную канона, иначе связь с только что заполненной командой
+        # осталась бы дублем.
+        merge_photo_teams(self, target)
+
+
+class PhotoTeam(TimeStampedModel):
+    """Дополнительная команда на фото (основная живёт в `Photo.team`).
+
+    В игровых видах спорта на снимке почти всегда две команды, а после
+    турнира — три и больше. Основная отделена от дополнительных осознанно:
+    основная — та, к чьему альбому относится снимок, дополнительные — те,
+    кто на нём есть.
+
+    Through-модель, а не простой M2M: `added_by` и `added_at` нужны
+    суточному лимиту вклада и блоку «Подпись дополнили», и правила вклада
+    не заводят второй журнал. `PhotoTeam` — не содержательная сущность,
+    поэтому снимается физически, как `PhotoPerson`: `deleted_at` у неё нет,
+    а инвариант о мягком удалении касается объектов с этим полем.
+    """
+
+    photo = models.ForeignKey(
+        Photo,
+        verbose_name=_("фотография"),
+        on_delete=models.CASCADE,
+        related_name="photo_teams",
+    )
+    # Обратная связь не нужна: «фото, где команда дополнительная» уже
+    # называется `Team.extra_photos`, и второе имя путало бы читателя.
+    team = models.ForeignKey(
+        "catalog.Team",
+        verbose_name=_("команда"),
+        on_delete=models.CASCADE,
+        related_name="+",
+    )
+    added_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("добавил"),
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    added_at = models.DateTimeField(_("дата добавления"), auto_now_add=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = _("команда на фото")
+        verbose_name_plural = _("команды на фото")
+        ordering = ["photo", "team"]
+        constraints = [
+            models.UniqueConstraint(fields=["photo", "team"], name="unique_photo_team"),
+        ]
+        indexes = [models.Index(fields=["team"])]
+
+    def __str__(self):
+        return f"{self.team} — {self.photo}"
 
 
 class PhotoPersonRole(models.TextChoices):

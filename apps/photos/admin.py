@@ -16,7 +16,7 @@ from apps.core.admin_mixins import (
     ModerationActionsMixin,
 )
 from apps.photos import similar
-from apps.photos.models import Photo, PhotoPerson, Source
+from apps.photos.models import Photo, PhotoPerson, PhotoTeam, Source
 from apps.photos.processing import PHASH_HEX_LENGTH, normalize_crop_data
 from apps.photos.tasks import enqueue_photo_processing
 
@@ -85,6 +85,24 @@ class PhotoPersonInline(admin.TabularInline):
     fields = ("person", "role", "position", "note")
 
 
+class PhotoTeamInline(admin.TabularInline):
+    """Дополнительные команды снимка.
+
+    M2M с `through` в форме админки не редактируется, поэтому связи
+    живут инлайном: модератору нужно видеть, кто и когда добавил команду.
+    """
+
+    model = PhotoTeam
+    extra = 0
+    autocomplete_fields = ("team",)
+    fields = ("team", "added_by", "added_at")
+    # `added_by` и `added_at` — след вклада, а не поле для правки. Автор
+    # связи вводится не вручную, а автоматом; выбор пользователя в списке
+    # открыл бы модератору адреса всех аккаунтов, а раздел пользователей
+    # закрыт суперадмину.
+    readonly_fields = ("added_by", "added_at")
+
+
 @admin.register(Source)
 class SourceAdmin(BaseHistoryAdmin):
     list_display = (
@@ -123,7 +141,14 @@ class PhotoAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
         "year",
         "deleted_at",
     )
-    search_fields = ("title", "caption", "phash", "team__name", "event__name")
+    search_fields = (
+        "title",
+        "caption",
+        "phash",
+        "team__name",
+        "event__name",
+        "extra_teams__name",
+    )
     autocomplete_fields = (
         "sport",
         "source",
@@ -147,7 +172,7 @@ class PhotoAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
         "crop_data",
         "merged_into",
     )
-    inlines = (PhotoPersonInline,)
+    inlines = (PhotoPersonInline, PhotoTeamInline)
     actions = (*MERGE_ACTIONS, *MODERATION_ACTIONS, "action_reprocess")
     date_hierarchy = "created_at"
     fieldsets = (

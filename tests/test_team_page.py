@@ -11,6 +11,8 @@ from django.urls import reverse
 
 from apps.catalog.models import NameVisibility, Person, Team, TeamMembership
 from apps.core.models import Status
+from apps.core.shortcuts import team_photos_count
+from apps.photos.models import PhotoTeam
 from tests.factories import EventFactory, PhotoFactory
 from tests.utils import publish_with_attributes
 
@@ -393,3 +395,51 @@ class TestTeamPageLayout:
         assert "Москва" in html
         assert "1985" in html
         assert baseball.name in html
+
+
+class TestTeamExtraTeams:
+    """Дополнительные команды на фото (подэтап 6.9).
+
+    Фото игры почти всегда с двумя командами, и снимок должен находиться
+    на странице каждой из них, а счётчик — совпадать с числом карточек.
+    """
+
+    def test_photo_with_extra_team_is_shown_on_its_page(self, client, baseball, user):
+        main = make_team(baseball, user, "Динамо")
+        extra = make_team(baseball, user, "Соколы")
+        photo = PhotoFactory(sport=baseball, team=main, caption="Финал")
+        PhotoTeam.objects.create(photo=photo, team=extra)
+
+        html = client.get(extra.get_absolute_url()).content.decode()
+
+        assert photo.get_absolute_url() in html
+
+    def test_counter_counts_extra_teams(self, baseball, user):
+        team = make_team(baseball, user, "Соколы")
+        PhotoFactory(sport=baseball, team=team)
+        extra_photo = PhotoFactory(
+            sport=baseball, team=make_team(baseball, user, "Динамо")
+        )
+        PhotoTeam.objects.create(photo=extra_photo, team=team)
+
+        counted = (
+            Team.public.published()
+            .annotate(photos_total=team_photos_count())
+            .get(pk=team.pk)
+        )
+
+        assert counted.photos_total == 2
+
+    def test_broken_duplicate_link_is_shown_once(self, client, baseball, user):
+        """Команда и основная, и дополнительная: карточка одна.
+
+        Такое бывает после ручной правки в админке; `distinct()` и правило
+        `Photo.teams` должны не дать задвоить снимок.
+        """
+        team = make_team(baseball, user, "Соколы")
+        photo = PhotoFactory(sport=baseball, team=team, caption="Финал")
+        PhotoTeam.objects.create(photo=photo, team=team)
+
+        html = client.get(team.get_absolute_url()).content.decode()
+
+        assert html.count(photo.get_absolute_url()) == 1

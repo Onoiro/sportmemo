@@ -5,13 +5,15 @@
 """
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.catalog.models import NameVisibility
 from apps.core.models import Status
-from apps.core.shortcuts import PHOTO_PAGE_SIZE
-from apps.photos.models import Photo, PhotoPerson
-from tests.factories import PhotoFactory, SourceFactory
+from apps.core.shortcuts import PHOTO_PAGE_SIZE, visible_photos, with_people_flag
+from apps.photos.models import Photo, PhotoPerson, PhotoTeam
+from tests.factories import PhotoFactory, SourceFactory, TeamFactory
 from tests.utils import make_image_file
 
 pytestmark = pytest.mark.django_db
@@ -410,3 +412,50 @@ class TestGalleryOnPages:
 
         assert response.status_code == 200
         assert html.count('class="photo-card"') == 1
+
+
+class TestExtraTeamCards:
+    """Команды на карточке и в htmx-фрагменте (подэтап 6.9)."""
+
+    def test_card_prints_teams_summary(self, client, baseball):
+        primary = TeamFactory(sport=baseball, name="Соколы")
+        extra = TeamFactory(sport=baseball, name="Акулы")
+        photo = PhotoFactory(sport=baseball, team=primary, caption="Финал")
+        PhotoTeam.objects.create(photo=photo, team=extra)
+
+        html = client.get(reverse("photos:grid")).content.decode()
+
+        assert "Соколы, ещё 1" in html
+
+    def test_fragment_does_not_duplicate_card(self, client, baseball):
+        """Команда и основная, и дополнительная: одна карточка."""
+        team = TeamFactory(sport=baseball, name="Соколы")
+        photo = PhotoFactory(sport=baseball, team=team, caption="Финал")
+        PhotoTeam.objects.create(photo=photo, team=team)
+
+        html = client.get(reverse("photos:grid"), {"team": team.slug}).content.decode()
+
+        assert html.count('class="photo-card"') == 1
+
+    def test_query_count_does_not_grow_with_cards(self, baseball):
+        """Команды предвыбраны: число запросов не зависит от числа карточек."""
+
+        def count_queries():
+            # Как на страницах с карточками: связи карточки предвыбраны.
+            queryset = with_people_flag(visible_photos()).select_related(
+                "team", "event"
+            )
+            with CaptureQueriesContext(connection) as captured:
+                summaries = [photo.teams_summary for photo in queryset]
+            assert summaries
+            return len(captured)
+
+        photo = PhotoFactory(sport=baseball, team=TeamFactory(sport=baseball))
+        PhotoTeam.objects.create(photo=photo, team=TeamFactory(sport=baseball))
+        one_card = count_queries()
+
+        for _ in range(4):
+            other = PhotoFactory(sport=baseball, team=TeamFactory(sport=baseball))
+            PhotoTeam.objects.create(photo=other, team=TeamFactory(sport=baseball))
+
+        assert count_queries() == one_card

@@ -21,12 +21,19 @@ from apps.search.indexing import reindex_queryset
 
 # Порядок вывода. `Person` берётся с `prefetch_related`: варианты имён
 # входят в текст человека, и без предзагрузки на каждого человека шёл бы
-# отдельный запрос.
+# отдельный запрос. Фото предзагружает команды и событие по той же
+# причине: они входят в текст фото.
 MODELS = {
     "team": (Team, "команды", Team.objects.all()),
     "person": (Person, "люди", Person.objects.prefetch_related("names")),
     "event": (Event, "события", Event.objects.all()),
-    "photo": (Photo, "фотографии", Photo.objects.all()),
+    "photo": (
+        Photo,
+        "фотографии",
+        Photo.objects.select_related("team", "event").prefetch_related(
+            "photo_teams__team"
+        ),
+    ),
 }
 
 

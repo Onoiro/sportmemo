@@ -20,7 +20,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from apps.core.authors import user_label
-from apps.photos.models import Photo, PhotoPerson
+from apps.photos.models import Photo, PhotoPerson, PhotoTeam
 
 DAILY_FIELD_LIMIT = 30
 DAILY_PEOPLE_LIMIT = 20
@@ -44,6 +44,9 @@ class ContributionCount:
 
     fields: int
     people: int
+    # Дополнительные команды считаются полями: это тот же вклад в подпись,
+    # и отдельный предел на команды человеку не объяснить.
+    teams: int = 0
 
 
 def _changed_fields(record, previous) -> int:
@@ -102,7 +105,14 @@ def contributions_today(user) -> ContributionCount:
         .exclude(photo__uploaded_by=user)
         .count()
     )
-    return ContributionCount(fields=fields, people=people)
+    # Снятие команды лимит не расходует: считается только добавление,
+    # а исправление чужой ошибки — не вклад в подпись.
+    teams_count = (
+        PhotoTeam.objects.filter(added_by=user, added_at__gte=since)
+        .exclude(photo__uploaded_by=user)
+        .count()
+    )
+    return ContributionCount(fields=fields, people=people, teams=teams_count)
 
 
 def limits_apply(user, photo) -> bool:
@@ -120,10 +130,16 @@ def limits_apply(user, photo) -> bool:
 
 
 def field_limit_reached(user, photo) -> bool:
-    """Исчерпан ли суточный лимит изменённых полей."""
+    """Исчерпан ли суточный лимит изменённых полей.
+
+    Дополнительная команда — тоже поле: она меняет подпись снимка так же,
+    как год или событие. Предел общий, иначе человек обходил бы его,
+    дописывая команды вместо полей.
+    """
     if not limits_apply(user, photo):
         return False
-    return contributions_today(user).fields >= DAILY_FIELD_LIMIT
+    counted = contributions_today(user)
+    return counted.fields + counted.teams >= DAILY_FIELD_LIMIT
 
 
 def people_limit_reached(user, photo) -> bool:
@@ -136,14 +152,22 @@ def people_limit_reached(user, photo) -> bool:
 def photo_contributors(photo) -> list[str]:
     """Кто дополнил сведения чужого фото, по алфавиту и без дублей.
 
-    Вкладчик людей берётся из `PhotoPerson.added_by`, вкладчик полей —
-    из истории. Автор фото не входит: он заполнял свой снимок, а не
-    дополнял чужой. Модератор, менявший только статус, тоже не входит —
-    `_changed_fields` даёт ноль. Подпись строит `user_label()`, а не
-    `User.__str__`: email на публичной странице был бы утечкой.
+    Вкладчик людей берётся из `PhotoPerson.added_by`, вкладчик команд —
+    из `PhotoTeam.added_by`, вкладчик полей — из истории. Автор фото
+    не входит: он заполнял свой снимок, а не дополнял чужой. Модератор,
+    менявший только статус, тоже не входит — `_changed_fields` даёт ноль.
+    Подпись строит `user_label()`, а не `User.__str__`: email на публичной
+    странице был бы утечкой.
     """
     users = {}
     for link in photo.photo_persons.all():
+        if link.added_by_id is None or link.added_by_id == photo.uploaded_by_id:
+            continue
+        users[link.added_by_id] = link.added_by
+
+    # Вторую команду на снимке знает не только автор, и её вкладчик тоже
+    # заслужил подпись: без этого блок называл бы не всех.
+    for link in photo.photo_teams.all():
         if link.added_by_id is None or link.added_by_id == photo.uploaded_by_id:
             continue
         users[link.added_by_id] = link.added_by

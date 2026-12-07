@@ -802,6 +802,21 @@ Removal is allowed for the author, a moderator of the sport and a trusted
 author (on a published photo); everyone else gets 404. The "Know who is here?"
 link sits on the photo page for signed-in users: this is a contribution, not
 moderation.
+**Several teams on a photo** (6.9): the main team stays in `Photo.team` — the one
+whose album the photo belongs to; extra teams live in the `PhotoTeam` link
+(`Photo.extra_teams`), because the second team on a game photo is often known to
+another person and must be found by filters. There are at most four teams
+(`MAX_PHOTO_TEAMS`), the main team is never one of the extra teams, and extra
+teams without a main team are not allowed. The "Teams on the photo" block sits on
+both pages — `/photos/<pk>/edit/` and `/photos/<pk>/contribute/`, after the
+details form and before the people block. Any signed-in user adds a team
+(`can_add_team()`); only the author, a moderator of the sport or a trusted author
+removes one or makes it main on a published photo (`can_change_teams()`). A card
+prints `teams_summary` ("Соколы, ещё 1"), the photo page prints the full list
+under `teams_heading`. The team page, the htmx fragment, "Help identify" and the
+counter use both links; search indexes team and event names. A merge moves the
+links and may exceed the limit on purpose: data matters more, and a moderator
+sorts it out by hand.
 
 **Admin.** Moderation (publish / hide / reject / soft-delete / restore) is a list action; every
 decision is written to `ModerationAction`. Merging duplicates is the "Merge duplicates into one
@@ -1054,6 +1069,40 @@ chosen automatically. The DNS zone and its gotchas are in the README section
 - **A photo tag is not a content entity.** `PhotoPerson` is removed physically: it has no
   `deleted_at`, and soft delete in this project covers objects with `deleted_at`
   (invariant 9). "Who removed it and when" stays in `HistoricalRecords`.
+- **The main team lives in `Photo.team`, extra teams live in `PhotoTeam` through
+  `Photo.extra_teams`.** `PhotoTeam` follows `PhotoPerson`: `added_by`, `added_at`,
+  `HistoricalRecords`, physical removal (`deleted_at` is absent on the link). There is no
+  single list field: a second team must be found by filters, appear on the team page, in
+  the counter and in search, and text in a caption gives none of that.
+- **The rule "which teams are on the photo" lives in `apps/photos/teams.py`**, not in a form
+  or a view: `MAX_PHOTO_TEAMS = 4`, `add_team()`, `remove_team()`, `set_primary_team()`,
+  `replace_primary()`. The main team is never one of the extra teams, and extra teams
+  without a main team are not allowed; the database cannot express this, because the
+  comparison is against a column of another table.
+- **There are two rights for teams, and they differ.** `can_add_team()` follows
+  `can_contribute_photo()`: any signed-in user adds a team to a published photo, while a
+  draft is open to the author and a moderator. `can_change_teams()` allows the author, a
+  moderator of the sport or a trusted author on a published photo. `can_edit_photo()` is not
+  widened: a trusted author gets a narrow action, not someone else's details form. Outsiders
+  get **404, not 403**, the same rule as for editing.
+- **The service checks the limit, not the view.** `add_team()` returns `None` when the team is
+  already there, equals the main team or the limit is reached; the template gets a ready
+  `teams_limit_reached` flag and replaces the form with a note. A duplicate merge may exceed
+  the limit on purpose: losing data is worse than showing a fifth team.
+- **Public querysets for a team use both links with `distinct()`:**
+  `Q(team=team) | Q(extra_teams=team)`. The counter is `team_photos_count()`
+  (`apps/core/shortcuts.py`), the sum of two `Count(..., distinct=True)`: the main and the
+  extra set do not overlap, so nothing is counted twice. `photos_count()` for events and
+  years does not change.
+- **`with_people_flag()` prefetches `photo_teams__team`.** Otherwise `teams_summary` runs a
+  query per card: the function prepares card data, not just the people flag.
+- **A merge moves `PhotoTeam` links with deduplication instead of losing them.** The main team
+  of a source goes to the extra teams when the target already has another main team; when
+  teams merge, links where `target` just became the main team are deleted, otherwise one team
+  would be both main and extra.
+- **Search indexes team and event names** (`_photo_text()`); the public queryset filters
+  drafts out, as it does for the caption, and reindexing prefetches `photo_teams__team` and
+  `event`.
 - **EXIF is stored by allow-list** (`apps/photos/exif.py`); the GPS IFD is never read.
   `Artist` and `Copyright` stay as a hint for the moderator. The year from `DateTimeOriginal`
   is a form value only, never written to the database on its own.

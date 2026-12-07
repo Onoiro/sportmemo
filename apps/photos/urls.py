@@ -45,6 +45,24 @@ urlpatterns = [
         views.photo_person_remove,
         name="photo_person_remove",
     ),
+    # Команды на фото — рядом с людьми: это тоже действия снимка, и адреса
+    # стоят до общего `photos/<int:pk>/`. Связь ищется вместе с фото,
+    # поэтому номер связи идёт в адресе.
+    path(
+        "photos/<int:pk>/teams/add/",
+        views.photo_team_add,
+        name="photo_team_add",
+    ),
+    path(
+        "photos/<int:pk>/teams/<int:link_pk>/remove/",
+        views.photo_team_remove,
+        name="photo_team_remove",
+    ),
+    path(
+        "photos/<int:pk>/teams/<int:link_pk>/primary/",
+        views.photo_team_primary,
+        name="photo_team_primary",
+    ),
     # Повторная отправка меняет статус, поэтому POST-адрес стоит рядом
     # с уборкой из кабинета и до общего `photos/<int:pk>/`.
     path(

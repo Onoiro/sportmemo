@@ -13,8 +13,10 @@
 `display_name` не ищется никогда.
 
 Порядок кандидатов повторяет то, как человек вспоминает снимок: сначала
-люди из состава команды того года, потом остальные. Логика периодов
-не дублируется, её даёт `apps.catalog.roster.membership_years()`.
+люди из состава команд фото за его год, потом остальные. Команд на снимке
+бывает две и больше, и человек из второй так же вероятен, как из основной.
+Логика периодов не дублируется, её даёт
+`apps.catalog.roster.membership_years()`.
 """
 
 from dataclasses import dataclass
@@ -23,7 +25,13 @@ from datetime import date
 from django.db import IntegrityError, transaction
 from django.db.models import Case, IntegerField, Q, Value, When
 
-from apps.catalog.models import NameKind, NameVisibility, Person, PersonName
+from apps.catalog.models import (
+    NameKind,
+    NameVisibility,
+    Person,
+    PersonName,
+    TeamMembership,
+)
 from apps.catalog.roster import membership_years
 from apps.core.models import Status
 from apps.moderation.services import initial_status_for
@@ -173,18 +181,30 @@ def _word_q(words) -> Q:
     return narrowed
 
 
-def _roster_ids(photo) -> set[int]:
-    """Люди из состава команды фото за его год.
+def _photo_team_ids(photo) -> tuple:
+    """id всех команд фото: основная первой, дополнительные по названию.
 
-    Год у фото не заполнен — весь состав команды: гадать, какой год имел
-    в виду автор, нельзя. Незакрытые периоды считает `membership_years()`
-    с годом фото как верхней границей.
+    На снимке почти всегда две команды, и человек из второй так же
+    вероятен, как из основной. Поэтому подсказка и подпись смотрят
+    на весь набор, а не только на `photo.team`.
     """
-    if not photo.team_id:
+    return tuple(team.pk for team in photo.teams)
+
+
+def _roster_ids(photo, team_ids) -> set[int]:
+    """Люди из состава всех команд фото за его год.
+
+    Год у фото не заполнен — весь состав: гадать, какой год имел
+    в виду автор, нельзя. Незакрытые периоды считает `membership_years()`
+    с годом фото как верхней границей. Один запрос на все команды:
+    команд не больше четырёх, но лишние запросы на строку подсказки
+    не нужны.
+    """
+    if not team_ids:
         return set()
 
     ids = set()
-    for membership in photo.team.memberships.all():
+    for membership in TeamMembership.objects.filter(team_id__in=team_ids):
         if photo.year is None or photo.year in membership_years(membership, photo.year):
             ids.add(membership.person_id)
     return ids
@@ -204,11 +224,16 @@ def _ordered(queryset, roster_ids):
     return queryset.order_by(*order, "last_name", "first_name", "pk")
 
 
-def _membership_team(person, team_id):
-    """Команда для подписи: команда фото, иначе последняя по годам."""
+def _membership_team(person, team_ids):
+    """Команда для подписи: из команд фото, иначе последняя по годам.
+
+    Подпись «Иванов Сергей, 1971, Соколы» должна называть ту команду,
+    которая стоит на снимке. Если человек играл в обеих, берётся более
+    позднее членство: порядок `TeamMembership` уже идёт по убыванию года.
+    """
     memberships = list(person.memberships.all())
     for membership in memberships:
-        if team_id and membership.team_id == team_id:
+        if membership.team_id in team_ids:
             return membership.team
     return memberships[0].team if memberships else None
 
@@ -224,7 +249,7 @@ def _membership_year(person):
     return max(years) if years else None
 
 
-def _option(person, *, team_id, roster_ids) -> PersonOption:
+def _option(person, *, team_ids, roster_ids) -> PersonOption:
     """Собрать подпись один раз: шаблон печатает готовую строку.
 
     «Иванов Сергей» без контекста ничего не говорит, когда Ивановых
@@ -234,7 +259,7 @@ def _option(person, *, team_id, roster_ids) -> PersonOption:
     year = person.birth_year or _membership_year(person)
     if year:
         parts.append(str(year))
-    team = _membership_team(person, team_id)
+    team = _membership_team(person, team_ids)
     if team:
         parts.append(team.name)
     return PersonOption(
@@ -249,18 +274,23 @@ def _prepared(photo, user, *, text=""):
     queryset = _visible_persons(photo, user)
     if text:
         queryset = queryset.filter(_match_q(text))
-    roster_ids = _roster_ids(photo)
+    team_ids = _photo_team_ids(photo)
+    roster_ids = _roster_ids(photo, team_ids)
     queryset = _ordered(queryset.distinct(), roster_ids)
     # Подпись берёт команду и год из членств: без предвыборки это был бы
     # запрос на каждую строку списка.
-    return queryset.prefetch_related("memberships__team", "names"), roster_ids
+    return (
+        queryset.prefetch_related("memberships__team", "names"),
+        roster_ids,
+        team_ids,
+    )
 
 
 def person_options(photo, user, query="") -> list[PersonOption]:
     """Кандидаты для подсказки и поиска, лучшие первыми."""
-    queryset, roster_ids = _prepared(photo, user, text=_normalize(query))
+    queryset, roster_ids, team_ids = _prepared(photo, user, text=_normalize(query))
     return [
-        _option(person, team_id=photo.team_id, roster_ids=roster_ids)
+        _option(person, team_ids=team_ids, roster_ids=roster_ids)
         for person in queryset[:SEARCH_LIMIT]
     ]
 
@@ -292,11 +322,11 @@ def resolve_person(photo, user, value) -> list[PersonOption]:
         return []
 
     words = text.split()
-    queryset, roster_ids = _prepared(photo, user, text="")
+    queryset, roster_ids, team_ids = _prepared(photo, user, text="")
     queryset = queryset.filter(_word_q(words))
     matched = [person for person in queryset if text in _match_names(person)]
     return [
-        _option(person, team_id=photo.team_id, roster_ids=roster_ids)
+        _option(person, team_ids=team_ids, roster_ids=roster_ids)
         for person in matched[:SEARCH_LIMIT]
     ]
 

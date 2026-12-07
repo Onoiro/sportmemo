@@ -22,7 +22,12 @@ from django.db.models import Case, F, FloatField, Value, When
 from django.db.models.functions import Greatest, Lower
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.shortcuts import photos_count, visible_photos, with_people_flag
+from apps.core.shortcuts import (
+    photos_count,
+    team_photos_count,
+    visible_photos,
+    with_people_flag,
+)
 
 # Сколько элементов показываем в группе. Пагинации на странице результатов
 # нет: она обзорная, а не список.
@@ -194,7 +199,7 @@ def _teams(query):
         .filter(search_vector=query)
         .annotate(
             rank=SearchRank(F("search_vector"), query),
-            photos_total=photos_count(),
+            photos_total=team_photos_count(),
         )
         .order_by("-rank", "name")
     )

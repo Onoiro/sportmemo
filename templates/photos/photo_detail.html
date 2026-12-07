@@ -83,17 +83,20 @@
                     <dd>{{ photo.taken_date }}</dd>
                 {% endif %}
                 {% comment %}
+                Список команд: основная первой, дополнительные по алфавиту.
                 Ссылка на команду и событие — только если они опубликованы:
                 неопубликованные выводятся текстом (решение мастер-плана).
                 {% endcomment %}
-                {% if photo.team %}
-                    <dt>{% trans "Команда" %}</dt>
+                {% if photo.teams %}
+                    <dt>{{ photo.teams_heading }}</dt>
                     <dd>
-                        {% if photo.team.is_published %}
-                            <a href="{{ photo.team.get_absolute_url }}">{{ photo.team.name }}</a>
-                        {% else %}
-                            {{ photo.team.name }}
-                        {% endif %}
+                        {% for team in photo.teams %}
+                            {% if team.is_published %}
+                                <a href="{{ team.get_absolute_url }}">{{ team.name }}</a>
+                            {% else %}
+                                {{ team.name }}
+                            {% endif %}{% if not forloop.last %}, {% endif %}
+                        {% endfor %}
                     </dd>
                 {% endif %}
                 {% if photo.event %}

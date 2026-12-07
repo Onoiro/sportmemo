@@ -16,7 +16,13 @@ from apps.core.shortcuts import PHOTO_PAGE_SIZE, default_sport, visible_photos
 from apps.moderation.models import ReportStatus
 from apps.photos import services
 from apps.photos.forms import PhotoDetailsForm, PhotoFileForm
-from apps.photos.models import Photo, ProcessingStatus, Source, SourceOrigin
+from apps.photos.models import (
+    Photo,
+    PhotoTeam,
+    ProcessingStatus,
+    Source,
+    SourceOrigin,
+)
 from apps.photos.processing import (
     MAX_SIDE_PX,
     MAX_UPLOAD_BYTES,
@@ -1209,6 +1215,46 @@ class TestPhotoEditView:
         html = client.get(self._edit_url(photo)).content.decode()
 
         assert 'content="noindex, nofollow"' in html
+
+
+class TestEditTeamsBlock:
+    """Блок «Команды на фото» на втором шаге загрузки.
+
+    Основная команда живёт в поле данных, дополнительные — в блоке ниже:
+    это два независимых POST, и вложенные формы недопустимы.
+    """
+
+    def _edit_url(self, photo):
+        return f"/photos/{photo.pk}/edit/"
+
+    def test_block_lists_extra_team_and_add_form(self, client, user, baseball):
+        photo = PhotoFactory(
+            uploaded_by=user, sport=baseball, team=TeamFactory(sport=baseball)
+        )
+        extra = TeamFactory(sport=baseball, name="Акулы", status=Status.PUBLISHED)
+        PhotoTeam.objects.create(photo=photo, team=extra)
+        client.force_login(user)
+
+        html = client.get(self._edit_url(photo)).content.decode()
+
+        assert 'id="photo-teams"' in html
+        assert extra.name in html
+        assert 'id="id_team_extra_name"' in html
+        assert 'id="photo-team-options"' in html
+
+    def test_limit_replaces_form_with_note(self, client, user, baseball):
+        """Пятое поле ввода вело бы в тупик: сервис отказал бы."""
+        photo = PhotoFactory(
+            uploaded_by=user, sport=baseball, team=TeamFactory(sport=baseball)
+        )
+        for _ in range(3):
+            PhotoTeam.objects.create(photo=photo, team=TeamFactory(sport=baseball))
+        client.force_login(user)
+
+        html = client.get(self._edit_url(photo)).content.decode()
+
+        assert "не больше 4 команд" in html
+        assert 'id="photo-team-options"' not in html
 
 
 class TestRulesPage:

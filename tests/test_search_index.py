@@ -12,10 +12,11 @@
 import pytest
 from django.contrib.postgres.search import TrigramSimilarity
 from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from apps.catalog.models import Event, NameVisibility, Person, PersonName, Team
 from apps.core.models import Status
-from apps.photos.models import Photo
+from apps.photos.models import Photo, PhotoTeam
 from apps.search.indexing import (
     SEARCH_CONFIG,
     build_search_query,
@@ -126,6 +127,22 @@ class TestSearchText:
 
         assert "Финал 1994" in text
         assert "Победа в финале" in text
+
+    def test_photo_text_includes_event_and_teams(self, baseball, user):
+        """Снимок ищут по названию клуба и турнира, а не только по подписи."""
+        main = Team.objects.create(sport=baseball, name="Соколы", created_by=user)
+        extra = Team.objects.create(sport=baseball, name="Громовцы", created_by=user)
+        event = Event.objects.create(
+            sport=baseball, name="Кубок России", created_by=user
+        )
+        photo = PhotoFactory(sport=baseball, team=main, event=event)
+        PhotoTeam.objects.create(photo=photo, team=extra, added_by=user)
+
+        text = build_search_text(photo)
+
+        assert "Соколы" in text
+        assert "Громовцы" in text
+        assert "Кубок России" in text
 
     def test_person_full_name_is_indexed(self, user):
         person = Person.objects.create(
@@ -249,6 +266,46 @@ class TestIndexing:
         photo.refresh_from_db()
 
         assert search(Photo, "финал") == [photo]
+
+    def test_photo_is_found_by_main_team_name(self, baseball, user):
+        team = Team.objects.create(sport=baseball, name="Соколы", created_by=user)
+        photo = PhotoFactory(sport=baseball, team=team)
+
+        photo.refresh_from_db()
+
+        assert search(Photo, "сокол") == [photo]
+
+    def test_photo_is_found_by_extra_team_name(self, baseball, user):
+        """Дополнительная команда входит в индекс без сохранения фото.
+
+        Связь `PhotoTeam` пересчитывает индекс сама: иначе поиск по новой
+        команде заработал бы только после ручной переиндексации.
+        """
+        extra = Team.objects.create(sport=baseball, name="Громовцы", created_by=user)
+        photo = PhotoFactory(sport=baseball)
+
+        PhotoTeam.objects.create(photo=photo, team=extra)
+
+        assert search(Photo, "громовц") == [photo]
+
+    def test_photo_index_drops_removed_team(self, baseball, user):
+        extra = Team.objects.create(sport=baseball, name="Громовцы", created_by=user)
+        photo = PhotoFactory(sport=baseball)
+        link = PhotoTeam.objects.create(photo=photo, team=extra)
+
+        link.delete()
+
+        assert search(Photo, "громовц") == []
+
+    def test_photo_is_found_by_event_name(self, baseball, user):
+        event = Event.objects.create(
+            sport=baseball, name="Кубок России", created_by=user
+        )
+        photo = PhotoFactory(sport=baseball, event=event)
+
+        photo.refresh_from_db()
+
+        assert search(Photo, "кубок") == [photo]
 
     def test_person_name_save_reindexes_person(self, user):
         """Вариант имени входит в текст человека, поэтому его сохранение
@@ -422,6 +479,29 @@ class TestReindexCommand:
         second = list(Team.objects.values_list("search_vector", flat=True))
 
         assert first == second
+
+    def test_photo_reindex_does_not_query_per_photo(self, baseball):
+        """Команды и событие предзагружены: запрос растёт на один UPDATE.
+
+        Без `prefetch_related("photo_teams__team")` и `select_related`
+        на каждое фото шёл бы запрос за командами и событием, и полный
+        проход по архиву стал бы квадратичным.
+        """
+        main = TeamFactory(sport=baseball)
+        extra = TeamFactory(sport=baseball)
+        first = PhotoFactory(sport=baseball, team=main)
+        PhotoTeam.objects.create(photo=first, team=extra)
+        second = PhotoFactory(sport=baseball, team=main)
+        queryset = Photo.objects.select_related("team", "event").prefetch_related(
+            "photo_teams__team"
+        )
+
+        with CaptureQueriesContext(connection) as one:
+            reindex_queryset(Photo, queryset.filter(pk=first.pk))
+        with CaptureQueriesContext(connection) as two:
+            reindex_queryset(Photo, queryset.filter(pk__in=[first.pk, second.pk]))
+
+        assert len(two.captured_queries) - len(one.captured_queries) == 1
 
     def test_command_runs_for_all_models(self, baseball, user):
         """Команда проходит по всем четырём моделям и не падает."""

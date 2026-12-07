@@ -11,7 +11,7 @@
 from django.db.models.signals import post_delete, post_save
 
 from apps.catalog.models import Event, Person, PersonName, Team
-from apps.photos.models import Photo
+from apps.photos.models import Photo, PhotoTeam
 from apps.search.indexing import reindex_instance
 
 # Модели со своим полем `search_vector`.
@@ -36,6 +36,19 @@ def _reindex_person(sender, instance, **kwargs):
         reindex_instance(person)
 
 
+def _reindex_photo_team(sender, instance, **kwargs):
+    """Пересчитать индекс фото после добавления или снятия команды.
+
+    Названия команд входят в текст фото, а сама `Photo` при изменении
+    связи не сохраняется: без обработчика поиск по новой команде заработал
+    бы только после ручной переиндексации. Фото могло быть уже удалено
+    каскадом — тогда пересчитывать нечего.
+    """
+    photo = Photo.objects.filter(pk=instance.photo_id).first()
+    if photo is not None:
+        reindex_instance(photo)
+
+
 def connect():
     """Подключить обработчики сигналов.
 
@@ -58,4 +71,14 @@ def connect():
         _reindex_person,
         sender=PersonName,
         dispatch_uid="search_reindex_personname_delete",
+    )
+    post_save.connect(
+        _reindex_photo_team,
+        sender=PhotoTeam,
+        dispatch_uid="search_reindex_phototeam_save",
+    )
+    post_delete.connect(
+        _reindex_photo_team,
+        sender=PhotoTeam,
+        dispatch_uid="search_reindex_phototeam_delete",
     )

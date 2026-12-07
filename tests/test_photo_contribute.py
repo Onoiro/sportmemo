@@ -24,7 +24,7 @@ from apps.photos.completeness import (
     missing_items,
 )
 from apps.photos.forms import PhotoContributeForm
-from apps.photos.models import Photo, PhotoPerson, Source, SourceOrigin
+from apps.photos.models import Photo, PhotoPerson, PhotoTeam, Source, SourceOrigin
 from apps.photos.services import can_contribute_photo
 from tests.factories import (
     EventFactory,
@@ -824,8 +824,12 @@ class TestPhotoContributeLink:
 
         assert _contribute_url(photo) not in html
 
-    def test_full_photo_has_no_data_link(self, client, baseball):
-        """Полное фото не зовёт дополнять поля, но людей отметить можно."""
+    def test_full_photo_offers_link_for_teams(self, client, baseball):
+        """Полное фото зовёт дополнить сведения ради второй команды.
+
+        Список «Чего не хватает» пуст, но блок команд на странице
+        дополнения — единственный вход для того, кто знает вторую команду.
+        """
         photo = PhotoFactory(
             sport=baseball,
             title="Финал",
@@ -843,8 +847,11 @@ class TestPhotoContributeLink:
 
         html = client.get(self._photo_url(photo)).content.decode()
 
-        assert "Дополнить сведения" not in html
+        assert _contribute_url(photo) in html
+        assert "Дополнить сведения" in html
         assert "Знаете, кто здесь?" in html
+        # Заголовок пустого списка не печатается: ссылка — не пропуск.
+        assert "Чего не хватает" not in html
 
     def test_draft_has_no_link(self, client, baseball):
         """Свой черновик автор дополняет полной правкой, не этой ссылкой."""
@@ -899,8 +906,12 @@ class TestPhotoContributeScenario:
         assert photo.history.first().history_user == contributor
 
         html = client.get(url).content.decode()
-        for name in ("year", "team_name", "caption"):
+        for name in ("year", "caption"):
             assert f'name="{name}"' not in html
+        # Блок команд остаётся и у полного фото: вторую команду на снимке
+        # знает не только автор. Поле данных основной команды закрыто,
+        # поэтому у поля блока свой id.
+        assert 'id="id_team_extra_name"' in html
         # Текста у фото по-прежнему нет: подпись закрыта, но заголовка
         # в форме не существует вовсе.
         assert 'name="title"' not in html
@@ -1061,3 +1072,53 @@ class TestContributePeople:
         link = PhotoPerson.objects.get(photo=photo, person=person)
         assert link.added_by == contributor
         assert person.public_name in client.get(url).content.decode()
+
+
+class TestContributeTeamsBlock:
+    """Блок «Команды на фото» на странице дополнения.
+
+    Основная команда дополняется полем данных, а вторая — этим блоком.
+    Добавлять может любой вошедший, снимать и менять основную — только
+    по праву (`can_change_teams`).
+    """
+
+    def test_block_shows_add_form_for_signed_in_user(self, client, baseball):
+        photo = _empty_photo(UserFactory(), baseball)
+        client.force_login(UserFactory())
+
+        html = client.get(_contribute_url(photo)).content.decode()
+
+        assert 'id="photo-teams"' in html
+        assert 'id="id_team_extra_name"' in html
+        assert 'id="photo-team-options"' in html
+
+    def test_limit_replaces_form_with_note(self, client, baseball):
+        photo = _empty_photo(UserFactory(), baseball, team=TeamFactory(sport=baseball))
+        for _ in range(3):
+            PhotoTeam.objects.create(photo=photo, team=TeamFactory(sport=baseball))
+        client.force_login(UserFactory())
+
+        html = client.get(_contribute_url(photo)).content.decode()
+
+        assert "не больше 4 команд" in html
+        assert 'id="photo-team-options"' not in html
+
+    def test_unresolved_name_offers_creation(self, client, baseball):
+        """Ошибка экранируется, поэтому выход стоит рядом ссылкой."""
+        photo = _empty_photo(UserFactory(), baseball)
+        client.force_login(UserFactory())
+
+        response = client.post(
+            reverse("photos:photo_team_add", args=[photo.pk]),
+            {
+                "team_name": "Неизвестные",
+                "next": _contribute_url(photo),
+                "return_page": "contribute",
+            },
+        )
+
+        assert response.status_code == 400
+        html = response.content.decode()
+        assert "Создать команду" in html
+        assert "Неизвестные" in html
+        assert not PhotoTeam.objects.filter(photo=photo).exists()

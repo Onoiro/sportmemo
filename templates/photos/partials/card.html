@@ -30,10 +30,15 @@
         {% if photo.display_caption %}
             <p class="photo-card__caption">{{ photo.display_caption }}</p>
         {% endif %}
-        {% if photo.team or photo.event %}
+        {% comment %}
+        На карточке места мало, поэтому команды сжаты в `teams_summary`:
+        основная названа, остальные — числом. Отдельной подписи «основная»
+        здесь нет, иначе карточка стала бы тесной.
+        {% endcomment %}
+        {% if photo.teams or photo.event %}
             <p class="photo-card__meta">
-                {% if photo.team %}
-                    <span><i class="bi bi-people" aria-hidden="true"></i> {{ photo.team.name }}</span>
+                {% if photo.teams %}
+                    <span><i class="bi bi-people" aria-hidden="true"></i> {{ photo.teams_summary }}</span>
                 {% endif %}
                 {% if photo.event %}
                     <span><i class="bi bi-trophy" aria-hidden="true"></i> {{ photo.event.name }}</span>

@@ -104,7 +104,17 @@ def _person_text(person) -> str:
 
 
 def _photo_text(photo) -> str:
-    return _join([photo.title, photo.caption])
+    """Текст фото: подпись, событие и названия всех команд.
+
+    Команды входят в текст фото, потому что снимок ищут по названию
+    клуба: вторая команда раньше жила только в подписи, и поиск её не
+    находил. Основная и дополнительные равноправны — `Photo.teams`
+    отдаёт обе, — а публичность отсекает выдача, как для `title`
+    и `caption`.
+    """
+    teams = [team.name for team in photo.teams]
+    event = photo.event.name if photo.event_id else ""
+    return _join([photo.title, photo.caption, event, *teams])
 
 
 def build_search_text(obj) -> str:

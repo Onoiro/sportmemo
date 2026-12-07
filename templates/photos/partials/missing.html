@@ -4,20 +4,27 @@
 печатает готовые подписи и не решает, что считать пустым. Ссылка на форму
 дополнения стоит здесь, потому что это ответ на список, а не отдельное
 действие в шапке.
+
+Блок выводится и при пустом списке, если можно дополнить сведения: вторую
+команду на снимке знает не только автор, а полное фото иначе не дало бы
+войти в форму дополнения. Заголовок «Чего не хватает» в этом случае
+не печатается: пустой список под ним читался бы как ошибка.
 {% endcomment %}
-{% if missing %}
+{% if missing or can_contribute %}
 <section class="photo-detail__section missing-block">
-    <h2 class="photo-detail__section-title h5">{% trans "Чего не хватает" %}</h2>
-    <p class="missing-block__lead">
-        {% trans "Архив дополняется сообществом: если вы знаете эти сведения, помогите." %}
-    </p>
-    <ul class="missing-block__list">
-        {% for item in missing %}
-            <li class="missing-block__item">
-                <span class="badge-status">{{ item.label }}</span>
-            </li>
-        {% endfor %}
-    </ul>
+    {% if missing %}
+        <h2 class="photo-detail__section-title h5">{% trans "Чего не хватает" %}</h2>
+        <p class="missing-block__lead">
+            {% trans "Архив дополняется сообществом: если вы знаете эти сведения, помогите." %}
+        </p>
+        <ul class="missing-block__list">
+            {% for item in missing %}
+                <li class="missing-block__item">
+                    <span class="badge-status">{{ item.label }}</span>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
     {% if can_contribute %}
         <p class="photo-detail__contribute">
             <a class="btn btn-outline-secondary btn-sm"

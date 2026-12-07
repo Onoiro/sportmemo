@@ -164,10 +164,17 @@ class Team(TimeStampedModel, SlugModel, StatusModel, SoftDeleteModel, MergeableM
         super().save(*args, **kwargs)
 
     def _merge_relations(self, target):
-        """Перенести состав и фото в целевую команду."""
+        """Перенести состав, фото и участие в целевую команду."""
+        # Импорт внутри метода: `photos` зависит от `catalog` на уровне
+        # модуля, и обратный импорт сверху дал бы цикл приложений.
+        from apps.photos.teams import merge_team_links
+
         self.memberships.update(team=target)
         self.photos.update(team=target)
         self.event_teams.update(team=target)
+        # После переноса фото: связь «эта команда дополнительная» у фото,
+        # где она уже основная, стала бы дублем.
+        merge_team_links(self, target)
 
 
 class TeamMembership(TimeStampedModel):

@@ -13,7 +13,13 @@ from apps.core.models import Sport, Status
 from apps.core.shortcuts import photos_count
 from apps.moderation.models import ModerationAction, ModerationActionType
 from apps.photos import similar
-from apps.photos.models import Photo, PhotoPerson, PhotoPersonRole, SourceOrigin
+from apps.photos.models import (
+    Photo,
+    PhotoPerson,
+    PhotoPersonRole,
+    PhotoTeam,
+    SourceOrigin,
+)
 from apps.photos.people import add_person
 from apps.photos.processing import PHASH_HEX_LENGTH, hamming_distance
 from apps.photos.processing import perceptual_hash as image_hash
@@ -373,6 +379,48 @@ class TestPhotoMergeRelations:
         second.refresh_from_db()
         assert first.photo == canon
         assert second.photo == canon
+
+    def test_extra_teams_move_to_canonical(self, baseball):
+        """Вторая команда снимка не теряется при слиянии дубликатов."""
+        canon = PhotoFactory(sport=baseball, team=TeamFactory(sport=baseball))
+        source = PhotoFactory(sport=baseball)
+        extra = TeamFactory(sport=baseball)
+        PhotoTeam.objects.create(photo=source, team=extra)
+
+        source.merge_into(canon)
+
+        assert set(canon.extra_teams.values_list("pk", flat=True)) == {extra.pk}
+        assert not PhotoTeam.objects.filter(photo=source).exists()
+
+    def test_source_primary_goes_to_extra_when_canon_has_one(self, baseball):
+        """Две основные при слиянии: вторая становится дополнительной."""
+        canon_team = TeamFactory(sport=baseball)
+        source_team = TeamFactory(sport=baseball)
+        canon = PhotoFactory(sport=baseball, team=canon_team)
+        source = PhotoFactory(sport=baseball, team=source_team)
+
+        source.merge_into(canon)
+
+        assert canon.team_id == canon_team.pk
+        assert set(canon.extra_teams.values_list("pk", flat=True)) == {source_team.pk}
+
+    def test_team_merge_moves_extra_links_and_drops_duplicates(self, baseball):
+        """Слияние команд переносит дополнительные связи без дублей."""
+        source_team = TeamFactory(sport=baseball)
+        target_team = TeamFactory(sport=baseball)
+        extra_photo = PhotoFactory(sport=baseball, team=TeamFactory(sport=baseball))
+        PhotoTeam.objects.create(photo=extra_photo, team=source_team)
+        primary_photo = PhotoFactory(sport=baseball, team=target_team)
+        PhotoTeam.objects.create(photo=primary_photo, team=target_team)
+
+        source_team.merge_into(target_team)
+
+        assert set(
+            PhotoTeam.objects.filter(photo=extra_photo).values_list(
+                "team_id", flat=True
+            )
+        ) == {target_team.pk}
+        assert not PhotoTeam.objects.filter(photo=primary_photo).exists()
 
     def test_person_already_on_canonical_is_not_duplicated(self, baseball):
         """`UniqueConstraint` иначе уронил бы перенос целиком."""
