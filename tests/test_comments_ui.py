@@ -525,6 +525,56 @@ class TestCommentListOnPages:
         assert "Чужой комментарий" not in html
 
 
+class TestAuthorLabel:
+    """Подпись автора не светит email: имя при регистрации необязательно."""
+
+    def test_empty_name_does_not_show_email(self, client, user, photo):
+        user.display_name = ""
+        user.save(update_fields=["display_name"])
+        CommentFactory(
+            author=user,
+            object_id=photo.pk,
+            text="Комментарий без имени",
+            status=Status.PUBLISHED,
+        )
+
+        html = client.get(photo.get_absolute_url()).content.decode()
+
+        assert user.email not in html
+        assert "Пользователь" in html
+
+    def test_display_name_is_shown(self, client, user, photo):
+        user.display_name = "Андрей"
+        user.save(update_fields=["display_name"])
+        CommentFactory(
+            author=user,
+            object_id=photo.pk,
+            text="Комментарий с именем",
+            status=Status.PUBLISHED,
+        )
+
+        html = client.get(photo.get_absolute_url()).content.decode()
+
+        assert "Андрей" in html
+
+    def test_anonymized_author_is_shown_neutral(self, client, user, photo):
+        from apps.accounts.services import anonymize_user
+
+        old_email = user.email
+        CommentFactory(
+            author=user,
+            object_id=photo.pk,
+            text="Комментарий удалённого",
+            status=Status.PUBLISHED,
+        )
+        anonymize_user(user)
+
+        html = client.get(photo.get_absolute_url()).content.decode()
+
+        assert old_email not in html
+        assert "Удалённый пользователь" in html
+
+
 class TestCommentBlockForAnonymous:
     def test_anonymous_sees_login_invitation(self, client, photo):
         html = client.get(photo.get_absolute_url()).content.decode()

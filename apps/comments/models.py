@@ -105,5 +105,17 @@ class Comment(TimeStampedModel, StatusModel, SoftDeleteModel):
         return f"Комментарий #{self.pk} от {self.author}"
 
     @property
+    def author_label(self) -> str:
+        """Подпись автора для страницы и письма.
+
+        `User.__str__` отдаёт email, когда имя пусто, а имя при регистрации
+        необязательно: на публичной странице и в письме это утечка адреса.
+        Анонимизированный аккаунт уже подписан нейтрально.
+        """
+        if self.author.is_anonymized:
+            return str(self.author)
+        return self.author.display_name or str(_("Пользователь"))
+
+    @property
     def is_reply(self) -> bool:
         return self.parent_id is not None

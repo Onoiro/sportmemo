@@ -246,8 +246,17 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.47.0; development branch `master`; 2245 tests passing on Python 3.12
-  and 3.13 (`make test`); linter clean (`make lint`). Version 0.47.0 (sub-stage 6.5)
+- Version: 0.48.0; development branch `master`; 2282 tests passing on Python 3.12
+  and 3.13 (`make test`); linter clean (`make lint`). Version 0.48.0 (sub-stage
+  6.6) closes two gaps in feedback: the author of a photo, team or event learns
+  about a new comment, and the reporter of a correction learns that an edit
+  closed it.
+  A background task queues the letter after the transaction commits, and a mail
+  or broker error does not break the action; the commenter label in the letter
+  and on the page is built by `Comment.author_label` and never prints an email.
+  The rules live in `apps/comments/emails.py` and `apps/comments/tasks.py`, the
+  shared points are `apps/core/authors.py` and `apps/core/emails.py`.
+  Version 0.47.0 (sub-stage 6.5)
   sends a data correction to the author: "Add details" and "Report a violation"
   are now two links, the author gets an email and fixes the data in the familiar
   form, and a moderator sees the note after seven days if the author did not
@@ -393,7 +402,10 @@ constructor". Legal pages and SMTP are stage 5.
   is closed: actions on the photo page. Sub-stage 6.5 (0.47.0) is closed: a data
   correction goes to the author, not to a moderator; after seven days it escalates
   when `/moderation/reports/` is opened and from the `reports_escalate` command;
-  editing or completing an object closes the correction. Next is 6.6 (emails).
+  editing or completing an object closes the correction. Sub-stage 6.6 (0.48.0)
+  is closed: the target author gets a letter about a new comment, and the
+  reporter of a correction gets one when an edit closes it. Next is 6.7
+  (contributors and limits).
 - Baseball theme, step 4A (0.38.0): the seam divider is cut from a real photo of
   a baseball (14 px) and the home page is denser, so the tiles stay on the first
   screen. The seam was later removed from markup (2026-12-04), see below.
@@ -1752,3 +1764,33 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   cancel the report: it is already saved, and in a week a moderator will see it.
   `enqueue_report_author_email()` is called directly, without `transaction.on_commit`:
   `report_add` does not hold a row lock.
+- **The letter to the target author about a new comment is queued by the background
+  task `send_comment_notification_task`, not by the view.** `comments.add` calls
+  `enqueue_comment_notification()` through `transaction.on_commit`: a letter about
+  a comment that was not saved is worse than no letter, and SMTP must not hold the
+  request. The letter goes only for a published and not deleted comment, only to
+  a live target author, and never to the commenter: their own comment on their own
+  photo is not news. The checks also live in `notify_target_author()`, because the
+  task runs later and the state may have changed. A mail or broker error does not
+  break the comment — the task retries and logs the final failure.
+- **`target_author()` lives in `apps/core/authors.py`** — one point of the "object
+  author" rule for moderation and comments. The author field differs between models
+  (`uploaded_by` for a photo, `created_by` for a team and an event); a copy of the
+  rule at the caller would name a different person, and importing from `moderation`
+  into `comments` would add a needless link between the apps.
+- **`site_url()` in `apps/core/emails.py` is the only place that builds an absolute
+  address for emails.** The domain comes from `django.contrib.sites` and the scheme
+  is `https`: a link in an email must not depend on `request.get_host()` or on proxy
+  settings.
+- **`Comment.author_label` never prints an email.** `User.__str__` returns the
+  address when `display_name` is empty, and the name is optional at signup. The
+  property builds the label (an anonymised account gives "Deleted user", otherwise
+  the name or "User") and is shared by the letter and the page: the template does
+  not compare fields and does not decide what to show.
+- **An automatic closing of a correction queues a letter to the reporter through
+  the existing `enqueue_report_decision_email()`.** The resolution text already
+  names who edited, and a separate template would add a second text for one event.
+  There is no letter to the editor themself and no letter for an anonymous report;
+  the queueing is wrapped in `try/except`, because the edit is already saved and
+  a 500 due to the broker is not acceptable. `ModerationAction` is still not
+  written — this is not a moderator decision.

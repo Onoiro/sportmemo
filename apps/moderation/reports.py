@@ -21,18 +21,23 @@
 от модератора, но не эскалировалась, или наоборот. Согласие держит тест.
 """
 
+import logging
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from django.apps import apps
 from django.contrib.contenttypes.models import ContentType
+from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.authors import target_author
 from apps.core.shortcuts import paginate
 from apps.moderation.models import Report, ReportReason, ReportStatus
+
+logger = logging.getLogger(__name__)
 
 # Порция списка. Карточка жалобы легче карточки фото (превью цели
 # не грузим), но 20 — уже предел для телефона.
@@ -51,21 +56,6 @@ AUTHOR_REASONS = (ReportReason.WRONG_DATA, ReportReason.WRONG_PERSON)
 # Неделя — достаточно, чтобы человек открыл почту, и не так долго,
 # чтобы замечание потерялось.
 ESCALATION_AGE = timedelta(days=7)
-
-
-def target_author(obj):
-    """Автор цели: у фото `uploaded_by`, у команды и события `created_by`.
-
-    Поля разные, поэтому правило одно на три модели, а не три копии
-    у вызывающего кода: маршрутизация и письмо автору обязаны понимать
-    «автор» одинаково.
-    """
-    if obj is None:
-        return None
-    author = getattr(obj, "uploaded_by", None)
-    if author is None:
-        author = getattr(obj, "created_by", None)
-    return author
 
 
 def is_author_addressed(report) -> bool:
@@ -207,6 +197,22 @@ def escalate_overdue_reports(now=None) -> int:
     return len(overdue)
 
 
+def _notify_closed_correction(report) -> None:
+    """Поставить заявителю письмо о закрытии уточнения. Ошибку не поднимает.
+
+    Правка объекта уже сохранена, и падение брокера не должно превращать
+    её в 500: письмо — уведомление, а не обещание. Импорт ленивый, потому
+    что `tasks` тянет `emails`, а тот импортирует этот модуль: на уровне
+    файла вышел бы цикл `reports → tasks → emails → reports`.
+    """
+    try:
+        from apps.moderation.tasks import enqueue_report_decision_email
+
+        enqueue_report_decision_email(report)
+    except Exception:  # noqa: BLE001 — брокер не должен ломать правку
+        logger.exception("Письмо о закрытии уточнения #%s не поставлено", report.pk)
+
+
 def resolve_author_reports(obj, user) -> int:
     """Закрыть открытые уточнения по объекту, который только что правили.
 
@@ -223,6 +229,10 @@ def resolve_author_reports(obj, user) -> int:
     Текст честно говорит, кто правил: автор объекта дополнил сведения
     или исправление пришло от вкладчика либо модератора. Один и тот же
     текст на все случаи врал бы в истории жалобы.
+
+    Заявитель узнаёт о закрытии письмом: страницы «мои жалобы» нет.
+    Письмо ставит `transaction.on_commit`, а не сразу: правка может
+    откатиться, и письмо о закрытии, которого не было, стало бы ложью.
 
     `save()`, а не `queryset.update()`: `simple_history` пишет запись
     только на `save()`, и в истории жалобы должен остаться след закрытия.
@@ -241,6 +251,7 @@ def resolve_author_reports(obj, user) -> int:
         resolution = str(_("Сведения исправлены"))
 
     now = timezone.now()
+    user_id = getattr(user, "pk", None)
     closed = 0
     for report in reports:
         report.status = ReportStatus.RESOLVED
@@ -257,6 +268,13 @@ def resolve_author_reports(obj, user) -> int:
             ]
         )
         closed += 1
+        # Заявитель узнаёт о закрытии только из письма: страницы «мои
+        # жалобы» нет. Себе письма нет — человек и так видит, что правка
+        # сохранилась, а анонимной жалобе писать некуда.
+        if report.reporter_id is not None and report.reporter_id != user_id:
+            transaction.on_commit(
+                lambda report=report: _notify_closed_correction(report)
+            )
     return closed
 
 

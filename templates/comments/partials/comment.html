@@ -7,7 +7,7 @@
 {% endcomment %}
 <article class="comment{% if is_reply %} comment--reply{% endif %}" id="comment-{{ comment.pk }}">
     <header class="comment__head">
-        <span class="comment__author">{{ comment.author }}</span>
+        <span class="comment__author">{{ comment.author_label }}</span>
         <time class="comment__date" datetime="{{ comment.created_at|date:'c' }}">
             {{ comment.created_at|date:"d.m.Y H:i" }}
         </time>

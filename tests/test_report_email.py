@@ -28,8 +28,10 @@ from apps.moderation.models import (
     ModerationAction,
     ModerationActionType,
     Report,
+    ReportReason,
     ReportStatus,
 )
+from apps.moderation.reports import resolve_author_reports
 from tests.factories import (
     EventFactory,
     ModeratorFactory,
@@ -270,6 +272,140 @@ class TestServiceDecisionEmail:
 
         assert "Уже обработано" in response.content.decode()
         assert len(mail.outbox) == 1
+
+
+class TestReporterNotifiedOnEdit:
+    """Правка закрывает уточнение — заявитель узнаёт об этом письмом.
+
+    Страницы «мои жалобы» нет, поэтому молчание сервиса значило бы, что
+    замечание пропало. Письмо переиспользует шаблон решения модератора:
+    текст «Автор дополнил сведения» объясняет, что произошло.
+    """
+
+    def test_author_edit_notifies_reporter(
+        self, user, other_user, photo, django_capture_on_commit_callbacks
+    ):
+        report_for(photo, reporter=other_user, reason="wrong_data")
+
+        with django_capture_on_commit_callbacks(execute=True):
+            assert resolve_author_reports(photo, user) == 1
+
+        assert len(mail.outbox) == 1
+        assert mail.outbox[0].to == [other_user.email]
+        body = mail.outbox[0].body
+        assert "Автор дополнил сведения" in body
+        assert str(photo) in body
+
+    def test_contributor_edit_notifies_reporter(
+        self, photo, django_capture_on_commit_callbacks
+    ):
+        reporter = UserFactory()
+        contributor = UserFactory()
+        report_for(photo, reporter=reporter, reason="wrong_data")
+
+        with django_capture_on_commit_callbacks(execute=True):
+            assert resolve_author_reports(photo, contributor) == 1
+
+        assert mail.outbox[0].to == [reporter.email]
+        assert "Сведения исправлены" in mail.outbox[0].body
+
+    def test_moderator_edit_notifies_reporter(
+        self, photo, moderator, django_capture_on_commit_callbacks
+    ):
+        reporter = UserFactory()
+        report_for(photo, reporter=reporter, reason="wrong_data")
+
+        with django_capture_on_commit_callbacks(execute=True):
+            assert resolve_author_reports(photo, moderator) == 1
+
+        assert mail.outbox[0].to == [reporter.email]
+        assert "Сведения исправлены" in mail.outbox[0].body
+
+    def test_reporter_edit_sends_nothing(
+        self, user, photo, django_capture_on_commit_callbacks
+    ):
+        """Сам заявитель видит результат правки и без письма."""
+        report = report_for(photo, reporter=user, reason="wrong_data")
+
+        with django_capture_on_commit_callbacks(execute=True):
+            assert resolve_author_reports(photo, user) == 1
+
+        assert mail.outbox == []
+        report.refresh_from_db()
+        assert report.status == ReportStatus.RESOLVED
+
+    def test_anonymous_report_sends_nothing(
+        self, photo, django_capture_on_commit_callbacks
+    ):
+        report = report_for(photo, reporter=None, reason="wrong_data")
+
+        with django_capture_on_commit_callbacks(execute=True):
+            assert resolve_author_reports(photo, UserFactory()) == 1
+
+        assert mail.outbox == []
+        report.refresh_from_db()
+        assert report.status == ReportStatus.RESOLVED
+
+    def test_inactive_reporter_gets_nothing(
+        self, photo, django_capture_on_commit_callbacks
+    ):
+        """Так выглядит анонимизированный аккаунт после 5.6."""
+        reporter = UserFactory(email="deleted@invalid", is_active=False)
+        report_for(photo, reporter=reporter, reason="wrong_data")
+
+        with django_capture_on_commit_callbacks(execute=True):
+            assert resolve_author_reports(photo, UserFactory()) == 1
+
+        assert mail.outbox == []
+
+    def test_copyright_is_not_closed_and_sends_nothing(
+        self, photo, django_capture_on_commit_callbacks
+    ):
+        report = report_for(
+            photo, reporter=UserFactory(), reason=ReportReason.COPYRIGHT
+        )
+
+        with django_capture_on_commit_callbacks(execute=True):
+            assert resolve_author_reports(photo, UserFactory()) == 0
+
+        assert mail.outbox == []
+        report.refresh_from_db()
+        assert report.status == ReportStatus.NEW
+
+    def test_broker_failure_keeps_edit(
+        self,
+        user,
+        other_user,
+        photo,
+        monkeypatch,
+        django_capture_on_commit_callbacks,
+    ):
+        """Redis недоступен — правка сохранена, ошибки 500 нет."""
+        from apps.moderation.tasks import send_report_decision_email_task
+
+        def broker_down(*args, **kwargs):
+            raise RuntimeError("redis is down")
+
+        monkeypatch.setattr(send_report_decision_email_task, "delay", broker_down)
+        report = report_for(photo, reporter=other_user, reason="wrong_data")
+
+        with django_capture_on_commit_callbacks(execute=True):
+            assert resolve_author_reports(photo, user) == 1
+
+        report.refresh_from_db()
+        assert report.status == ReportStatus.RESOLVED
+        assert mail.outbox == []
+
+    def test_journal_stays_empty(
+        self, user, other_user, photo, django_capture_on_commit_callbacks
+    ):
+        """Правка — не решение модератора: журнал решений не размывается."""
+        report_for(photo, reporter=other_user, reason="wrong_data")
+
+        with django_capture_on_commit_callbacks(execute=True):
+            resolve_author_reports(photo, user)
+
+        assert ModerationAction.objects.count() == 0
 
 
 @pytest.fixture

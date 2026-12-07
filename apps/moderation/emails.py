@@ -9,11 +9,10 @@
 """
 
 from django.conf import settings
-from django.contrib.sites.models import Site
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
-from apps.core.emails import notify_moderators, send_user_email
+from apps.core.emails import notify_moderators, send_user_email, site_url
 from apps.moderation.reports import target_author
 
 # Маршрут формы правки цели и поле, по которому строится адрес. Строки,
@@ -26,24 +25,12 @@ EDIT_ROUTES = {
 }
 
 
-def _site_url(path):
-    """Абсолютный адрес по пути. Домен — из `django.contrib.sites`.
-
-    Почтовый клиент не открывает относительные адреса, поэтому адрес
-    собирается целиком. Домен берётся из sites, а не из `request.get_host()`:
-    за сайтом стоит nginx, и адрес в письме зависел бы от настроек прокси.
-    Протокол — `https`, как у боевого сайта; в dev письма печатаются
-    в консоль, и адрес там всё равно не открывают.
-    """
-    return f"https://{Site.objects.get_current().domain}{path}"
-
-
 def _reports_url(request=None):
     """Абсолютный адрес списка жалоб."""
     path = reverse("moderation:reports")
     if request is not None:
         return request.build_absolute_uri(path)
-    return _site_url(path)
+    return site_url(path)
 
 
 def _edit_url(target):
@@ -61,7 +48,7 @@ def _edit_url(target):
     if route is None:
         return ""
     name, field = route
-    return _site_url(reverse(name, args=[getattr(target, field)]))
+    return site_url(reverse(name, args=[getattr(target, field)]))
 
 
 def notify_moderators_new_report(report, request=None):
@@ -118,7 +105,7 @@ def notify_author_report(report):
             "report": report,
             "reason": report.get_reason_display(),
             "target": target,
-            "target_url": _site_url(target.get_absolute_url()),
+            "target_url": site_url(target.get_absolute_url()),
             "edit_url": _edit_url(target),
             "contact_email": settings.SPORTMEMO_CONTACT_EMAIL,
         },

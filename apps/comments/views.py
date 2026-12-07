@@ -2,6 +2,7 @@
 
 from django.contrib import messages
 from django.contrib.contenttypes.models import ContentType
+from django.db import transaction
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -12,6 +13,7 @@ from apps.comments.forms import CommentForm
 from apps.comments.models import Comment, CommentSettings
 from apps.comments.services import comments_context
 from apps.comments.targets import resolve_target
+from apps.comments.tasks import enqueue_comment_notification
 from apps.core.auth import post_action
 from apps.core.models import Status
 
@@ -91,7 +93,7 @@ def add(request):
         return redirect(next_url)
 
     premoderation = CommentSettings.load().premoderation
-    Comment.objects.create(
+    comment = Comment.objects.create(
         author=request.user,
         text=text,
         parent=form.parent_comment,
@@ -99,6 +101,12 @@ def add(request):
         object_id=target_obj.pk,
         status=Status.DRAFT if premoderation else Status.PUBLISHED,
     )
+    if comment.status == Status.PUBLISHED:
+        # После коммита, а не сразу: письмо о комментарии, который
+        # не сохранился, было бы ложью. Проверка статуса нужна потому,
+        # что при премодерации публикацию делает модератор, и письмо
+        # о черновике автору объекта не шлём.
+        transaction.on_commit(lambda: enqueue_comment_notification(comment))
 
     if is_htmx:
         # Форма отдаётся заново: так очищается поле ввода, а список

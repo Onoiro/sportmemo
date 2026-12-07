@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 21:42+0300\n"
+"POT-Creation-Date: 2026-12-06 23:21+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -856,12 +856,18 @@ msgid "Мои события"
 msgstr "Мои события"
 
 #: apps/comments/admin.py:40
+#: templates/comments/email/new_comment_notification.txt:3
 #: templates/moderation/email/new_report_notification.txt:5
 #: templates/moderation/email/report_author_notification.txt:3
 #: templates/moderation/email/report_decision.txt:3
 #: templates/moderation/report_form.html:23
 msgid "Объект"
 msgstr "Объект"
+
+#: apps/comments/emails.py:46
+#, python-format
+msgid "Новый комментарий: %(target)s"
+msgstr "Новый комментарий: %(target)s"
 
 #: apps/comments/forms.py:33
 msgid "Комментарий"
@@ -929,15 +935,19 @@ msgstr "комментарий"
 msgid "комментарии"
 msgstr "комментарии"
 
-#: apps/comments/views.py:85
+#: apps/comments/models.py:117
+msgid "Пользователь"
+msgstr "Пользователь"
+
+#: apps/comments/views.py:87
 msgid "Такой комментарий вы уже отправляли."
 msgstr "Такой комментарий вы уже отправляли."
 
-#: apps/comments/views.py:109
+#: apps/comments/views.py:117
 msgid "Комментарий отправлен на проверку модератору."
 msgstr "Комментарий отправлен на проверку модератору."
 
-#: apps/comments/views.py:111
+#: apps/comments/views.py:119
 msgid "Комментарий добавлен."
 msgstr "Комментарий добавлен."
 
@@ -1322,17 +1332,17 @@ msgstr[1] "%(count)d жалобы пропущено: нет области мо
 msgstr[2] "%(count)d жалоб пропущено: нет области модерации."
 msgstr[3] "%(count)d жалоб пропущено: нет области модерации."
 
-#: apps/moderation/emails.py:78
+#: apps/moderation/emails.py:65
 #, python-format
 msgid "Жалоба на объект: %(reason)s"
 msgstr "Жалоба на объект: %(reason)s"
 
-#: apps/moderation/emails.py:115
+#: apps/moderation/emails.py:102
 #, python-format
 msgid "Уточнение сведений: %(target)s"
 msgstr "Уточнение сведений: %(target)s"
 
-#: apps/moderation/emails.py:150
+#: apps/moderation/emails.py:137
 #, python-format
 msgid "Решение по вашей жалобе: %(reason)s"
 msgstr "Решение по вашей жалобе: %(reason)s"
@@ -1514,23 +1524,23 @@ msgstr "Событие"
 msgid "Фото"
 msgstr "Фото"
 
-#: apps/moderation/reports.py:239
+#: apps/moderation/reports.py:249
 msgid "Автор дополнил сведения"
 msgstr "Автор дополнил сведения"
 
-#: apps/moderation/reports.py:241
+#: apps/moderation/reports.py:251
 msgid "Сведения исправлены"
 msgstr "Сведения исправлены"
 
-#: apps/moderation/reports.py:326
+#: apps/moderation/reports.py:344
 msgid "объект недоступен"
 msgstr "объект недоступен"
 
-#: apps/moderation/reports.py:328 apps/moderation/reports.py:330
+#: apps/moderation/reports.py:346 apps/moderation/reports.py:348
 msgid "объект удалён"
 msgstr "объект удалён"
 
-#: apps/moderation/reports.py:348
+#: apps/moderation/reports.py:366
 #: templates/moderation/email/new_report_notification.txt:7
 msgid "анонимно"
 msgstr "анонимно"
@@ -3273,6 +3283,28 @@ msgstr "В архиве пока нет команд"
 msgid "Команды появятся здесь, когда их добавят и опубликуют."
 msgstr "Команды появятся здесь, когда их добавят и опубликуют."
 
+#: templates/comments/email/new_comment_notification.txt:1
+msgid "Новый комментарий в архиве SportMemo"
+msgstr "Новый комментарий в архиве SportMemo"
+
+#: templates/comments/email/new_comment_notification.txt:4
+msgid "Комментарий оставил"
+msgstr "Комментарий оставил"
+
+#: templates/comments/email/new_comment_notification.txt:8
+msgid "Открыть обсуждение"
+msgstr "Открыть обсуждение"
+
+#: templates/comments/email/new_comment_notification.txt:10
+msgid "Вы получили это письмо, потому что вы автор объекта."
+msgstr "Вы получили это письмо, потому что вы автор объекта."
+
+#: templates/comments/email/new_comment_notification.txt:11
+#: templates/moderation/email/report_author_notification.txt:13
+#: templates/moderation/email/report_decision.txt:6
+msgid "Если остались вопросы, напишите на"
+msgstr "Если остались вопросы, напишите на"
+
 #: templates/comments/partials/comment.html:15
 msgid "на проверке"
 msgstr "на проверке"
@@ -3777,11 +3809,6 @@ msgid ""
 msgstr ""
 "Если всё указано верно, ничего делать не нужно: через неделю уточнение "
 "увидит модератор."
-
-#: templates/moderation/email/report_author_notification.txt:13
-#: templates/moderation/email/report_decision.txt:6
-msgid "Если остались вопросы, напишите на"
-msgstr "Если остались вопросы, напишите на"
 
 #: templates/moderation/email/report_decision.txt:1
 msgid "Решение по вашей жалобе"

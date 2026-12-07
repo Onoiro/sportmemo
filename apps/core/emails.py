@@ -12,6 +12,7 @@ import logging
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.sites.models import Site
 from django.core.mail import send_mail
 from django.db.models import Q
 from django.template.loader import render_to_string
@@ -44,6 +45,21 @@ def moderator_emails(sport=None):
         )
 
     return list(recipients.distinct().values_list("email", flat=True))
+
+
+def site_url(path):
+    """Абсолютный адрес по пути. Домен — из `django.contrib.sites`.
+
+    Почтовый клиент не открывает относительные адреса, поэтому адрес
+    собирается целиком. Домен берётся из sites, а не из `request.get_host()`:
+    за сайтом стоит nginx, и адрес в письме зависел бы от настроек прокси.
+    Протокол — `https`, как у боевого сайта; в dev письма печатаются
+    в консоль, и адрес там всё равно не открывают.
+
+    Функция одна на все письма: модерация и комментарии не должны
+    собирать адрес по-своему, иначе один из них забудет домен из sites.
+    """
+    return f"https://{Site.objects.get_current().domain}{path}"
 
 
 def notify_moderators(subject, template, context, sport=None):
