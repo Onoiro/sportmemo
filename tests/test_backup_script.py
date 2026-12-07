@@ -35,6 +35,7 @@ SCRIPT_VARIABLES = (
     "BACKUP_KEEP_LOCAL",
     "BACKUP_RETENTION_DAYS",
     "BACKUP_MIN_FREE_MB",
+    "BACKUP_MEDIA_DIR",
     "RCLONE_BIN",
     "TELEGRAM_BOT_TOKEN",
     "TELEGRAM_CHAT_ID",
@@ -44,15 +45,25 @@ SCRIPT_VARIABLES = (
 
 @pytest.fixture
 def backup_env(tmp_path):
-    """Полный временный .env и существующий compose-файл."""
+    """Полный временный .env, существующий compose-файл и свой каталог медиа.
+
+    Каталог медиа задаётся явно (`BACKUP_MEDIA_DIR`), а не берётся из корня
+    репозитория: под `pytest -n auto` три теста dry-run могут идти
+    на разных воркерах одновременно, и общий `media/` давал гонку —
+    один воркер удалял каталог, пока другой запускал скрипт. В чистом
+    клоне (CI) каталога нет вовсе, поэтому гонка ловилась только там.
+    """
     compose = tmp_path / "compose.yml"
     compose.write_text("services: {}\n")
+    media = tmp_path / "media"
+    media.mkdir()
     env = tmp_path / ".env"
     env.write_text(
         "POSTGRES_DB=sportmemo\n"
         "POSTGRES_USER=sportmemo\n"
         "USE_S3=False\n"
         f"BACKUP_COMPOSE_FILE={compose}\n"
+        f"BACKUP_MEDIA_DIR={media}\n"
         "BACKUP_RCLONE_REMOTE=cloudru\n"
         "BACKUP_BUCKET=sportmemo-backup\n"
         "BACKUP_KEEP_LOCAL=7\n"
@@ -65,22 +76,6 @@ def backup_env(tmp_path):
         "TELEGRAM_PROXY=http://127.0.0.1:8888\n"
     )
     return env
-
-
-@pytest.fixture
-def repo_media():
-    """Скрипт проверяет ``media/`` даже в dry-run.
-
-    В чистом клоне каталога нет (он в .gitignore). Создаём пустой
-    и убираем, только если создали сами.
-    """
-    media = REPO_ROOT / "media"
-    created = not media.exists()
-    if created:
-        media.mkdir()
-    yield media
-    if created and media.exists():
-        media.rmdir()
 
 
 @pytest.fixture
@@ -143,7 +138,7 @@ def test_script_has_valid_syntax():
     assert result.returncode == 0, result.stderr
 
 
-def test_dry_run_prints_plan_and_runs_nothing(backup_env, fake_bin, repo_media):
+def test_dry_run_prints_plan_and_runs_nothing(backup_env, fake_bin):
     bindir, markers = fake_bin
 
     result = _run(backup_env, "--dry-run", path=bindir)
@@ -205,13 +200,33 @@ def test_missing_compose_file_gives_config_error(backup_env, fake_bin):
     assert "compose file not found" in _output(result)
 
 
-def test_dry_run_does_not_print_telegram_token(backup_env, fake_bin, repo_media):
+def test_dry_run_does_not_print_telegram_token(backup_env, fake_bin):
     bindir, _ = fake_bin
 
     result = _run(backup_env, "--dry-run", path=bindir)
 
     assert result.returncode == 0, _output(result)
     assert TOKEN_VALUE not in _output(result)
+
+
+def test_missing_media_directory_fails(backup_env, fake_bin):
+    """Нет каталога медиа — сбой шага, а не молчаливый бэкап без файлов.
+
+    Путь задаётся переменной, поэтому проверка не трогает `media/`
+    репозитория и не мешает соседним тестам под `-n auto`.
+    """
+    bindir, _ = fake_bin
+    missing = backup_env.parent / "no-media-here"
+
+    result = _run(
+        backup_env,
+        "--dry-run",
+        path=bindir,
+        env_extra={"BACKUP_MEDIA_DIR": str(missing)},
+    )
+
+    assert result.returncode == 1, _output(result)
+    assert "media directory is missing" in _output(result)
 
 
 def test_gitignore_excludes_backups_directory():
@@ -229,7 +244,7 @@ def test_env_example_lists_every_script_variable():
         assert re.search(rf"^#?\s*{name}=", text, re.MULTILINE), name
 
 
-def test_environment_overrides_env_file(backup_env, fake_bin, repo_media):
+def test_environment_overrides_env_file(backup_env, fake_bin):
     """Явно заданная переменная важнее строки в `.env`.
 
     Так работает разовый запуск (`RCLONE_BIN=... ./scripts/backup.sh`)

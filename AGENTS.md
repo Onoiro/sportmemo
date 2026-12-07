@@ -91,6 +91,12 @@ stays tidy.
   the same time: xdist creates databases `test_sportmemo_gw0…gwN`, and the sessions fight
   over them. Test settings live in `tests/settings.py` (fast password hasher); production
   settings stay in `config/settings.py`.
+- **A test does not share state with the repository root.** xdist spreads tests over
+  workers, and a shared path (`media/`, `backups/`) causes a race: one worker removes
+  the directory while another reads it. That broke `test_dry_run_prints_plan…` in CI:
+  three backup tests shared `media/`, and a clean clone has no such directory, so the
+  race only appeared there. A test passes its directory as a parameter
+  (`BACKUP_MEDIA_DIR`) instead of using the project one.
 - **Migrations:** `make migrations` / `make migrate`. Tests run against PostgreSQL (CI) or SQLite,
   with local file storage instead of MinIO.
 - **Settings come from the environment only** (`django-environ`); defaults must work for dev.

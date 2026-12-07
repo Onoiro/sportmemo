@@ -158,6 +158,10 @@ RCLONE_BIN="$(env_get RCLONE_BIN rclone)"
 TELEGRAM_BOT_TOKEN="$(env_get TELEGRAM_BOT_TOKEN)"
 TELEGRAM_CHAT_ID="$(env_get TELEGRAM_CHAT_ID)"
 TELEGRAM_PROXY="$(env_get TELEGRAM_PROXY)"
+# Каталог медиа выносится в переменную ради тестов: они дают свой
+# временный путь и не делят состояние с корнем репозитория. На сервере
+# значение по умолчанию — `media`.
+MEDIA_DIR="$(env_get BACKUP_MEDIA_DIR media)"
 
 STEP="config"
 require_var POSTGRES_DB "$POSTGRES_DB"
@@ -291,16 +295,16 @@ if is_true "$USE_S3"; then
     MEDIA_COUNT="${MEDIA_COUNT:--}"
   fi
 else
-  [ -d media ] || fail "media directory is missing"
+  [ -d "$MEDIA_DIR" ] || fail "media directory is missing: $MEDIA_DIR"
   if [ "$DRY_RUN" = "1" ]; then
-    log "dry-run: $RCLONE_BIN copy ./media $REMOTE:$BUCKET/media/" \
+    log "dry-run: $RCLONE_BIN copy $MEDIA_DIR $REMOTE:$BUCKET/media/" \
       "--transfers 4 --checksum"
     MEDIA_COUNT="-"
   else
-    "$RCLONE_BIN" copy ./media "$REMOTE:$BUCKET/media/" \
+    "$RCLONE_BIN" copy "$MEDIA_DIR" "$REMOTE:$BUCKET/media/" \
       --transfers 4 --checksum \
       || fail "media copy failed"
-    MEDIA_COUNT=$(find media -type f | wc -l)
+    MEDIA_COUNT=$(find "$MEDIA_DIR" -type f | wc -l)
   fi
 fi
 
