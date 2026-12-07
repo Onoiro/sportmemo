@@ -212,8 +212,9 @@ this is?") moved into 6.2–6.3.
 
 - **Photo rights — "simplified UGC".** There are no declared-rights fields and no licence
   choice: responsibility for content moves into the Terms of Service, and the upload button
-  is followed by a note about the service rules. The moderator checks relevance and field
-  quality only, not rights. `rights_confirmed` no longer takes part in the visibility
+  is followed by a note about the service rules. The moderator checks relevance and
+  readability of the shot only, not rights: a thin caption is not a reason to reject.
+  `rights_confirmed` no longer takes part in the visibility
   condition — it is a historical flag for the admin. Rights-holder claims and "this is me"
   reports go through the existing report flow (`COPYRIGHT` and `PRIVACY`).
 - **The original is untouchable.** A crop is `crop_data` (versioned JSON), not a new file.
@@ -246,8 +247,15 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.49.0; development branch `master`; 2318 tests pass on 3.12
-  and 3.13 (`make test`); linter clean (`make lint`). Version 0.49.0 (sub-stage
+- Version: 0.49.1; development branch `master`; 2332 tests pass on 3.12
+  and 3.13 (`make test`); linter clean (`make lint`). Version 0.49.1 (sub-stage
+  6.8) brings the texts in line with behaviour: `/rules/` explains that the
+  archive grows through community contribution and that a thin caption is
+  normal, and the two feedback links have different addressees: "Fix the
+  details" goes to the author, "Report a violation" goes to moderators. The
+  Terms gained a clause about contribution to captions, the reject form gained
+  the hint "a thin caption is not a reason to reject", and the old "Report an
+  error" and "is the caption filled" wording is gone. Version 0.49.0 (sub-stage
   6.7) makes community contribution visible and adds a guard for ordinary
   accounts: the photo page shows a "Caption added by" block (who added fields
   and marked people, except the author, without an email), and an ordinary
@@ -415,8 +423,10 @@ constructor". Legal pages and SMTP are stage 5.
   is closed: the target author gets a letter about a new comment, and the
   reporter of a correction gets one when an edit closes it. Sub-stage 6.7
   (0.49.0) is closed: a "Caption added by" block on the photo page and daily
-  contribution limits for ordinary accounts. Next is 6.8 (rules and moderation
-  texts).
+  contribution limits for ordinary accounts. Sub-stage 6.8 (0.49.1) is closed:
+  the rules and moderation texts caught up with behaviour — `/rules/` explains
+  community contribution and the two feedback links, a thin caption is named
+  normal, and the Terms gained a clause about contribution. Stage 6 is closed.
 - Baseball theme, step 4A (0.38.0): the seam divider is cut from a real photo of
   a baseball (14 px) and the home page is denser, so the tiles stay on the first
   screen. The seam was later removed from markup (2026-12-04), see below.
@@ -745,7 +755,14 @@ affected neither filters nor navigation. The public text is built by
 photos keep their description. One rule covers the page, the card, SEO and structured data;
 templates print it ready. `Photo.alt_text` builds the image `alt`. "Date taken" is still
 shown on the photo page when a moderator enters it in the admin. In the completeness rule
-"Caption" counts as filled when either text is present. **The author is asked about the photo source** (3.8): two fields at the end of the
+"Caption" counts as filled when either text is present. **A thin caption is normal, not a
+reason to reject.** A photo is published when it is about sport and readable; an empty year,
+team, event, caption or people list is filled in by the community. The check is relevance and
+readability, not completeness, and the reject form says so directly: "A thin caption is not a
+reason to reject." **Rules texts name buttons the way they are labelled:** "Add details", "Do
+you know who this is?", "Help identify", "Fix the details", "Report a violation". The rules
+describe community contribution, not moderation, and do not promise that a new person appears
+at once: a moderator publishes them. **The author is asked about the photo source** (3.8): two fields at the end of the
 step 2 form — "Where the photo comes from" (`source_origin`, five choices plus the empty
 "not specified") and "Clarification" (`source_note`). The source sits last: it is an extra
 question, not the main one, and it never becomes required — the form gains no new required
@@ -1100,7 +1117,8 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   existence of someone else's draft must not leak, the same rule as `can_edit` in the catalog.
   A deleted photo is edited by nobody, the author included. Editing a published photo
   **does not reset its status** (P3-14): the history log is the audit trail, and the moderator
-  checks relevance and completeness of the data, not the text.
+  checks relevance and readability of the shot, not the text: incompleteness is not a reason
+  to reject.
 - **Any signed-in user may add an empty field of a published photo; only the
   author, a moderator or a trusted author may change a filled one** (through
   `/photos/<pk>/edit/`). The knowledge "this is Dynamo, 1994" often belongs to

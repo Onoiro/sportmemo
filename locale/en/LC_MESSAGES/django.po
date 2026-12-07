@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 06:08+0300\n"
+"POT-Creation-Date: 2026-12-07 12:16+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1207,7 +1207,7 @@ msgid "Бейсбольный стадион МГУ в Москве"
 msgstr "MSU baseball stadium in Moscow"
 
 #: apps/core/views.py:119 apps/core/views.py:127
-#: templates/account/signup_closed.html:15 templates/core/rules.html:13
+#: templates/account/signup_closed.html:15 templates/core/rules.html:14
 #: templates/partials/footer.html:23
 msgid "Правила сервиса"
 msgstr "Service rules"
@@ -1828,7 +1828,8 @@ msgstr "Could not find «%(name)s». Please check the name."
 #: apps/photos/forms.py:518
 #, python-format
 msgid "За сутки можно дополнить не больше %(limit)s полей. Попробуйте позже."
-msgstr "You can add no more than %(limit)s fields per day. Please try again later."
+msgstr ""
+"You can add no more than %(limit)s fields per day. Please try again later."
 
 #: apps/photos/forms.py:577 apps/photos/forms.py:579
 msgid "Фотография больше не доступна"
@@ -2302,7 +2303,8 @@ msgstr "Thank you! The details were added."
 #: apps/photos/views.py:548 apps/photos/views.py:633
 #, python-format
 msgid "За сутки можно добавить не больше %(limit)s человек. Попробуйте позже."
-msgstr "You can add no more than %(limit)s people per day. Please try again later."
+msgstr ""
+"You can add no more than %(limit)s people per day. Please try again later."
 
 #: apps/photos/views.py:564
 msgid "Человек отмечен на фото."
@@ -2882,7 +2884,7 @@ msgid "Выбранные объекты"
 msgstr "Selected objects"
 
 #: templates/admin/moderation/reject_form.html:46
-#: templates/moderation/partials/reject_form.html:36
+#: templates/moderation/partials/reject_form.html:39
 msgid "Отклонить"
 msgstr "Reject"
 
@@ -3567,7 +3569,7 @@ msgstr "Operator"
 msgid "Редакция от %(version)s"
 msgstr "Revision of %(version)s"
 
-#: templates/core/rules.html:15
+#: templates/core/rules.html:16
 #, python-format
 msgid ""
 "Коротко о том, что здесь можно и чего нельзя. Полные условия — в <a "
@@ -3578,11 +3580,11 @@ msgstr ""
 "are in the <a href=\"%(terms_url)s\">terms of use</a> and the <a "
 "href=\"%(privacy_url)s\">privacy policy</a>."
 
-#: templates/core/rules.html:20
+#: templates/core/rules.html:21
 msgid "Что публикуем"
 msgstr "What we publish"
 
-#: templates/core/rules.html:23
+#: templates/core/rules.html:24
 msgid ""
 "Фотографии спортивных команд, турниров, тренировок и людей, связанных со "
 "спортом."
@@ -3590,7 +3592,7 @@ msgstr ""
 "Photos of sports teams, tournaments, training sessions and people connected "
 "with sport."
 
-#: templates/core/rules.html:24
+#: templates/core/rules.html:25
 msgid ""
 "Бумажные архивы: сканы и пересъёмки старых снимков из альбомов игроков, "
 "тренеров и болельщиков."
@@ -3598,11 +3600,11 @@ msgstr ""
 "Paper archives: scans and re-photographs of old pictures from albums of "
 "players, coaches and fans."
 
-#: templates/core/rules.html:25
+#: templates/core/rules.html:26
 msgid "Свои снимки и те, на публикацию которых вам дали разрешение."
 msgstr "Your own photos and those you have permission to publish."
 
-#: templates/core/rules.html:26
+#: templates/core/rules.html:27
 msgid ""
 "К фото — то, что вы знаете: кто на нём, команда, событие, год и источник. "
 "Чем полнее подпись, тем полезнее снимок для других."
@@ -3611,22 +3613,76 @@ msgstr ""
 "and the source. The fuller the caption, the more useful the photo is for "
 "others."
 
-#: templates/core/rules.html:32
+#: templates/core/rules.html:28
+msgid ""
+"Неполная подпись — не ошибка. Если вы знаете больше — год, команду, кто на "
+"снимке, — дополните её: архив растёт, когда дополняют другие."
+msgstr ""
+"A thin caption is not a mistake. If you know more — the year, the team, who "
+"is in the photo — add it: the archive grows when others fill the gaps."
+
+#: templates/core/rules.html:34
+msgid "Как дополнить архив"
+msgstr "How to add to the archive"
+
+#: templates/core/rules.html:37
+msgid ""
+"Дополнить пустые сведения может любой вошедший — сразу. Год, команда, "
+"событие, подпись, источник: если поле пустое, его можно заполнить. Изменить "
+"уже заполненное может автор снимка, модератор или доверенный."
+msgstr ""
+"Any signed-in person can fill in empty details right away. Year, team, "
+"event, caption, source: if a field is empty, you can fill it. Only the "
+"author of the photo, a moderator or a trusted author can change a field that "
+"is already filled."
+
+#: templates/core/rules.html:40
+msgid ""
+"Люди на фото. Отметить человека может любой вошедший: на странице снимка "
+"есть ссылка «Знаете, кто здесь?». Если человека в архиве ещё нет, он "
+"появится после проверки модератора, а фамилия несовершеннолетнего не "
+"публикуется."
+msgstr ""
+"People in the photo. Any signed-in person can tag someone: the photo page "
+"has a «Do you know who is here?» link. If the person is not in the archive "
+"yet, they appear after a moderator checks them, and the surname of a minor "
+"is not published."
+
+#: templates/core/rules.html:43
+#, python-format
+msgid ""
+"Неполные снимки собраны на странице <a href=\"%(identify_url)s\">«Помогите "
+"опознать»</a>: там видно, чего не хватает, и можно дополнить сведения."
+msgstr ""
+"Photos with missing details are collected on the <a "
+"href=\"%(identify_url)s\">«Help us identify»</a> page: it shows what is "
+"missing and lets you add the details."
+
+#: templates/core/rules.html:46
+msgid ""
+"У обычного аккаунта есть суточный предел вклада, чтобы архив не правили "
+"массово. Автор снимка, доверенные авторы и модераторы не ограничены."
+msgstr ""
+"A regular account has a daily limit on contributions, so the archive is not "
+"edited in bulk. The author of the photo, trusted authors and moderators have "
+"no limit."
+
+#: templates/core/rules.html:52
 msgid "Чего не публикуем"
 msgstr "What we do not publish"
 
-#: templates/core/rules.html:35
+#: templates/core/rules.html:55
 msgid ""
 "Снимки, права на которые принадлежат не вам и разрешения на публикацию нет."
 msgstr ""
 "Photos whose rights belong to someone else and there is no permission to "
 "publish."
 
-#: templates/core/rules.html:36
+#: templates/core/rules.html:56
 msgid "Изображения людей, которые не согласны на публикацию."
 msgstr "Images of people who do not agree to publication."
 
-#: templates/core/rules.html:37
+#: templates/core/rules.html:57
 msgid ""
 "Фамилии несовершеннолетних: в публичном имени остаётся имя и первая буква "
 "фамилии."
@@ -3634,21 +3690,21 @@ msgstr ""
 "Surnames of minors: the public name keeps the first name and the first "
 "letter of the surname."
 
-#: templates/core/rules.html:38
+#: templates/core/rules.html:58
 msgid "Чужие персональные данные: адреса, телефоны, документы на снимке."
 msgstr ""
 "Other people's personal data: addresses, phone numbers, documents in the "
 "photo."
 
-#: templates/core/rules.html:39
+#: templates/core/rules.html:59
 msgid "Оскорбительное, непристойное и не относящееся к спорту."
 msgstr "Offensive, indecent or unrelated to sport."
 
-#: templates/core/rules.html:45
+#: templates/core/rules.html:65
 msgid "Авторское право"
 msgstr "Copyright"
 
-#: templates/core/rules.html:48
+#: templates/core/rules.html:68
 msgid ""
 "Права на фотографию обычно принадлежат фотографу, а не тому, у кого хранится "
 "отпечаток. Публикуйте свои снимки или те, на публикацию которых есть "
@@ -3657,7 +3713,7 @@ msgstr ""
 "Photo rights usually belong to the photographer, not to the person who keeps "
 "the print. Publish your own photos or those you have permission to publish."
 
-#: templates/core/rules.html:51
+#: templates/core/rules.html:71
 msgid ""
 "Если вы фотограф и нашли свой снимок в архиве без разрешения — сообщите об "
 "этом с причиной «нарушение авторских прав». Фото скроют, пока мы разбираемся."
@@ -3666,11 +3722,11 @@ msgstr ""
 "permission, report it with the reason «copyright violation». The photo will "
 "be hidden while we check."
 
-#: templates/core/rules.html:57
+#: templates/core/rules.html:77
 msgid "Право на изображение"
 msgstr "Right to one's image"
 
-#: templates/core/rules.html:60
+#: templates/core/rules.html:80
 msgid ""
 "Человек сам решает, как используется его изображение. Если на фото вы или "
 "ваш родственник и публикация нежелательна — сообщите с причиной «нарушение "
@@ -3680,7 +3736,7 @@ msgstr ""
 "photo and you do not want it published, report it with the reason «privacy "
 "violation»."
 
-#: templates/core/rules.html:63
+#: templates/core/rules.html:83
 msgid ""
 "Интересы детей представляют родители: их просьба снять снимок выполняется "
 "так же, как просьба взрослого."
@@ -3688,32 +3744,50 @@ msgstr ""
 "Parents represent the interests of children: their request to remove a photo "
 "is handled like an adult's request."
 
-#: templates/core/rules.html:69
+#: templates/core/rules.html:89
 msgid "Проверка и жалобы"
 msgstr "Review and reports"
 
-#: templates/core/rules.html:72
+#: templates/core/rules.html:92
 msgid ""
 "Фото обычно проверяет модератор: он смотрит, относится ли снимок к спорту и "
-"заполнена ли подпись; за права отвечает автор. Проверка выборочная: авторам, "
-"которым мы доверяем, снимки публикуются сразу, а остальные ждут решения — "
-"обычно в течение дня."
+"читаем ли он; за права отвечает автор. Проверка выборочная: авторам, которым "
+"мы доверяем, снимки публикуются сразу, а остальные ждут решения — обычно в "
+"течение дня. Неполная подпись — не повод для отказа: пустые поля дополняет "
+"сообщество."
 msgstr ""
-"A moderator usually checks a photo: he looks at whether the picture is about "
-"sport and whether the caption is filled in; the author is responsible for "
-"the rights. The check is selective: photos of the authors we trust are "
-"published right away, and the others wait for a decision, usually within a "
-"day."
+"A moderator usually checks a photo: they look at whether the picture is "
+"about sport and whether it is readable; the author is responsible for the "
+"rights. The check is selective: photos of the authors we trust are published "
+"right away, and the others wait for a decision, usually within a day. A thin "
+"caption is not a reason to reject: the community fills in empty fields."
 
-#: templates/core/rules.html:75
+#: templates/core/rules.html:95
 msgid ""
-"На странице фото, команды или события есть ссылка «Сообщить об ошибке». "
-"Жалоба не требует регистрации: укажите причину и пояснение, если оно нужно."
+"На странице фото, команды или события две ссылки. «Уточнить сведения» — если "
+"ошибка в данных: год, команда, событие, кто на фото. Такое обращение уходит "
+"автору, и он правит сам; если автор не ответит, через неделю его увидит "
+"модератор. «Сообщить о нарушении» — если задеты права, приватность или на "
+"снимке есть запрещённое: такое обращение сразу получают модераторы."
 msgstr ""
-"On a photo, team or event page there is a «Report an error» link. A report "
-"does not require an account: give the reason and a note if needed."
+"A photo, team or event page has two links. «Correct the details» — if the "
+"data is wrong: year, team, event, who is in the photo. This message goes to "
+"the author, and they fix it themselves; if the author does not answer, a "
+"moderator sees it after a week. «Report a violation» — if rights or privacy "
+"are affected, or the photo shows something forbidden: moderators get this "
+"message right away."
 
-#: templates/core/rules.html:78
+#: templates/core/rules.html:98
+msgid ""
+"Сообщить о нарушении можно без регистрации: укажите причину и пояснение, "
+"если оно нужно. Уточнить сведения лучше из аккаунта — тогда ответ придёт на "
+"почту."
+msgstr ""
+"You can report a violation without an account: give the reason and a note if "
+"needed. It is better to correct the details from your account — then the "
+"answer comes to your email."
+
+#: templates/core/rules.html:101
 #, python-format
 msgid ""
 "Порядок разбора жалоб и ответственность сторон описаны в <a "
@@ -3722,7 +3796,7 @@ msgstr ""
 "The complaint process and the responsibility of the parties are described in "
 "the <a href=\"%(terms_url)s\">terms of use</a>."
 
-#: templates/core/rules.html:90
+#: templates/core/rules.html:113
 msgid "Найти фото, команду или событие в архиве"
 msgstr "Find a photo, team or event in the archive"
 
@@ -3824,6 +3898,14 @@ msgid_plural "Опубликовать людей на фото (%(n)s)"
 msgstr[0] "Publish the person in the photo (%(n)s)"
 msgstr[1] "Publish the people in the photo (%(n)s)"
 
+#: templates/moderation/partials/reject_form.html:36
+msgid ""
+"Неполная подпись — не причина отклонять: фото можно дополнить. Напишите, что "
+"не так со снимком."
+msgstr ""
+"A thin caption is not a reason to reject: the photo can be added to. Write "
+"what is wrong with the picture."
+
 #: templates/moderation/partials/report_card.html:47
 msgid "Взять в работу"
 msgstr "Take in work"
@@ -3895,11 +3977,11 @@ msgstr "Optional, but a note makes it faster to sort out."
 
 #: templates/moderation/report_form.html:82
 msgid ""
-"Сообщить об ошибке можно без регистрации. Если вы вошли в аккаунт, модератор "
-"увидит, от кого сообщение."
+"Обращение можно отправить без регистрации. Если вы вошли в аккаунт, будет "
+"видно, от кого оно."
 msgstr ""
-"You can report an error without an account. If you are logged in, the "
-"moderator will see who sent the message."
+"You can send a message without an account. If you are logged in, it is clear "
+"who sent it."
 
 #: templates/moderation/report_form.html:83
 msgid "Если не вошли - ответить вам мы не сможем: напишите на"
@@ -4347,47 +4429,3 @@ msgstr "Showing the first %(shown)s of %(total)s"
 #: templates/search/partials/suggestions.html:12
 msgid "Возможно, вы искали"
 msgstr "Did you mean"
-
-#~ msgid "Расскажите, что указано неверно: модератор проверит и поправит."
-#~ msgstr "Tell us what is wrong: a moderator will check and fix it."
-
-#~ msgid "Заголовок"
-#~ msgstr "Title"
-
-#~ msgid "Кто на фото, что происходит, чем снимок важен."
-#~ msgstr "Who is in the photo, what happens, why the photo matters."
-
-#, python-format
-#~ msgid "Дата съёмки не совпадает с годом %(year)s."
-#~ msgstr "The shooting date does not match the year %(year)s."
-
-#~ msgid "Я принимаю пользовательское соглашение"
-#~ msgstr "I accept the terms of use"
-
-#~ msgid "Я принимаю политику конфиденциальности"
-#~ msgstr "I accept the privacy policy"
-
-#~ msgid "Отметить решёнными"
-#~ msgstr "Mark as resolved"
-
-#~ msgid "Отклонить жалобы"
-#~ msgstr "Reject reports"
-
-#, python-format
-#~ msgid "Отклонено жалоб: %(count)d"
-#~ msgstr "Reports rejected: %(count)d"
-
-#~ msgid "В архиве"
-#~ msgstr "In the archive"
-
-#~ msgid "Не в архиве"
-#~ msgstr "Not in the archive"
-
-#~ msgid "Эти фото остаются в архиве и открываются по ссылке"
-#~ msgstr "These photos stay in the archive and open by link"
-
-#~ msgid "Фото, убранные из списка, остаются в архиве и открываются по ссылке."
-#~ msgstr "Photos removed from the list stay in the archive and open by link."
-
-#~ msgid "дубликат фото"
-#~ msgstr "duplicate of"

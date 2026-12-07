@@ -32,6 +32,9 @@
         <textarea class="form-control queue-reject__field"
                   id="{{ reject_field_id }}"
                   name="reason" rows="3" required></textarea>
+        <div class="form-text">
+            {% trans "Неполная подпись — не причина отклонять: фото можно дополнить. Напишите, что не так со снимком." %}
+        </div>
         <button class="btn btn-outline-danger btn-sm" type="submit">
             {% trans "Отклонить" %}
         </button>
