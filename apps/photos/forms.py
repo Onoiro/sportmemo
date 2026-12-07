@@ -21,7 +21,7 @@ from PIL import Image, UnidentifiedImageError
 from apps.catalog.models import Event, Person, Team
 from apps.core.forms import BootstrapFormMixin
 from apps.core.models import Status
-from apps.photos import completeness, people, services
+from apps.photos import completeness, contributions, people, services
 from apps.photos.exif import extract_exif
 from apps.photos.models import Photo, PhotoPersonRole, SourceOrigin
 from apps.photos.processing import (
@@ -499,7 +499,27 @@ class PhotoContributeForm(PhotoDetailsForm):
             if self._is_field_filled(name, fresh):
                 self._drop_field(name, cleaned_data)
         self._check_source(cleaned_data)
+        self._check_contribution_limit()
         return cleaned_data
+
+    def _check_contribution_limit(self):
+        """Не дать обычному аккаунту править чужой архив массово.
+
+        Проверка стоит после отсева заполненного: поля, которые форма
+        всё равно не запишет, лимит не расходуют. Начатая правка при
+        счётчике ниже порога сохраняется целиком — граница мягкая, и
+        дробить ввод из-за одного лишнего поля нельзя.
+        """
+        if not self.fields:
+            return
+        if contributions.field_limit_reached(self.user, self.instance):
+            raise forms.ValidationError(
+                _(
+                    "За сутки можно дополнить не больше %(limit)s полей. "
+                    "Попробуйте позже."
+                )
+                % {"limit": contributions.DAILY_FIELD_LIMIT}
+            )
 
     def save(self, commit=True):
         """Записать только поля, оставшиеся в форме, одной записью.

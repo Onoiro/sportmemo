@@ -246,8 +246,17 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.48.0; development branch `master`; 2282 tests passing on Python 3.12
-  and 3.13 (`make test`); linter clean (`make lint`). Version 0.48.0 (sub-stage
+- Version: 0.49.0; development branch `master`; 2318 tests pass on 3.12
+  and 3.13 (`make test`); linter clean (`make lint`). Version 0.49.0 (sub-stage
+  6.7) makes community contribution visible and adds a guard for ordinary
+  accounts: the photo page shows a "Caption added by" block (who added fields
+  and marked people, except the author, without an email), and an ordinary
+  account can add 30 fields and 20 people per rolling 24 hours on someone
+  else's photos. The photo author, a trusted author and a moderator have no
+  limit. The rule lives in `apps/photos/contributions.py` and counts history
+  and `PhotoPerson` rows, with no new table; the public user label is built by
+  `user_label()` in `apps/core/authors.py`.
+  Version 0.48.0 (sub-stage
   6.6) closes two gaps in feedback: the author of a photo, team or event learns
   about a new comment, and the reporter of a correction learns that an edit
   closed it.
@@ -404,8 +413,10 @@ constructor". Legal pages and SMTP are stage 5.
   when `/moderation/reports/` is opened and from the `reports_escalate` command;
   editing or completing an object closes the correction. Sub-stage 6.6 (0.48.0)
   is closed: the target author gets a letter about a new comment, and the
-  reporter of a correction gets one when an edit closes it. Next is 6.7
-  (contributors and limits).
+  reporter of a correction gets one when an edit closes it. Sub-stage 6.7
+  (0.49.0) is closed: a "Caption added by" block on the photo page and daily
+  contribution limits for ordinary accounts. Next is 6.8 (rules and moderation
+  texts).
 - Baseball theme, step 4A (0.38.0): the seam divider is cut from a real photo of
   a baseball (14 px) and the home page is denser, so the tiles stay on the first
   screen. The seam was later removed from markup (2026-12-04), see below.
@@ -1784,9 +1795,13 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   settings.
 - **`Comment.author_label` never prints an email.** `User.__str__` returns the
   address when `display_name` is empty, and the name is optional at signup. The
-  property builds the label (an anonymised account gives "Deleted user", otherwise
-  the name or "User") and is shared by the letter and the page: the template does
-  not compare fields and does not decide what to show.
+  property calls `user_label()` and is shared by the letter and the page: the
+  template does not compare fields and does not decide what to show.
+- **`user_label()` in `apps/core/authors.py` is the only place that builds a
+  public user label without an email.** An anonymised account gives "Deleted
+  user", otherwise `display_name`, otherwise "User". `User.__str__` is not fit
+  for public text: it returns the address when the name is empty, and that is
+  a leak.
 - **An automatic closing of a correction queues a letter to the reporter through
   the existing `enqueue_report_decision_email()`.** The resolution text already
   names who edited, and a separate template would add a second text for one event.
@@ -1794,3 +1809,14 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   the queueing is wrapped in `try/except`, because the edit is already saved and
   a 500 due to the broker is not acceptable. `ModerationAction` is still not
   written — this is not a moderator decision.
+- **The contribution limit is 30 changed fields and 20 added people per rolling
+  24 hours for ordinary accounts; the photo author, a trusted author and
+  a moderator have no limit.** The rule lives in
+  `apps/photos/contributions.py`. It counts history and `PhotoPerson` rows and
+  adds no new table; a person's own photos do not count, because filling one's
+  own album is author work, not a contribution. The boundary is soft: a form
+  that started below the limit is saved whole, and the next edit is blocked.
+- **The "Caption added by" block is built by `photo_contributors()` from
+  `PhotoPerson.added_by` and history; the photo author is not listed; no email
+  is printed, and an anonymised account gives "Deleted user".** A status change
+  by a moderator alone is not a contribution: the caption was not added to.

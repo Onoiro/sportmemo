@@ -8,6 +8,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from simple_history.models import HistoricalRecords
 
+from apps.core.authors import user_label
 from apps.core.models import SoftDeleteModel, StatusModel, TimeStampedModel
 
 # Ключ кеша настройки. Премодерация читается на каждом новом комментарии,
@@ -108,13 +109,10 @@ class Comment(TimeStampedModel, StatusModel, SoftDeleteModel):
     def author_label(self) -> str:
         """Подпись автора для страницы и письма.
 
-        `User.__str__` отдаёт email, когда имя пусто, а имя при регистрации
-        необязательно: на публичной странице и в письме это утечка адреса.
-        Анонимизированный аккаунт уже подписан нейтрально.
+        Правило одно с `user_label()`: `User.__str__` отдаёт email, когда
+        имя пусто, а имя при регистрации необязательно.
         """
-        if self.author.is_anonymized:
-            return str(self.author)
-        return self.author.display_name or str(_("Пользователь"))
+        return user_label(self.author)
 
     @property
     def is_reply(self) -> bool:

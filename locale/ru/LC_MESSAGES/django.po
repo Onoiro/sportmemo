@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 23:21+0300\n"
+"POT-Creation-Date: 2026-12-07 06:08+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -212,7 +212,7 @@ msgstr "аккаунт анонимизирован"
 msgid "пользователи"
 msgstr "пользователи"
 
-#: apps/accounts/models.py:114
+#: apps/accounts/models.py:114 apps/core/authors.py:35
 msgid "Удалённый пользователь"
 msgstr "Удалённый пользователь"
 
@@ -231,8 +231,8 @@ msgstr "Профиль обновлён"
 #: apps/moderation/views.py:186 apps/moderation/views.py:233
 #: apps/moderation/views.py:390 apps/moderation/views.py:536
 #: apps/photos/views.py:321 apps/photos/views.py:425 apps/photos/views.py:472
-#: apps/photos/views.py:643 apps/photos/views.py:653 apps/photos/views.py:715
-#: apps/photos/views.py:806 apps/photos/views.py:976 apps/search/views.py:40
+#: apps/photos/views.py:666 apps/photos/views.py:676 apps/photos/views.py:738
+#: apps/photos/views.py:831 apps/photos/views.py:1004 apps/search/views.py:40
 #: templates/partials/footer.html:21
 msgid "Главная"
 msgstr "Главная"
@@ -885,11 +885,11 @@ msgstr "Напишите текст комментария."
 msgid "Комментарий, на который вы отвечаете, недоступен."
 msgstr "Комментарий, на который вы отвечаете, недоступен."
 
-#: apps/comments/models.py:28
+#: apps/comments/models.py:29
 msgid "премодерация комментариев"
 msgstr "премодерация комментариев"
 
-#: apps/comments/models.py:31
+#: apps/comments/models.py:32
 msgid ""
 "Комментарий публикуется сразу. Включите, если поток потребует проверки перед "
 "публикацией."
@@ -897,47 +897,43 @@ msgstr ""
 "Комментарий публикуется сразу. Включите, если поток потребует проверки перед "
 "публикацией."
 
-#: apps/comments/models.py:37 apps/comments/models.py:38
+#: apps/comments/models.py:38 apps/comments/models.py:39
 msgid "настройки комментариев"
 msgstr "настройки комментариев"
 
-#: apps/comments/models.py:41
+#: apps/comments/models.py:42
 msgid "Настройки комментариев"
 msgstr "Настройки комментариев"
 
-#: apps/comments/models.py:71
+#: apps/comments/models.py:72
 msgid "автор"
 msgstr "автор"
 
-#: apps/comments/models.py:75
+#: apps/comments/models.py:76
 msgid "текст"
 msgstr "текст"
 
-#: apps/comments/models.py:78
+#: apps/comments/models.py:79
 msgid "ответ на"
 msgstr "ответ на"
 
-#: apps/comments/models.py:87 apps/moderation/models.py:53
+#: apps/comments/models.py:88 apps/moderation/models.py:53
 #: apps/moderation/models.py:147
 msgid "тип объекта"
 msgstr "тип объекта"
 
-#: apps/comments/models.py:90 apps/moderation/models.py:56
+#: apps/comments/models.py:91 apps/moderation/models.py:56
 #: apps/moderation/models.py:150
 msgid "id объекта"
 msgstr "id объекта"
 
-#: apps/comments/models.py:96 apps/moderation/models.py:75
+#: apps/comments/models.py:97 apps/moderation/models.py:75
 msgid "комментарий"
 msgstr "комментарий"
 
-#: apps/comments/models.py:97
+#: apps/comments/models.py:98
 msgid "комментарии"
 msgstr "комментарии"
-
-#: apps/comments/models.py:117
-msgid "Пользователь"
-msgstr "Пользователь"
 
 #: apps/comments/views.py:87
 msgid "Такой комментарий вы уже отправляли."
@@ -1060,6 +1056,10 @@ msgstr[3] "%(count)d объектов слито в «%(target)s»."
 #: templates/admin/core/merge_form.html:14
 msgid "Слияние дубликатов"
 msgstr "Слияние дубликатов"
+
+#: apps/core/authors.py:36
+msgid "Пользователь"
+msgstr "Пользователь"
 
 #: apps/core/management/commands/mail_check.py:17
 msgid "Показать настройки почты и отправить тестовое письмо"
@@ -1203,8 +1203,8 @@ msgstr "порядок сортировки"
 
 #: apps/core/schema.py:150 apps/moderation/people.py:140
 #: apps/moderation/queue.py:234 apps/photos/models.py:363
-#: apps/photos/views.py:475 apps/photos/views.py:656 apps/photos/views.py:815
-#: apps/photos/views.py:819 templates/photos/my_photos.html:71
+#: apps/photos/views.py:475 apps/photos/views.py:679 apps/photos/views.py:840
+#: apps/photos/views.py:844 templates/photos/my_photos.html:71
 #: templates/photos/photo_detail.html:34
 msgid "Фотография"
 msgstr "Фотография"
@@ -1278,7 +1278,7 @@ msgstr ""
 "конкретного снимка или имени."
 
 #: apps/core/views.py:244 apps/core/views.py:251 apps/core/views.py:302
-#: apps/photos/views.py:809 templates/core/home.html:123
+#: apps/photos/views.py:834 templates/core/home.html:123
 #: templates/core/year_list.html:11 templates/partials/footer.html:14
 #: templates/partials/navbar.html:21
 msgid "Годы"
@@ -1288,7 +1288,7 @@ msgstr "Годы"
 msgid "Хронология архива SportMemo: годы и фотографии каждого года."
 msgstr "Хронология архива SportMemo: годы и фотографии каждого года."
 
-#: apps/core/views.py:296 apps/core/views.py:303 apps/photos/views.py:812
+#: apps/core/views.py:296 apps/core/views.py:303 apps/photos/views.py:837
 #, python-format
 msgid "%(year)s год"
 msgstr "%(year)s год"
@@ -1743,7 +1743,7 @@ msgid "Источник"
 msgstr "Источник"
 
 #: apps/photos/completeness.py:48 templates/photos/partials/people.html:14
-#: templates/photos/photo_detail.html:167
+#: templates/photos/photo_detail.html:180
 msgid "Люди на фото"
 msgstr "Люди на фото"
 
@@ -1846,85 +1846,90 @@ msgstr "Например: архив И. Иванова или Советски�
 msgid "Не удалось найти «%(name)s». Проверьте название."
 msgstr "Не удалось найти «%(name)s». Проверьте название."
 
-#: apps/photos/forms.py:557 apps/photos/forms.py:559
+#: apps/photos/forms.py:518
+#, python-format
+msgid "За сутки можно дополнить не больше %(limit)s полей. Попробуйте позже."
+msgstr "За сутки можно дополнить не больше %(limit)s полей. Попробуйте позже."
+
+#: apps/photos/forms.py:577 apps/photos/forms.py:579
 msgid "Фотография больше не доступна"
 msgstr "Фотография больше не доступна"
 
-#: apps/photos/forms.py:581
+#: apps/photos/forms.py:601
 msgid "Выберите, откуда снимок"
 msgstr "Выберите, откуда снимок"
 
-#: apps/photos/forms.py:597
+#: apps/photos/forms.py:617
 msgid "Кто на фото"
 msgstr "Кто на фото"
 
-#: apps/photos/forms.py:600
+#: apps/photos/forms.py:620
 msgid "Начните вводить имя — появятся люди из архива."
 msgstr "Начните вводить имя — появятся люди из архива."
 
-#: apps/photos/forms.py:603 apps/photos/forms.py:671
+#: apps/photos/forms.py:623 apps/photos/forms.py:691
 #: templates/accounts/profile.html:29
 msgid "Роль"
 msgstr "Роль"
 
-#: apps/photos/forms.py:608 apps/photos/forms.py:676
+#: apps/photos/forms.py:628 apps/photos/forms.py:696
 msgid "Позиция в кадре"
 msgstr "Позиция в кадре"
 
-#: apps/photos/forms.py:611 apps/photos/forms.py:679
+#: apps/photos/forms.py:631 apps/photos/forms.py:699
 msgid "Например: «слева второй». Необязательно."
 msgstr "Например: «слева второй». Необязательно."
 
-#: apps/photos/forms.py:640
+#: apps/photos/forms.py:660
 msgid "Не нашли такого человека в архиве."
 msgstr "Не нашли такого человека в архиве."
 
-#: apps/photos/forms.py:643
+#: apps/photos/forms.py:663
 msgid "Уточните, кто из них на фото."
 msgstr "Уточните, кто из них на фото."
 
-#: apps/photos/forms.py:665
+#: apps/photos/forms.py:685
 msgid "Как записано в альбоме"
 msgstr "Как записано в альбоме"
 
-#: apps/photos/forms.py:668
+#: apps/photos/forms.py:688
 msgid "Другое написание имени, если оно есть. Необязательно."
 msgstr "Другое написание имени, если оно есть. Необязательно."
 
-#: apps/photos/forms.py:682
+#: apps/photos/forms.py:702
 msgid "Я проверил(а), это другой человек"
 msgstr "Я проверил(а), это другой человек"
 
-#: apps/photos/forms.py:686
+#: apps/photos/forms.py:706
 msgid "Год рождения"
 msgstr "Год рождения"
 
-#: apps/photos/forms.py:690
+#: apps/photos/forms.py:710
 msgid "Если человек несовершеннолетний, фамилия не публикуется. Необязательно."
 msgstr ""
 "Если человек несовершеннолетний, фамилия не публикуется. Необязательно."
 
-#: apps/photos/forms.py:704 templates/moderation/partials/person_card.html:44
+#: apps/photos/forms.py:724 templates/moderation/partials/person_card.html:44
 msgid "Фамилия"
 msgstr "Фамилия"
 
-#: apps/photos/forms.py:705
+#: apps/photos/forms.py:725
 msgid "Имя"
 msgstr "Имя"
 
-#: apps/photos/forms.py:706
+#: apps/photos/forms.py:726
 msgid "Отчество"
 msgstr "Отчество"
 
-#: apps/photos/forms.py:707 templates/moderation/partials/person_card.html:80
+#: apps/photos/forms.py:727 templates/moderation/partials/person_card.html:80
 msgid "Видимость имени"
 msgstr "Видимость имени"
 
-#: apps/photos/forms.py:710
+#: apps/photos/forms.py:730
 msgid "Фамилию несовершеннолетних не публикуем."
 msgstr "Фамилию несовершеннолетних не публикуем."
 
-#: apps/photos/forms.py:712
+#: apps/photos/forms.py:732
 msgid ""
 "«Только имя» — для несовершеннолетних: фамилия останется в базе, но не "
 "появится на сайте."
@@ -1932,11 +1937,11 @@ msgstr ""
 "«Только имя» — для несовершеннолетних: фамилия останется в базе, но не "
 "появится на сайте."
 
-#: apps/photos/forms.py:799
+#: apps/photos/forms.py:819
 msgid "Человек с таким именем уже есть в архиве. Проверьте список выше."
 msgstr "Человек с таким именем уже есть в архиве. Проверьте список выше."
 
-#: apps/photos/forms.py:811
+#: apps/photos/forms.py:831
 #, python-format
 msgid "Изображение слишком большое: больше %(mpix)s Мпикс."
 msgstr "Изображение слишком большое: больше %(mpix)s Мпикс."
@@ -2291,19 +2296,19 @@ msgstr "Фото отправлено на проверку."
 msgid "Фото уже не ждёт повторной проверки."
 msgstr "Фото уже не ждёт повторной проверки."
 
-#: apps/photos/views.py:420 apps/photos/views.py:427 apps/photos/views.py:647
+#: apps/photos/views.py:420 apps/photos/views.py:427 apps/photos/views.py:670
 #: templates/photos/photo_details.html:11
 msgid "Данные фотографии"
 msgstr "Данные фотографии"
 
-#: apps/photos/views.py:426 apps/photos/views.py:644 apps/photos/views.py:710
-#: apps/photos/views.py:716 templates/partials/navbar.html:148
+#: apps/photos/views.py:426 apps/photos/views.py:667 apps/photos/views.py:733
+#: apps/photos/views.py:739 templates/partials/navbar.html:148
 #: templates/photos/my_photos.html:13 templates/photos/photo_details.html:59
 #: templates/photos/photo_form.html:130
 msgid "Мои фото"
 msgstr "Мои фото"
 
-#: apps/photos/views.py:467 apps/photos/views.py:477 apps/photos/views.py:660
+#: apps/photos/views.py:467 apps/photos/views.py:477 apps/photos/views.py:683
 #: templates/photos/contribute.html:11
 #: templates/photos/partials/missing.html:26
 msgid "Дополнить сведения"
@@ -2313,65 +2318,70 @@ msgstr "Дополнить сведения"
 msgid "Спасибо! Сведения дополнены."
 msgstr "Спасибо! Сведения дополнены."
 
-#: apps/photos/views.py:553
+#: apps/photos/views.py:548 apps/photos/views.py:633
+#, python-format
+msgid "За сутки можно добавить не больше %(limit)s человек. Попробуйте позже."
+msgstr "За сутки можно добавить не больше %(limit)s человек. Попробуйте позже."
+
+#: apps/photos/views.py:564
 msgid "Человек отмечен на фото."
 msgstr "Человек отмечен на фото."
 
-#: apps/photos/views.py:555
+#: apps/photos/views.py:566
 msgid "Этот человек уже отмечен на фото."
 msgstr "Этот человек уже отмечен на фото."
 
-#: apps/photos/views.py:559 apps/photos/views.py:608
+#: apps/photos/views.py:570 apps/photos/views.py:619
 #: templates/photos/partials/people.html:75
 #, python-format
 msgid "На одном фото можно отметить не больше %(max)s человек."
 msgstr "На одном фото можно отметить не больше %(max)s человек."
 
-#: apps/photos/views.py:578
+#: apps/photos/views.py:589
 msgid "Отметка снята."
 msgstr "Отметка снята."
 
-#: apps/photos/views.py:580
+#: apps/photos/views.py:591
 msgid "Отметки уже нет."
 msgstr "Отметки уже нет."
 
-#: apps/photos/views.py:627
+#: apps/photos/views.py:650
 #, python-format
 msgid "Человек добавлен на фото: %(name)s."
 msgstr "Человек добавлен на фото: %(name)s."
 
-#: apps/photos/views.py:649 apps/photos/views.py:662 apps/photos/views.py:673
+#: apps/photos/views.py:672 apps/photos/views.py:685 apps/photos/views.py:696
 #: templates/photos/person_form.html:11
 msgid "Новый человек"
 msgstr "Новый человек"
 
-#: apps/photos/views.py:755
+#: apps/photos/views.py:778
 msgid "Фото убрано из списка. Вернуть его можно на вкладке «Убранные»."
 msgstr "Фото убрано из списка. Вернуть его можно на вкладке «Убранные»."
 
-#: apps/photos/views.py:758
+#: apps/photos/views.py:781
 msgid "Фото уже убрано из списка."
 msgstr "Фото уже убрано из списка."
 
-#: apps/photos/views.py:767
+#: apps/photos/views.py:790
 msgid "Фото возвращено в список."
 msgstr "Фото возвращено в список."
 
-#: apps/photos/views.py:769
+#: apps/photos/views.py:792
 msgid "Фото уже в списке."
 msgstr "Фото уже в списке."
 
-#: apps/photos/views.py:863
+#: apps/photos/views.py:891
 msgid "Фотография из архива SportMemo"
 msgstr "Фотография из архива SportMemo"
 
-#: apps/photos/views.py:968 apps/photos/views.py:977
+#: apps/photos/views.py:996 apps/photos/views.py:1005
 #: templates/partials/footer.html:15 templates/photos/identify.html:11
 #: templates/photos/partials/card.html:29
 msgid "Помогите опознать"
 msgstr "Помогите опознать"
 
-#: apps/photos/views.py:970
+#: apps/photos/views.py:998
 msgid ""
 "Неполные фотографии архива SportMemo: помогите указать год, команду, событие "
 "или людей на снимке."
@@ -4162,7 +4172,7 @@ msgstr ""
 "сам — его проверит другой модератор."
 
 #: templates/photos/partials/people.html:65
-#: templates/photos/photo_detail.html:192
+#: templates/photos/photo_detail.html:205
 msgid "Пока никто не отмечен."
 msgstr "Пока никто не отмечен."
 
@@ -4239,7 +4249,11 @@ msgstr "Откуда"
 msgid "Предоставил(а)"
 msgstr "Предоставил(а)"
 
-#: templates/photos/photo_detail.html:205
+#: templates/photos/photo_detail.html:174
+msgid "Подпись дополнили:"
+msgstr "Подпись дополнили:"
+
+#: templates/photos/photo_detail.html:218
 msgid "Знаете, кто здесь?"
 msgstr "Знаете, кто здесь?"
 

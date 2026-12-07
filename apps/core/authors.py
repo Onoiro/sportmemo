@@ -5,6 +5,8 @@
 в письме и в маршрутизации стал бы разным человеком.
 """
 
+from django.utils.translation import gettext_lazy as _
+
 
 def target_author(obj):
     """Автор цели: у фото `uploaded_by`, у команды и события `created_by`.
@@ -19,3 +21,16 @@ def target_author(obj):
     if author is None:
         author = getattr(obj, "created_by", None)
     return author
+
+
+def user_label(user) -> str:
+    """Публичная подпись пользователя без email.
+
+    `User.__str__` отдаёт email, когда `display_name` пуст, а имя при
+    регистрации необязательно: на публичной странице и в письме это
+    утечка адреса. Анонимизированный аккаунт подписан нейтрально —
+    иначе в подписи осталось бы прежнее имя или служебный адрес.
+    """
+    if user.is_anonymized:
+        return str(_("Удалённый пользователь"))
+    return user.display_name or str(_("Пользователь"))

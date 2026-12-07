@@ -32,7 +32,7 @@ from apps.core.shortcuts import (
 )
 from apps.moderation.reports import resolve_author_reports
 from apps.moderation.services import initial_status_for
-from apps.photos import cabinet, people, services, share
+from apps.photos import cabinet, contributions, people, services, share
 from apps.photos.completeness import missing_items
 from apps.photos.exif import taken_year
 from apps.photos.forms import (
@@ -540,6 +540,17 @@ def photo_person_add(request, pk):
     # Уже отмеченный человек проверяется до предела: сообщение «уже
     # отмечен» полезнее, чем «предел», когда на фото просто нажали дважды.
     already = photo.photo_persons.filter(person=data["person"]).exists()
+    # Суточный предел считается по чужим фото: автор заполняет свой альбом,
+    # и лимит не должен останавливать его работу.
+    if not already and contributions.people_limit_reached(request.user, photo):
+        messages.error(
+            request,
+            _("За сутки можно добавить не больше %(limit)s человек. Попробуйте позже.")
+            % {"limit": contributions.DAILY_PEOPLE_LIMIT},
+        )
+        return redirect(
+            safe_next(request, reverse("photos:photo_detail", args=[photo.pk]))
+        )
     link = None
     if not already:
         link = people.add_person(
@@ -613,6 +624,18 @@ def photo_person_create(request, pk):
     if request.method == "POST":
         form = PersonCreateForm(request.POST, photo=photo, user=request.user)
         if form.is_valid():
+            # Суточный предел проверяется после формы: невалидный ввод
+            # должен показать свою ошибку, а не «лимит исчерпан».
+            if contributions.people_limit_reached(request.user, photo):
+                messages.error(
+                    request,
+                    _(
+                        "За сутки можно добавить не больше %(limit)s человек. "
+                        "Попробуйте позже."
+                    )
+                    % {"limit": contributions.DAILY_PEOPLE_LIMIT},
+                )
+                return redirect(return_url)
             data = form.cleaned_data
             person = people.create_person_for_photo(
                 photo,
@@ -793,7 +816,9 @@ def photo_detail(request, pk):
     # выводится из автора, а не хранится текстом.
     photo = (
         Photo.public.select_related("source", "team", "event", "uploaded_by")
-        .prefetch_related("photo_persons__person")
+        # `added_by` предвыбран вместе с человеком: подпись вкладчика
+        # собирается из отметок, и без предвыборки каждая дала бы запрос.
+        .prefetch_related("photo_persons__person", "photo_persons__added_by")
         .get(pk=photo.pk)
     )
 
@@ -853,6 +878,9 @@ def photo_detail(request, pk):
         # проверок (привязанный `Source` побеждает, пустое — «не указано»)
         # должен жить в одном месте.
         "source_display": source_display(photo),
+        # Кто дополнил сведения: вклад людей невидим, если его не назвать.
+        # Список собирает модуль вклада — шаблон только печатает готовое.
+        "contributors": contributions.photo_contributors(photo),
         # У черновика пустой кортеж: шаблон не выводит блок и не сравнивает
         # статусы сам. Абсолютный адрес берёт представление — модуль
         # не знает про запрос.

@@ -157,6 +157,18 @@
                 </section>
             {% endif %}
 
+            {% if contributors %}
+                {% comment %}
+                Вклад сообщества невидим, если его не назвать: человек
+                дописал подпись, а читатель не знает, кому доверять.
+                Подписи собирает `contributions.photo_contributors()`,
+                email в них не попадает.
+                {% endcomment %}
+                <p class="photo-detail__contributors text-body-secondary">
+                    {% trans "Подпись дополнили:" %} {{ contributors|join:", " }}
+                </p>
+            {% endif %}
+
             {% if photo_persons or can_add_people %}
                 <section class="photo-detail__section" id="photo-people">
                     <h2 class="photo-detail__section-title h5">{% trans "Люди на фото" %}</h2>
