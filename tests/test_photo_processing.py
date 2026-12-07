@@ -239,7 +239,7 @@ class TestEncodeDisplay:
     def test_image_info_matches_display(self):
         display = make_display(Image.new("RGB", (4000, 2000), "red"))
 
-        assert image_info(display) == {"width": DISPLAY_MAX_SIDE, "height": 640}
+        assert image_info(display) == {"width": DISPLAY_MAX_SIDE, "height": 1024}
 
 
 def _noise(seed, size=(256, 256)):

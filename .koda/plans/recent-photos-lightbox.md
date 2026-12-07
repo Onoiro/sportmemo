@@ -49,12 +49,14 @@
 
 ## Шаги
 
-1. [ ] **Публичная версия 2048 px и производное `large`**
+1. [x] **Публичная версия 2048 px** (производное `large` отменено по ходу)
     - `DISPLAY_MAX_SIDE = 2048` в `apps/photos/processing.py`,
       обновить docstring `make_display()` и комментарий в
       `apps/photos/services.py` про «не больше 1280».
-    - `Photo.large` — `ImageSpecField(source="display", ResizeToFit(2048, 2048))`,
-      качество 85; обновить `help_text` поля `display` (миграция `AlterField`).
+    - `help_text` поля `display` (миграция `0010_alter_photo_display_help_text`).
+      **Отдельное `Photo.large` не заводим:** при том же пределе 2048 оно
+      совпадало с `display` файлом байт в байт и стоило второго файла
+      на каждое фото. Лайтбокс берёт `display.url` напрямую.
     - Переобработка архива: `manage.py photos_backfill`, затем
       `manage.py photos_previews` (сгенерировать `large` заранее).
     - Тесты: размер `display` в `tests/test_photo_processing.py`,
@@ -63,7 +65,7 @@
       `apps/photos/services.py`, миграция, `tests/test_photo_processing.py`,
       `tests/test_photo_previews.py`.
 
-2. [ ] **Лайтбокс на странице фото**
+2. [x] **Лайтбокс на странице фото**
     - В `templates/photos/photo_detail.html`: картинка становится ссылкой
       на `photo.large.url`, у неё `data-large-url`; подпись-кнопка
       «Приблизить» для тех, кто не догадается кликнуть.
@@ -76,7 +78,7 @@
       `static/js/photo-lightbox.js`, `static/css/sportmemo.css`,
       `tests/test_photos.py`.
 
-3. [ ] **«Показать ещё» на главной**
+3. [x] **«Показать ещё» на главной**
     - `apps/core/views.py`: `HOME_PHOTO_LIMIT = PHOTO_PAGE_SIZE`, выборка
       через `paginate()`, в контекст — `page_obj` (и `latest_photos` как
       `page_obj.object_list`, чтобы не плодить второй список).
@@ -87,7 +89,7 @@
     - Файлы: `apps/core/views.py`, `templates/core/home.html`,
       `tests/test_home.py`.
 
-4. [ ] **«Вы недавно смотрели» на главной**
+4. [x] **«Вы недавно смотрели» на главной**
     - В `templates/photos/photo_detail.html`: `data-recent-*` (pk, адрес,
       подпись, миниатюра) только для публичного фото — черновик в список
       не попадает.
@@ -103,7 +105,7 @@
       `static/css/sportmemo.css`, `tests/test_photos.py`,
       `tests/test_home.py`.
 
-5. [ ] **Финал: переводы, проверки, версия, документация**
+5. [x] **Финал: переводы, проверки, версия, документация**
     - `make i18n` (ru/en), снять fuzzy, проверить пустые `msgstr`.
     - `make lint && make test` (после миграции — `make test-fresh`).
     - Навык `semver-checker`: ожидается **minor** (новая возможность
@@ -112,6 +114,17 @@
       лайтбокс, блок «недавно просмотренные» и пагинацию главной.
     - Коммит на ветке `feature/recent-photos-lightbox`, squash-merge
       в `master`.
+
+## Результат (2026-12-07)
+
+- 0.51.0, тесты 2438, `make lint` чист.
+- Архив переобработан: `photos_backfill --rehash`, 53 фото, ошибок 0.
+  У 12186 и 12183 `display` стал 2048 px (453 и 528 КБ вместо 191 и 252).
+- Проверено в браузере: лайтбокс открывается, зум колесом и кнопками
+  показывает лица, Esc закрывает; на главной «Показать ещё» подгружает
+  вторую порцию через htmx и кнопка исчезает на последней странице;
+  блок «Вы недавно смотрели» показывает снимок после его открытия
+  (на телефоне и на десктопе).
 
 ## Что осознанно не делаем
 

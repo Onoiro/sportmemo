@@ -8,7 +8,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 
 from apps.photos.models import Photo, ProcessingStatus
-from apps.photos.processing import CROP_VERSION
+from apps.photos.processing import CROP_VERSION, DISPLAY_MAX_SIDE
 from apps.photos.services import StorageUnavailable, can_edit_photo, process_photo
 from tests.utils import QUADRANT_COLORS, make_image_file, make_quadrant_image
 
@@ -114,7 +114,7 @@ class TestProcessPhotoSuccess:
 
         result = process_photo(photo)
 
-        assert result.width == 1280
+        assert result.width == DISPLAY_MAX_SIDE
 
     def test_repeated_call_recalculates_display(self, baseball, user):
         photo = _photo(baseball, user, upload=_upload(make_quadrant_image()))

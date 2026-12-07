@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block breadcrumbs %}
     {% include "partials/breadcrumbs.html" %}
@@ -7,18 +7,51 @@
 
 {% block content %}
 <div class="container">
+    {% comment %}
+    Отметка для списка «Вы недавно смотрели»: его собирает браузер
+    в `localStorage`, сервер историю просмотров не хранит. Черновик
+    и удалённое фото в список не попадают — там только публичное.
+    {% endcomment %}
+    {% if photo.is_public %}
+        <div hidden data-recent-photo
+             data-recent-pk="{{ photo.pk }}"
+             data-recent-url="{{ photo.get_absolute_url }}"
+             data-recent-caption="{{ photo.display_caption }}"
+             data-recent-thumb="{{ photo.thumbnail.url }}"></div>
+    {% endif %}
     <article class="photo-detail">
         <figure class="photo-detail__figure">
             {% if photo.preview %}
                 {% comment %}
                 Главная картинка страницы: без `loading="lazy"` —
                 отложенная загрузка задержала бы её появление.
+                Ссылка ведёт на `display` (2048 px): без JavaScript клик
+                открывает файл в новой вкладке, с ним — лайтбокс.
+                Оригинал не отдаётся никогда: там EXIF и GPS.
                 {% endcomment %}
-                <img class="photo-detail__image" src="{{ photo.preview.url }}"
-                     alt="{{ photo.alt_text }}"
-                     width="{{ photo.width|default:1280 }}"
-                     height="{{ photo.height|default:960 }}"
-                     decoding="async">
+                {% if photo.display %}
+                    <a class="photo-detail__zoom" href="{{ photo.display.url }}"
+                       data-photo-zoom
+                       data-zoom-src="{{ photo.display.url }}"
+                       data-zoom-preview="{{ photo.preview.url }}"
+                       data-zoom-caption="{{ photo.display_caption }}">
+                        <img class="photo-detail__image" src="{{ photo.preview.url }}"
+                             alt="{{ photo.alt_text }}"
+                             width="{{ photo.width|default:2048 }}"
+                             height="{{ photo.height|default:1536 }}"
+                             decoding="async">
+                        <span class="photo-detail__zoom-hint">
+                            <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>
+                            {% trans "Приблизить" %}
+                        </span>
+                    </a>
+                {% else %}
+                    <img class="photo-detail__image" src="{{ photo.preview.url }}"
+                         alt="{{ photo.alt_text }}"
+                         width="{{ photo.width|default:2048 }}"
+                         height="{{ photo.height|default:1536 }}"
+                         decoding="async">
+                {% endif %}
             {% else %}
                 <div class="photo-detail__placeholder">
                     <i class="bi bi-image" aria-hidden="true"></i>
@@ -226,4 +259,42 @@
     {% include "comments/partials/list.html" %}
     {% include "partials/report_link.html" %}
 </div>
+
+{% comment %}
+Лайтбокс: нативный `<dialog>` даёт фокус, Esc и подложку без библиотек.
+Картинка и подписи пустые — их ставит `photo-lightbox.js`. Тексты кнопок
+лежат в разметке, а не в скрипте: строки интерфейса остаются в gettext.
+{% endcomment %}
+<dialog class="photo-lightbox" id="photo-lightbox"
+        aria-label="{% trans "Просмотр фотографии" %}">
+    <div class="photo-lightbox__bar">
+        <p class="photo-lightbox__caption" data-caption></p>
+        <div class="photo-lightbox__controls">
+            <button class="photo-lightbox__button" type="button"
+                    data-zoom-out aria-label="{% trans "Уменьшить" %}">
+                <i class="bi bi-zoom-out" aria-hidden="true"></i>
+            </button>
+            <button class="photo-lightbox__button" type="button"
+                    data-zoom-reset aria-label="{% trans "Сбросить масштаб" %}">
+                <i class="bi bi-aspect-ratio" aria-hidden="true"></i>
+            </button>
+            <button class="photo-lightbox__button" type="button"
+                    data-zoom-in aria-label="{% trans "Увеличить" %}">
+                <i class="bi bi-zoom-in" aria-hidden="true"></i>
+            </button>
+            <button class="photo-lightbox__button" type="button"
+                    data-close aria-label="{% trans "Закрыть" %}">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+        </div>
+    </div>
+    <div class="photo-lightbox__stage" data-stage>
+        <img class="photo-lightbox__image" alt="" data-image>
+    </div>
+</dialog>
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'js/photo-lightbox.js' %}"></script>
+    <script src="{% static 'js/recent-photos.js' %}"></script>
 {% endblock %}

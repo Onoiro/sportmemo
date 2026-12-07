@@ -239,9 +239,9 @@ class Photo(TimeStampedModel, StatusModel, SoftDeleteModel, MergeableModel):
         null=True,
         blank=True,
         help_text=_(
-            "Нормализованный оригинал или кроп без EXIF, JPEG до 1280 px. "
-            "Единственный источник превью: без него фото показывается "
-            "заглушкой."
+            "Нормализованный оригинал или кроп без EXIF, JPEG до 2048 px. "
+            "Единственный источник превью и публичных версий: без него "
+            "фото показывается заглушкой."
         ),
     )
     original_filename = models.CharField(

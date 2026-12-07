@@ -253,8 +253,18 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.49.1; development branch `master`; 2332 tests pass on 3.12
-  and 3.13 (`make test`); linter clean (`make lint`). Version 0.49.1 (sub-stage
+- Version: 0.51.0; development branch `master`; 2438 tests pass on 3.12
+  and 3.13 (`make test`); linter clean (`make lint`). Version 0.51.0 makes
+  a photo readable: the public `display` version grew to 2048 px (the working
+  copy in the pipeline is 2500 px, so nothing is upscaled), and the photo page
+  has a lightbox on a native `<dialog>`: wheel, pinch, drag, double click and
+  keys; without JavaScript the link opens the 2048 px file. There is no
+  separate `large` spec on purpose: at 2048 px it equalled `display` and cost
+  a second file per photo. Two ways to find a photo were added: the home page
+  now pages by the same portion as other galleries (`PHOTO_PAGE_SIZE`), and
+  a "You have viewed recently" block is built by the browser from
+  `localStorage` (12 last public photos; the server keeps no history).
+  Version 0.49.1 (sub-stage
   6.8) brings the texts in line with behaviour: `/rules/` explains that the
   archive grows through community contribution and that a thin caption is
   normal, and the two feedback links have different addressees: "Fix the
@@ -501,6 +511,26 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   appends the next batch without a reload: the fragment returns only the cards and the button
   container, and on the last page an empty container with `hx-swap-oob`, so the button
   disappears.
+- **The home page pages by the same portion as other galleries** (`HOME_PHOTO_LIMIT =
+  PHOTO_PAGE_SIZE`): "show more" goes to the shared htmx fragment, and a separate number
+  would mix in photos that were not on the page. This answers the owner's complaint: a photo
+  left the twelve latest, and the only way back was years, teams or search.
+- **"You have viewed recently" is built by the browser from `localStorage`**
+  (`static/js/recent-photos.js`, key `sportmemo:recent`, 12 entries, no repeats). The server
+  keeps no view history: it is personal data, and the benefit is the same. The photo page
+  carries a hidden `data-recent-photo` marker **for public photos only**; the home block is
+  empty in the markup and stays hidden while the list is empty, so without JavaScript it
+  does not exist.
+- **The public photo version is `display` up to 2048 px** (`DISPLAY_MAX_SIDE`). The working
+  copy in the pipeline is at most 2500 px, so 2048 comes from real pixels, and a small photo
+  keeps its own size: nothing is upscaled. There is no separate `large` spec on purpose: at
+  the same limit it equalled `display` and cost a second file per photo. `preview` (1280)
+  stays the page image and `og:image`.
+- **The lightbox is a native `<dialog>`** (`static/js/photo-lightbox.js`). The browser gives
+  focus, Esc and the backdrop; the script adds zoom by wheel, pinch, drag, double click, keys
+  `+`/`-`/`0` and buttons. The limit is the image's natural size, but no more than 4×: zoom
+  must not promise detail that is not there. The link around the photo points to `display`,
+  so without JavaScript a click opens the file in a new tab. The original is never served.
 - Pages: `/teams/` (24 per page) and `/events/` (20) are lists; `/years/` and `/years/<year>/`
   (24 photos) are by year, plus a "Events of the year" block; `/photos/<pk>/` is a photo;
   `/teams/<slug>/` and `/events/<slug>/` are "visiting cards" (facts header, description,

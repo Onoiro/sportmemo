@@ -99,6 +99,32 @@ class TestHome:
         assert response.status_code == 200
         assert "Архив пока пуст" in html
 
+    def test_gallery_has_more_button(self, client):
+        for _ in range(HOME_PHOTO_LIMIT + 1):
+            PhotoFactory()
+
+        response = client.get(reverse("core:home"))
+        html = response.content.decode()
+
+        assert response.context["page_obj"].has_next()
+        assert "Показать ещё" in html
+
+    def test_second_page_shows_next_portion(self, client):
+        for _ in range(HOME_PHOTO_LIMIT + 1):
+            PhotoFactory()
+
+        response = client.get(reverse("core:home"), {"page": 2})
+
+        assert len(response.context["latest_photos"]) == 1
+
+    def test_recent_block_is_present_but_hidden(self, client):
+        """Блок «Вы недавно смотрели» рисует браузер: в разметке он пуст."""
+        html = client.get(reverse("core:home")).content.decode()
+
+        assert 'id="recent-photos"' in html
+        assert "Вы недавно смотрели" in html
+        assert "js/recent-photos.js" in html
+
     def test_has_search_form_and_section_links(self, client):
         response = client.get(reverse("core:home"))
         html = response.content.decode()

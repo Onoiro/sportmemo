@@ -138,10 +138,20 @@
         </section>
     </section>
 
+    {% comment %}
+    История просмотров живёт в браузере (`localStorage`): сервер её
+    не хранит, поэтому блок пустой в разметке. Пустой список — блок
+    скрыт, и без JavaScript его нет вовсе.
+    {% endcomment %}
+    <section class="home-recent mb-5" id="recent-photos" hidden>
+        <h2 class="h4 mb-3">{% trans "Вы недавно смотрели" %}</h2>
+        <ul class="recent-photos" data-recent-list></ul>
+    </section>
+
     <section class="home-latest mb-5">
         <h2 class="h4 mb-3">{% trans "Последние фотографии" %}</h2>
         {% if latest_photos %}
-            {% include "photos/partials/grid.html" with photos=latest_photos %}
+            {% include "photos/partials/grid.html" with photos=latest_photos page_obj=page_obj %}
         {% else %}
             <div class="empty-state">
                 <i class="bi bi-images empty-state__icon" aria-hidden="true"></i>
@@ -153,4 +163,8 @@
         {% endif %}
     </section>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'js/recent-photos.js' %}"></script>
 {% endblock %}

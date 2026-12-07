@@ -374,7 +374,7 @@ def process_photo(photo: Photo) -> Photo:
         # систему координат `crop_data` и знаменатель масштаба.
         source_width = working.width
         # Рабочая копия до 2500 px: дальше вся работа идёт с ней,
-        # а `display` всё равно не больше 1280 px.
+        # а `display` всё равно не больше 2048 px.
         working = fit_max_side(working, WORK_COPY_MAX_SIDE)
         factor = working.width / source_width
         # Нормализация нужна сервису отдельно: в базе мог оказаться мусор

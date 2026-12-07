@@ -294,6 +294,52 @@ html[data-bs-theme="dark"] {
     font-size: 0.9375rem;
 }
 
+/* --- Недавно просмотренные --- */
+
+/* Блок собирает браузер из `localStorage`; здесь только раскладка.
+   Карточки мельче галереи: это навигация по памяти, а не архив. */
+.recent-photos {
+    display: grid;
+    /* Верхняя граница нужна: при одном элементе `1fr` растянул бы
+       карточку на всю ширину, и миниатюра 6rem выглядела бы обрезком. */
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 10rem));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.recent-photos__link {
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--sm-photo-border, var(--bs-border-color));
+    border-radius: var(--sm-radius);
+    background-color: var(--sm-photo-bg, var(--bs-secondary-bg));
+}
+
+.recent-photos__link:hover,
+.recent-photos__link:focus-visible {
+    border-color: var(--bs-primary);
+}
+
+.recent-photos__image {
+    display: block;
+    width: 100%;
+    height: 6rem;
+    object-fit: cover;
+}
+
+.recent-photos__caption {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    margin: 0.375rem 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    color: var(--bs-secondary-color);
+}
+
 /* --- Карточка фото --- */
 
 .photo-grid {
@@ -407,6 +453,142 @@ html[data-bs-theme="dark"] {
     border: 1px solid var(--sm-photo-border, var(--bs-border-color));
     border-radius: var(--sm-radius);
     box-shadow: var(--sm-photo-shadow, none);
+}
+
+/* Ссылка-обёртка вокруг фото: без JS она открывает файл 2048 px,
+   с JS — лайтбокс. Подсказка нужна тем, кто не догадается кликнуть;
+   на телефоне видна всегда, на десктопе — при наведении и фокусе. */
+.photo-detail__zoom {
+    position: relative;
+    display: block;
+    border-radius: var(--sm-radius);
+    overflow: hidden;
+    cursor: zoom-in;
+}
+
+.photo-detail__zoom-hint {
+    position: absolute;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.625rem;
+    border-radius: 999px;
+    background-color: rgba(0, 0, 0, 0.62);
+    color: #fff;
+    font-size: 0.8125rem;
+    opacity: 0;
+    transition: opacity 0.15s ease-in-out;
+}
+
+.photo-detail__zoom:hover .photo-detail__zoom-hint,
+.photo-detail__zoom:focus-visible .photo-detail__zoom-hint {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .photo-detail__zoom-hint {
+        opacity: 1;
+    }
+}
+
+/* Лайтбокс: нативный `<dialog>` на весь экран. Подложку и фокус даёт
+   браузер, здесь только вид. */
+.photo-lightbox {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background-color: transparent;
+    color: #fff;
+}
+
+.photo-lightbox::backdrop {
+    background-color: rgba(0, 0, 0, 0.92);
+}
+
+.photo-lightbox__bar {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    background-image: linear-gradient(rgba(0, 0, 0, 0.6), transparent);
+}
+
+.photo-lightbox__caption {
+    flex: 1 1 auto;
+    margin: 0;
+    overflow: hidden;
+    font-size: 0.9375rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.photo-lightbox__controls {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 0.375rem;
+}
+
+.photo-lightbox__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-size: 1.125rem;
+}
+
+.photo-lightbox__button:hover,
+.photo-lightbox__button:focus-visible {
+    background-color: rgba(255, 255, 255, 0.28);
+}
+
+.photo-lightbox__stage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3.75rem 1rem 1rem;
+    overflow: hidden;
+    touch-action: none;
+}
+
+.photo-lightbox__image {
+    max-width: 100%;
+    max-height: 100%;
+    transform-origin: center center;
+    user-select: none;
+    cursor: zoom-in;
+    will-change: transform;
+}
+
+.photo-lightbox__image--zoomed {
+    cursor: grab;
+}
+
+.photo-lightbox__image--dragging {
+    cursor: grabbing;
+}
+
+/* Пока лайтбокс открыт, страница под ним не прокручивается. */
+body.photo-lightbox-open {
+    overflow: hidden;
 }
 
 .photo-detail__placeholder {

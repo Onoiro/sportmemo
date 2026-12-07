@@ -262,6 +262,59 @@ class TestSourceOriginFields:
         assert photo.history.first().source_origin == SourceOrigin.PERSONAL
 
 
+class TestPhotoDetailZoom:
+    """Лайтбокс: без JS ссылка открывает публичную версию 2048 px."""
+
+    def test_photo_page_links_to_public_display(self, client, photo):
+        html = client.get(photo.get_absolute_url()).content.decode()
+
+        assert "data-photo-zoom" in html
+        assert photo.display.url in html
+        assert 'id="photo-lightbox"' in html
+
+    def test_photo_without_display_has_no_zoom_link(self, client, baseball, user):
+        photo = Photo.objects.create(
+            sport=baseball,
+            title="Без версии для показа",
+            original=make_image_file(),
+            uploaded_by=user,
+            status=Status.PUBLISHED,
+        )
+
+        html = client.get(photo.get_absolute_url()).content.decode()
+
+        assert "data-photo-zoom" not in html
+        assert 'id="photo-lightbox"' in html
+
+
+class TestRecentPhotoMarker:
+    """Отметка для списка «Вы недавно смотрели».
+
+    Историю хранит браузер, поэтому сервер только отдаёт данные
+    у публичного фото: черновик в список попадать не должен.
+    """
+
+    def test_published_photo_has_marker(self, client, photo):
+        html = client.get(photo.get_absolute_url()).content.decode()
+
+        assert "data-recent-photo" in html
+        assert photo.get_absolute_url() in html
+        assert photo.thumbnail.url in html
+
+    def test_draft_photo_has_no_marker(self, client, baseball):
+        author = UserFactory()
+        photo = PhotoFactory(
+            uploaded_by=author,
+            sport=baseball,
+            status=Status.DRAFT,
+        )
+        client.force_login(author)
+
+        html = client.get(photo.get_absolute_url()).content.decode()
+
+        assert "data-recent-photo" not in html
+
+
 class TestPhotoDetailSource:
     """Страница фото печатает готовый блок происхождения или ничего."""
 

@@ -23,7 +23,9 @@ from apps.core.shortcuts import (
     with_people_flag,
 )
 
-HOME_PHOTO_LIMIT = 12
+# Порция галереи главной: общая с htmx-фрагментом и страницами списков.
+# Отдельное число подмешало бы фото, которых на странице не было.
+HOME_PHOTO_LIMIT = PHOTO_PAGE_SIZE
 # Размер порции галереи года: общий с htmx-фрагментом, иначе «показать ещё»
 # подмешает фото, которых на странице не было.
 YEAR_PHOTO_LIMIT = PHOTO_PAGE_SIZE
@@ -81,14 +83,23 @@ def robots_txt(request):
 
 @require_GET
 def home(request):
-    """Главная страница: поиск, статистика и последние фото."""
+    """Главная страница: поиск, статистика и последние фото.
+
+    Порция последних фото пагинируется тем же правилом, что и остальные
+    галереи: «показать ещё» ведёт на общий htmx-фрагмент, и порядок
+    с размером порции обязаны совпадать, иначе вторая порция подмешает
+    фото, которых на странице не было.
+    """
+    latest = (
+        with_people_flag(visible_photos())
+        .select_related("team", "event")
+        .order_by(*PHOTO_ORDERING)
+    )
+    page_obj = paginate(request, latest, HOME_PHOTO_LIMIT)
     context = {
         "stats": archive_stats(),
-        "latest_photos": (
-            with_people_flag(visible_photos())
-            .select_related("team", "event")
-            .order_by("-created_at")[:HOME_PHOTO_LIMIT]
-        ),
+        "latest_photos": page_obj.object_list,
+        "page_obj": page_obj,
         # Имя сайта на главной стоит первым, а не суффиксом: «SportMemo —
         # архив спортивных фотографий» читается как название, а не как
         # страница сайта SportMemo. Описание берётся общее, из `page_meta`.
