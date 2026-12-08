@@ -233,3 +233,20 @@ class TestDefaultSport:
         Sport.objects.all().delete()
 
         assert default_sport() is None
+
+
+class TestSiteUrl:
+    """Абсолютные адреса в письмах: домен сайта или хост запроса."""
+
+    def test_uses_site_domain_without_request(self):
+        from apps.core.emails import site_url
+
+        assert site_url("/teams/x/") == "https://sportmemo.ru/teams/x/"
+
+    def test_uses_request_host_when_given(self, rf):
+        """В dev ссылка из письма должна открываться на localhost."""
+        from apps.core.emails import site_url
+
+        request = rf.get("/", HTTP_HOST="localhost:8000")
+
+        assert site_url("/teams/x/", request) == "http://localhost:8000/teams/x/"

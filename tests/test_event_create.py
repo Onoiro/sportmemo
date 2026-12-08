@@ -157,7 +157,13 @@ class TestEventCreate:
 
         assert len(mail.outbox) == 1
         assert moderator.email in mail.outbox[0].to
-        assert "Кубок России" in mail.outbox[0].body
+        body = mail.outbox[0].body
+        assert "Кубок России" in body
+        # Ссылки абсолютные: почтовый клиент относительный путь не откроет.
+        event = Event.objects.get(name="Кубок России")
+        assert f"http://testserver{event.get_absolute_url()}" in body
+        admin_path = reverse("admin:catalog_event_change", args=[event.pk])
+        assert f"http://testserver{admin_path}" in body
 
     def test_letter_is_not_sent_without_moderators(self, client, user, baseball):
         log_in(client, user)

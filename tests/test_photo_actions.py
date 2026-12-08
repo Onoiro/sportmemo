@@ -148,8 +148,10 @@ def test_resubmit_emails_moderators(baseball, django_capture_on_commit_callbacks
     message = mail.outbox[0]
     assert message.to == [moderator.email]
     assert "доработал отклонённое фото" in message.body
-    assert photo.get_absolute_url() in message.body
-    assert reverse("moderation:queue") in message.body
+    # Без запроса домен берётся из sites: ссылка абсолютная и на проде,
+    # и в фоновой задаче.
+    assert f"https://sportmemo.ru{photo.get_absolute_url()}" in message.body
+    assert "https://sportmemo.ru/moderation/queue/" in message.body
 
 
 def test_resubmit_without_moderators_sends_nothing(
@@ -195,6 +197,22 @@ class TestResubmitView:
         )
 
         assert "Фото отправлено на проверку." in response.content.decode()
+
+    def test_letter_links_use_request_host(
+        self, client, baseball, django_capture_on_commit_callbacks
+    ):
+        """Ссылка из письма ведёт на тот хост, с которого автор работал."""
+        author = UserFactory()
+        ModeratorFactory(moderated_sports=[baseball])
+        photo = rejected_photo(author, sport=baseball)
+        client.force_login(author)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            client.post(reverse("photos:photo_resubmit", args=[photo.pk]))
+
+        body = mail.outbox[0].body
+        assert f"http://testserver{photo.get_absolute_url()}" in body
+        assert "http://testserver/moderation/queue/" in body
 
     def test_second_post_says_photo_is_not_waiting(self, client, baseball):
         author = UserFactory()

@@ -155,7 +155,7 @@ def can_change_teams(user, photo) -> bool:
     return user.is_trusted and photo.is_public
 
 
-def resubmit_photo(photo, user) -> bool:
+def resubmit_photo(photo, user, *, request=None) -> bool:
     """Вернуть отклонённое фото в очередь модерации.
 
     `rejected` был тупиком: причина видна, а действия нет, и человек
@@ -172,6 +172,10 @@ def resubmit_photo(photo, user) -> bool:
     или ещё не обработано. Сломанный файл повторная проверка не исправит,
     автору нужно загрузить другой. Без права — `PermissionDenied`:
     представление отдаёт 404 раньше, а сервис страхует прямой вызов.
+
+    `request` не участвует в решении — он нужен письму, чтобы ссылки вели
+    на хост, с которого человек работает (в dev — `localhost:8000`). Без него
+    письмо берёт боевой домен из sites.
     """
     if not can_edit_photo(user, photo):
         raise PermissionDenied
@@ -196,7 +200,7 @@ def resubmit_photo(photo, user) -> bool:
         ]
     )
     # Откат транзакции не должен оставить письма о действии, которого нет.
-    transaction.on_commit(lambda: notify_moderators_resubmitted(photo))
+    transaction.on_commit(lambda: notify_moderators_resubmitted(photo, request=request))
     return True
 
 

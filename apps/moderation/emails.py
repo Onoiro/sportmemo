@@ -27,10 +27,7 @@ EDIT_ROUTES = {
 
 def _reports_url(request=None):
     """Абсолютный адрес списка жалоб."""
-    path = reverse("moderation:reports")
-    if request is not None:
-        return request.build_absolute_uri(path)
-    return site_url(path)
+    return site_url(reverse("moderation:reports"), request)
 
 
 def _edit_url(target):

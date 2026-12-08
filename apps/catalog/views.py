@@ -482,7 +482,7 @@ def team_create(request):
             team.status = initial_status_for(request.user)
             team.created_by = request.user
             team.save()
-            notify_moderators_new_team(team)
+            notify_moderators_new_team(team, request=request)
             # Склонение у каждой модели своё, поэтому сообщение живёт
             # в представлении, а не в общей функции правила статуса.
             if team.is_published:
@@ -624,7 +624,7 @@ def event_create(request):
             event.status = initial_status_for(request.user)
             event.created_by = request.user
             event.save()
-            notify_moderators_new_event(event)
+            notify_moderators_new_event(event, request=request)
             if event.is_published:
                 messages.success(request, _("Событие создано и опубликовано."))
             else:

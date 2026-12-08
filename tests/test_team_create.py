@@ -108,7 +108,13 @@ class TestTeamCreate:
 
         assert len(mail.outbox) == 1
         assert moderator.email in mail.outbox[0].to
-        assert "Русстар" in mail.outbox[0].body
+        body = mail.outbox[0].body
+        assert "Русстар" in body
+        # Ссылки абсолютные: почтовый клиент относительный путь не откроет.
+        team = Team.objects.get(name="Русстар")
+        assert f"http://testserver{team.get_absolute_url()}" in body
+        admin_path = reverse("admin:catalog_team_change", args=[team.pk])
+        assert f"http://testserver{admin_path}" in body
 
     def test_letter_is_not_sent_without_moderators(self, client, user, baseball):
         """Модератора ещё нет — это норма: команда всё равно создаётся."""
