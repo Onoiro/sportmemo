@@ -64,7 +64,7 @@
 
 ## Шаги
 
-1. [ ] **Пагинация на всех страницах с галереей**
+1. [x] **Пагинация на всех страницах с галереей**
     - Навыки: `koda-coder`
     - `templates/photos/partials/grid.html`: оставить только обёртку
       `div.photo-grid#photo-grid` и цикл
@@ -106,7 +106,7 @@
       - `tests/test_photo_identify.py`
       - `tests/test_public_lists.py` (проверить, что не сломано)
 
-2. [ ] **Удаление htmx-подгрузки галереи**
+2. [x] **Удаление htmx-подгрузки галереи**
     - Навыки: `koda-coder`
     - `apps/photos/urls.py`: убрать маршрут `photos/grid/` и комментарий о нём.
     - `apps/photos/views.py`: удалить представление `grid()` и импорты, которые
@@ -149,7 +149,7 @@
       - `tests/test_photo_identify.py`
       - `tests/test_home.py`
 
-3. [ ] **Порядок блоков на главной**
+3. [x] **Порядок блоков на главной**
     - Навыки: `koda-coder`
     - `templates/core/home.html`: перенести `<section class="home-recent">`
       **после** `<section class="home-latest">` (и после пагинации).
@@ -159,7 +159,7 @@
       - `templates/core/home.html`
       - `tests/test_home.py`
 
-4. [ ] **Лайтбокс: рабочие жесты**
+4. [x] **Лайтбокс: рабочие жесты**
     - Навыки: `koda-coder`
     - `static/js/photo-lightbox.js`:
       - отключить нативный drag: обработчик `dragstart` с `preventDefault()`,
@@ -194,7 +194,7 @@
       - `static/css/sportmemo.css`
       - `tests/test_photos.py`
 
-5. [ ] **Бэклог, документация, переводы, версия**
+5. [x] **Бэклог, документация, переводы, версия**
     - Навыки: `koda-coder`, `semver-checker`
     - `.koda/backlog.md`: завести **P3-29** — «Лайтбокс на PhotoSwipe 5, если
       своего фикса мало»: зависимость в `static/vendor/` (JS + CSS, sha256 в

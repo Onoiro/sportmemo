@@ -5,7 +5,7 @@ from pathlib import Path
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import F, Q
+from django.db.models import F
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -27,8 +27,6 @@ from apps.core.shortcuts import (
     default_sport,
     get_visible_or_404,
     paginate,
-    visible_photos,
-    with_people_flag,
 )
 from apps.moderation.reports import resolve_author_reports
 from apps.moderation.services import initial_status_for
@@ -43,7 +41,7 @@ from apps.photos.forms import (
     PhotoPersonForm,
     PhotoTeamForm,
 )
-from apps.photos.identify import identify_filters, identify_photos
+from apps.photos.identify import identify_filters
 from apps.photos.models import Photo, PhotoPerson, PhotoTeam, ProcessingStatus
 from apps.photos.source import source_display
 from apps.photos.tasks import enqueue_photo_processing
@@ -1109,60 +1107,6 @@ def photo_detail(request, pk):
 
 
 @require_GET
-def grid(request):
-    """Фрагмент галереи для htmx: следующая порция карточек.
-
-    Отдаёт только карточки и контейнер кнопки, без `<html>`: htmx дописывает
-    их в конец сетки. Без JS тот же адрес открывается как обычная страница
-    с одной порцией фото — ссылка на кнопке ведёт сюда же.
-    """
-    # `?identify=1` приходит с кнопки «показать ещё» страницы помощи:
-    # без него фрагмент подгрузил бы весь архив вместо неполных фото.
-    if request.GET.get("identify") == "1":
-        photos = identify_photos()
-    else:
-        photos = with_people_flag(visible_photos())
-    photos = photos.select_related("team", "event")
-
-    year = request.GET.get("year")
-    if year:
-        try:
-            photos = photos.filter(year=int(year))
-        except ValueError:
-            # Опечатка в ссылке не должна отдавать весь архив.
-            photos = photos.none()
-
-    team = request.GET.get("team")
-    if team:
-        # Команда бывает основной и дополнительной: фото с двумя командами
-        # должно попасть на обе страницы, но в одной галерее — один раз.
-        photos = photos.filter(
-            Q(team__slug=team) | Q(extra_teams__slug=team)
-        ).distinct()
-
-    event = request.GET.get("event")
-    if event:
-        photos = photos.filter(event__slug=event)
-
-    person = request.GET.get("person")
-    if person:
-        photos = photos.filter(photo_persons__person__slug=person)
-
-    page_obj = paginate(request, photos.order_by(*PHOTO_ORDERING), PHOTO_PAGE_SIZE)
-    context = {
-        "photos": page_obj.object_list,
-        "page_obj": page_obj,
-        # Фильтры фрагмента — те же, что в адресе: их несёт `request.GET`,
-        # и партиал сам возьмёт их для следующей ссылки.
-        "gallery_query": request.GET,
-        # Фрагмент подменяет контейнер кнопки целиком — так она исчезает,
-        # когда фотографии закончились.
-        "oob": True,
-    }
-    return render(request, "photos/partials/grid_items.html", context)
-
-
-@require_GET
 def identify(request):
     """Помощь с опознанием: опубликованные неполные фото.
 
@@ -1171,7 +1115,7 @@ def identify(request):
     цель архива — чтобы снимок нашли.
 
     Отбор и варианты фильтра собирает `identify.py`; представление только
-    пагинирует и передаёт галерее параметры следующей порции.
+    пагинирует выборку.
     """
     filters = identify_filters(request)
     page_obj = paginate(
@@ -1180,17 +1124,9 @@ def identify(request):
         PHOTO_PAGE_SIZE,
     )
 
-    # `identify=1` — единственное, чего нет в `filters.query`: сама страница
-    # живёт по своему адресу, а фрагмент должен знать, что ему нужен отбор
-    # неполных. Остальные параметры берутся из нормализованного фильтра,
-    # чтобы мусор из адреса не уехал в ссылку «показать ещё».
-    gallery_query = filters.query.copy()
-    gallery_query["identify"] = "1"
-
     context = {
         "filters": filters,
         "page_obj": page_obj,
-        "gallery_query": gallery_query,
         # `canonical_query` — нормализованный фильтр: мусор из адреса
         # и номер страницы не должны создавать «разные» адреса одной
         # выдачи. Страница индексируется: цель архива — чтобы снимок нашли.

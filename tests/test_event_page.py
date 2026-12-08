@@ -5,7 +5,6 @@
 """
 
 from datetime import date
-from urllib.parse import quote
 
 import pytest
 from django.urls import reverse
@@ -242,14 +241,15 @@ class TestEventPhotos:
 
         assert photo.title in html
 
-    def test_gallery_keeps_event_filter_in_more_link(self, client, event):
+    def test_gallery_paginates_event_photos(self, client, event):
         event.publish()
         for _ in range(25):
             PhotoFactory(event=event)
 
         html = client.get(event.get_absolute_url()).content.decode()
 
-        assert f"event={quote(event.slug)}" in html
+        assert "Постраничная навигация" in html
+        assert 'href="?page=2"' in html
 
     def test_no_photo_section_when_no_photos(self, client, event):
         event.publish()

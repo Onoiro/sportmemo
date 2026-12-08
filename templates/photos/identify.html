@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n pagination %}
 
 {% block breadcrumbs %}
     {% include "partials/breadcrumbs.html" %}
@@ -22,7 +22,8 @@
     {% include "photos/partials/identify_filter.html" %}
 
     {% if page_obj.object_list %}
-        {% include "photos/partials/grid.html" with photos=page_obj page_obj=page_obj gallery_query=gallery_query %}
+        {% include "photos/partials/grid.html" with photos=page_obj %}
+        {% pagination page_obj %}
     {% elif filters.selected %}
         <div class="empty-state">
             <i class="bi bi-funnel empty-state__icon" aria-hidden="true"></i>

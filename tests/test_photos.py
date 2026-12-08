@@ -272,6 +272,12 @@ class TestPhotoDetailZoom:
         assert photo.display.url in html
         assert 'id="photo-lightbox"' in html
 
+    def test_lightbox_image_disables_native_drag(self, client, photo):
+        """Нативный drag обрывает перетаскивание увеличенного фото."""
+        html = client.get(photo.get_absolute_url()).content.decode()
+
+        assert 'data-image draggable="false"' in html
+
     def test_photo_without_display_has_no_zoom_link(self, client, baseball, user):
         photo = Photo.objects.create(
             sport=baseball,

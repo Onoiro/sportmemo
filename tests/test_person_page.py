@@ -5,8 +5,6 @@
 фамилия несовершеннолетних не должна встречаться в ответе нигде.
 """
 
-from urllib.parse import quote
-
 import pytest
 from django.urls import reverse
 
@@ -298,14 +296,15 @@ class TestPersonPhotos:
 
         assert photo.title in html
 
-    def test_gallery_keeps_person_filter_in_more_link(self, client, person):
+    def test_gallery_paginates_person_photos(self, client, person):
         for _ in range(25):
             photo = PhotoFactory()
             photo.photo_persons.create(person=person)
 
         html = client.get(person.get_absolute_url()).content.decode()
 
-        assert f"person={quote(person.slug)}" in html
+        assert "Постраничная навигация" in html
+        assert 'href="?page=2"' in html
 
     def test_no_photo_section_when_no_photos(self, client, person):
         html = client.get(person.get_absolute_url()).content.decode()

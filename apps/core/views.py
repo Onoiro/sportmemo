@@ -4,7 +4,7 @@ from django.conf import settings
 from django.contrib.sites.shortcuts import get_current_site
 from django.db import connection
 from django.db.models import Count, F
-from django.http import Http404, JsonResponse, QueryDict
+from django.http import Http404, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
@@ -23,11 +23,11 @@ from apps.core.shortcuts import (
     with_people_flag,
 )
 
-# Порция галереи главной: общая с htmx-фрагментом и страницами списков.
-# Отдельное число подмешало бы фото, которых на странице не было.
+# Порция галереи главной: общая со страницами списков. Отдельное число
+# подмешало бы фото, которых на странице не было.
 HOME_PHOTO_LIMIT = PHOTO_PAGE_SIZE
-# Размер порции галереи года: общий с htmx-фрагментом, иначе «показать ещё»
-# подмешает фото, которых на странице не было.
+# Размер порции галереи года: общий с остальными галереями, иначе переход
+# на вторую страницу показал бы фото, которых на первой не было.
 YEAR_PHOTO_LIMIT = PHOTO_PAGE_SIZE
 
 
@@ -86,9 +86,8 @@ def home(request):
     """Главная страница: поиск, статистика и последние фото.
 
     Порция последних фото пагинируется тем же правилом, что и остальные
-    галереи: «показать ещё» ведёт на общий htmx-фрагмент, и порядок
-    с размером порции обязаны совпадать, иначе вторая порция подмешает
-    фото, которых на странице не было.
+    галереи: порядок и размер порции обязаны совпадать, иначе вторая
+    страница подмешала бы фото, которых на первой не было.
     """
     latest = (
         with_people_flag(visible_photos())
@@ -293,14 +292,9 @@ def year_detail(request, year):
 
     context = {
         "year": year,
-        # Порядок и размер порции обязаны совпадать с htmx-фрагментом:
-        # вторая порция подгружается отдельным запросом.
         "page_obj": paginate(
             request, photos.order_by(*PHOTO_ORDERING), PHOTO_PAGE_SIZE
         ),
-        # Год не лежит в `request.GET`, поэтому фильтр для кнопки
-        # «показать ещё» передаётся в галерею явно.
-        "gallery_query": QueryDict(f"year={year}"),
         "events": events,
         "meta": page_meta(
             request,

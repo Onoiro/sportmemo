@@ -29,14 +29,60 @@
     var maxScale = MAX_ZOOM;
     var offsetX = 0;
     var offsetY = 0;
+    /* Базовые размеры и центр картинки при масштабе 1: от них считается
+     * зум к точке и границы сдвига. Меняются только при загрузке картинки
+     * и изменении окна, а не на каждом движении. */
+    var baseWidth = 0;
+    var baseHeight = 0;
+    var baseCenterX = 0;
+    var baseCenterY = 0;
     var dragStart = null;
     var pinchStart = null;
 
+    /* Видимая площадь сцены без внутренних отступов: картинка не должна
+     * уезжать за неё, иначе вокруг появляются пустые полосы. */
+    function stageContentSize() {
+        var style = window.getComputedStyle(stage);
+        return {
+            width:
+                stage.clientWidth -
+                parseFloat(style.paddingLeft) -
+                parseFloat(style.paddingRight),
+            height:
+                stage.clientHeight -
+                parseFloat(style.paddingTop) -
+                parseFloat(style.paddingBottom),
+        };
+    }
+
+    function maxOffsets() {
+        var area = stageContentSize();
+        return {
+            x: Math.max(0, (baseWidth * scale - area.width) / 2),
+            y: Math.max(0, (baseHeight * scale - area.height) / 2),
+        };
+    }
+
+    function canPan() {
+        if (scale <= MIN_ZOOM) {
+            return false;
+        }
+        var max = maxOffsets();
+        return max.x > 0 || max.y > 0;
+    }
+
+    function clampOffsets() {
+        var max = maxOffsets();
+        offsetX = Math.min(max.x, Math.max(-max.x, offsetX));
+        offsetY = Math.min(max.y, Math.max(-max.y, offsetY));
+    }
+
     function apply() {
+        clampOffsets();
         image.style.transform =
             "translate(" + offsetX + "px, " + offsetY + "px) " +
             "scale(" + scale + ")";
-        image.classList.toggle("photo-lightbox__image--zoomed", scale > MIN_ZOOM);
+        image.classList.toggle("photo-lightbox__image--zoomed", canPan());
     }
 
     function reset() {
@@ -47,7 +93,9 @@
     }
 
     /* Натуральный размер узнаём после загрузки: до неё `naturalWidth` = 0,
-     * а до отрисовки нельзя посчитать, во сколько раз картинка уменьшена. */
+     * а до отрисовки нельзя посчитать, во сколько раз картинка уменьшена.
+     * Масштаб не сбрасывается: полная версия подменяет превью уже
+     * увеличенной, и человек не теряет место, которое рассматривал. */
     function updateLimits() {
         if (!image.naturalWidth) {
             return;
@@ -57,22 +105,40 @@
         if (!rect.width) {
             return;
         }
+        baseWidth = rect.width;
+        baseHeight = rect.height;
+        baseCenterX = rect.left + rect.width / 2;
+        baseCenterY = rect.top + rect.height / 2;
         var natural = image.naturalWidth / rect.width;
         maxScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, natural));
+        if (scale > maxScale) {
+            scale = maxScale;
+        }
         apply();
     }
 
-    function zoomBy(factor) {
-        var next = Math.min(maxScale, Math.max(MIN_ZOOM, scale * factor));
+    /* Зум к точке: точка под курсором или пальцем остаётся на месте.
+     * Координаты экранные; без них масштабируем вокруг центра картинки. */
+    function zoomTo(next, clientX, clientY) {
+        next = Math.min(maxScale, Math.max(MIN_ZOOM, next));
         if (next === scale) {
             return;
         }
+        var cx = (clientX === undefined ? baseCenterX : clientX) - baseCenterX;
+        var cy = (clientY === undefined ? baseCenterY : clientY) - baseCenterY;
+        var ratio = next / scale;
+        offsetX = cx - ratio * (cx - offsetX);
+        offsetY = cy - ratio * (cy - offsetY);
         scale = next;
         if (scale === MIN_ZOOM) {
             offsetX = 0;
             offsetY = 0;
         }
         apply();
+    }
+
+    function zoomBy(factor, clientX, clientY) {
+        zoomTo(scale * factor, clientX, clientY);
     }
 
     function open(link) {
@@ -154,12 +220,20 @@
 
     image.addEventListener("load", updateLimits);
 
+    /* Нативный HTML5 drag обрывает перетаскивание через несколько пикселей:
+     * браузер начинает тянуть картинку как файл и шлёт `pointercancel`.
+     * `draggable` выключен и в разметке, а здесь — вторая защита. */
+    image.draggable = false;
+    image.addEventListener("dragstart", function (event) {
+        event.preventDefault();
+    });
+
     image.addEventListener("dblclick", function (event) {
         event.preventDefault();
         if (scale > MIN_ZOOM) {
             reset();
         } else {
-            zoomBy(Math.min(2, maxScale));
+            zoomTo(Math.min(2, maxScale), event.clientX, event.clientY);
         }
     });
 
@@ -168,11 +242,13 @@
             return;
         }
         event.preventDefault();
-        zoomBy(event.deltaY < 0 ? 1.2 : 1 / 1.2);
+        zoomBy(event.deltaY < 0 ? 1.2 : 1 / 1.2, event.clientX, event.clientY);
     }, { passive: false });
 
     image.addEventListener("pointerdown", function (event) {
-        if (scale <= MIN_ZOOM) {
+        /* Только основной указатель: второй палец — это pinch, и он
+         * не должен превращаться во второй drag. */
+        if (!event.isPrimary || event.button !== 0 || !canPan()) {
             return;
         }
         dragStart = {
@@ -202,7 +278,8 @@
     image.addEventListener("pointerup", endDrag);
     image.addEventListener("pointercancel", endDrag);
 
-    /* Pinch на телефоне: два пальца меняют масштаб, один — перетаскивают. */
+    /* Pinch на телефоне: два пальца меняют масштаб вокруг середины между
+     * ними, один — перетаскивают. */
     stage.addEventListener("touchstart", function (event) {
         if (event.touches.length !== 2) {
             return;
@@ -228,15 +305,13 @@
         if (!pinchStart.distance) {
             return;
         }
-        scale = Math.min(
-            maxScale,
-            Math.max(MIN_ZOOM, pinchStart.scale * (distance / pinchStart.distance))
+        var middleX = (event.touches[0].clientX + event.touches[1].clientX) / 2;
+        var middleY = (event.touches[0].clientY + event.touches[1].clientY) / 2;
+        zoomTo(
+            pinchStart.scale * (distance / pinchStart.distance),
+            middleX,
+            middleY
         );
-        if (scale === MIN_ZOOM) {
-            offsetX = 0;
-            offsetY = 0;
-        }
-        apply();
     }, { passive: false });
 
     stage.addEventListener("touchend", function (event) {
@@ -244,4 +319,6 @@
             pinchStart = null;
         }
     });
+
+    window.addEventListener("resize", updateLimits);
 })();

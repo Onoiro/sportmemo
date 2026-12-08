@@ -638,7 +638,7 @@ class TestMergedPhotoDisappears:
         source = PhotoFactory(sport=baseball, title="Дубликат")
         source.merge_into(canon)
 
-        html = client.get(reverse("photos:grid")).content.decode()
+        html = client.get(reverse("core:home")).content.decode()
 
         assert "Канон" in html
         assert "Дубликат" not in html

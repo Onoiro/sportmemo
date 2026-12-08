@@ -75,13 +75,13 @@ class TestGalleryQueryCount:
     def test_query_count_does_not_grow_with_cards(self, client):
         PhotoFactory()
         with CaptureQueriesContext(connection) as one:
-            client.get(reverse("photos:grid"))
+            client.get(reverse("core:home"))
 
         for _ in range(19):
             PhotoFactory()
 
         with CaptureQueriesContext(connection) as twenty:
-            client.get(reverse("photos:grid"))
+            client.get(reverse("core:home"))
 
         assert len(twenty) == len(one)
 
@@ -311,7 +311,7 @@ class TestIdentifyFilters:
 
 
 class TestIdentifyPage:
-    """Страница `/photos/identify/` и её htmx-фрагмент."""
+    """Страница `/photos/identify/`: неполные фото и фильтр по команде."""
 
     def _get(self, client, params=None):
         return client.get(reverse("photos:identify"), params or {})
@@ -405,24 +405,14 @@ class TestIdentifyPage:
         assert response.status_code == 200
         assert len(response.context["page_obj"].object_list) == 1
 
-    def test_grid_fragment_keeps_identify_selection(self, client):
-        incomplete = PhotoFactory(title="", caption="")
-        complete = _full_photo()
-        PhotoPersonFactory(photo=complete, person=PersonFactory())
-
-        html = client.get(reverse("photos:grid"), {"identify": "1"}).content.decode()
-
-        assert self._detail_url(incomplete) in html
-        assert self._detail_url(complete) not in html
-
-    def test_more_link_carries_identify_and_team(self, client):
+    def test_pagination_keeps_team_filter(self, client):
         team = TeamFactory(name="Вымпел")
         for _ in range(25):
             PhotoFactory(team=team, title="", caption="")
 
         html = self._html(client, {"team": team.slug})
 
-        assert "identify=1" in html
+        assert "Постраничная навигация" in html
         assert quote(team.slug, safe="") in html
 
     def test_empty_list_shows_message(self, client):
@@ -572,5 +562,5 @@ class TestIdentifyScenario:
         assert photo.get_absolute_url() not in client.get(identify_url).content.decode()
 
         # В галерее у карточки пропала плашка.
-        grid = client.get(reverse("photos:grid")).content.decode()
-        assert "Помогите опознать" not in grid
+        grid = client.get(reverse("core:home")).content.decode()
+        assert "badge-status--identify" not in grid

@@ -99,7 +99,7 @@ class TestHome:
         assert response.status_code == 200
         assert "Архив пока пуст" in html
 
-    def test_gallery_has_more_button(self, client):
+    def test_gallery_has_pagination(self, client):
         for _ in range(HOME_PHOTO_LIMIT + 1):
             PhotoFactory()
 
@@ -107,7 +107,8 @@ class TestHome:
         html = response.content.decode()
 
         assert response.context["page_obj"].has_next()
-        assert "Показать ещё" in html
+        assert "Постраничная навигация" in html
+        assert 'href="?page=2"' in html
 
     def test_second_page_shows_next_portion(self, client):
         for _ in range(HOME_PHOTO_LIMIT + 1):
@@ -124,6 +125,12 @@ class TestHome:
         assert 'id="recent-photos"' in html
         assert "Вы недавно смотрели" in html
         assert "js/recent-photos.js" in html
+
+    def test_recent_block_comes_after_latest(self, client):
+        """Вспомогательная навигация не разрывает ленту: она внизу."""
+        html = client.get(reverse("core:home")).content.decode()
+
+        assert html.index("home-latest") < html.index("home-recent")
 
     def test_has_search_form_and_section_links(self, client):
         response = client.get(reverse("core:home"))
@@ -213,16 +220,9 @@ class TestBaseTemplate:
         assert "vendor/bootstrap-icons/bootstrap-icons.min.css" in html
         assert "vendor/htmx/htmx.min.js" in html
         assert "vendor/alpine/alpine.min.js" in html
-        assert "js/gallery.js" in html
         assert "css/sportmemo.css" in html
         assert "css/theme-baseball.css" in html
         assert "js/theme.js" in html
-
-    def test_gallery_script_loads_after_htmx(self, client):
-        """Скрипт галереи слушает события htmx: порядок подключения важен."""
-        html = client.get(reverse("core:home")).content.decode()
-
-        assert html.index("vendor/htmx/htmx.min.js") < html.index("js/gallery.js")
 
     def test_theme_script_runs_before_head_end(self, client):
         html = client.get(reverse("core:home")).content.decode()

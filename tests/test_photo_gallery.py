@@ -1,8 +1,10 @@
 """Тесты галереи и страницы фото.
 
-Проверяем поведение, а не вёрстку: кто видит фото, что отдаёт фрагмент,
-растут ли просмотры. Разметка меняется чаще, чем смысл страницы.
+Проверяем поведение, а не вёрстку: кто видит фото, как работает
+пагинация, растут ли просмотры. Разметка меняется чаще, чем смысл страницы.
 """
+
+from urllib.parse import quote
 
 import pytest
 from django.db import connection
@@ -24,143 +26,6 @@ class TestPhotoAbsoluteUrl:
         assert photo.get_absolute_url() == reverse(
             "photos:photo_detail", args=[photo.pk]
         )
-
-
-class TestGridFragment:
-    def test_opens_anonymously(self, client, photo):
-        response = client.get(reverse("photos:grid"))
-
-        assert response.status_code == 200
-
-    def test_is_a_fragment_without_html_tag(self, client, photo):
-        html = client.get(reverse("photos:grid")).content.decode()
-
-        assert "<html" not in html
-        assert "<!DOCTYPE" not in html
-
-    def test_shows_only_visible_photos(self, client):
-        shown = PhotoFactory(title="Видимое фото")
-        PhotoFactory(title="Черновик", status=Status.DRAFT)
-        deleted = PhotoFactory(title="Удалённое фото")
-        deleted.soft_delete()
-
-        html = client.get(reverse("photos:grid")).content.decode()
-
-        assert shown.title in html
-        for title in ("Черновик", "Удалённое фото"):
-            assert title not in html
-
-    def test_photo_without_rights_is_shown(self, client):
-        """Права проверяет автор: исторический флаг видимость не меняет."""
-        photo = PhotoFactory(title="Без прав", rights_confirmed=False)
-
-        html = client.get(reverse("photos:grid")).content.decode()
-
-        assert photo.title in html
-
-    def test_filters_by_year(self, client):
-        shown = PhotoFactory(year=1994, title="Фото 1994")
-        other = PhotoFactory(year=2003, title="Фото 2003")
-
-        html = client.get(reverse("photos:grid"), {"year": 1994}).content.decode()
-
-        assert shown.title in html
-        assert other.title not in html
-
-    def test_filters_by_person(self, client, person):
-        linked = PhotoFactory(title="С Петром")
-        PhotoPerson.objects.create(photo=linked, person=person)
-        other = PhotoFactory(title="Без Петра")
-
-        html = client.get(
-            reverse("photos:grid"), {"person": person.slug}
-        ).content.decode()
-
-        assert linked.title in html
-        assert other.title not in html
-
-    def test_filters_by_team(self, client, team):
-        shown = PhotoFactory(team=team, title="Фото команды")
-        other = PhotoFactory(title="Без команды")
-
-        html = client.get(reverse("photos:grid"), {"team": team.slug}).content.decode()
-
-        assert shown.title in html
-        assert other.title not in html
-
-    def test_filters_by_event(self, client, event):
-        shown = PhotoFactory(event=event, title="Фото события")
-        other = PhotoFactory(title="Без события")
-
-        html = client.get(
-            reverse("photos:grid"), {"event": event.slug}
-        ).content.decode()
-
-        assert shown.title in html
-        assert other.title not in html
-
-    def test_pagination_splits_fragment(self, client):
-        for _ in range(PHOTO_PAGE_SIZE + 1):
-            PhotoFactory()
-
-        first = client.get(reverse("photos:grid")).content.decode()
-        second = client.get(reverse("photos:grid"), {"page": 2}).content.decode()
-
-        assert first.count('class="photo-card"') == PHOTO_PAGE_SIZE
-        assert second.count('class="photo-card"') == 1
-
-    def test_last_page_has_no_more_button(self, client):
-        PhotoFactory()
-
-        html = client.get(reverse("photos:grid")).content.decode()
-
-        assert "Показать ещё" not in html
-
-    def test_first_page_has_more_button(self, client):
-        for _ in range(PHOTO_PAGE_SIZE + 1):
-            PhotoFactory()
-
-        html = client.get(reverse("photos:grid")).content.decode()
-
-        assert "Показать ещё" in html
-
-    def test_more_container_is_swapped_out_of_band(self, client):
-        for _ in range(PHOTO_PAGE_SIZE + 1):
-            PhotoFactory()
-
-        html = client.get(reverse("photos:grid")).content.decode()
-
-        assert 'hx-swap-oob="outerHTML:#gallery-more"' in html
-
-    def test_keeps_filters_in_more_link(self, client):
-        for _ in range(PHOTO_PAGE_SIZE + 1):
-            PhotoFactory(year=1994)
-
-        html = client.get(reverse("photos:grid"), {"year": 1994}).content.decode()
-
-        assert "year=1994" in html
-
-    @pytest.mark.parametrize("value", ["abc", "999", "-1", ""])
-    def test_broken_year_does_not_crash(self, client, photo, value):
-        response = client.get(reverse("photos:grid"), {"year": value})
-
-        assert response.status_code == 200
-
-    def test_broken_year_gives_empty_result(self, client, photo):
-        html = client.get(reverse("photos:grid"), {"year": "abc"}).content.decode()
-
-        assert 'class="photo-card"' not in html
-
-    @pytest.mark.parametrize("param", ["team", "event", "person"])
-    def test_unknown_slug_gives_empty_result(self, client, photo, param):
-        html = client.get(
-            reverse("photos:grid"), {param: "нет-такого"}
-        ).content.decode()
-
-        assert 'class="photo-card"' not in html
-
-    def test_rejects_post(self, client):
-        assert client.post(reverse("photos:grid")).status_code == 405
 
 
 class TestPhotoDetail:
@@ -334,21 +199,39 @@ class TestPhotoViewsCounter:
 
 
 class TestGalleryOnPages:
+    """Галерея на страницах: сетка и постраничная навигация."""
+
     def test_home_uses_gallery_component(self, client, photo):
         html = client.get(reverse("core:home")).content.decode()
 
         assert 'id="photo-grid"' in html
-        assert 'id="photo-gallery"' in html
 
     def test_home_cards_link_to_photo(self, client, photo):
         html = client.get(reverse("core:home")).content.decode()
 
         assert photo.get_absolute_url() in html
 
-    def test_home_has_no_more_button(self, client, photo):
+    def test_home_has_no_pagination_for_single_page(self, client, photo):
         html = client.get(reverse("core:home")).content.decode()
 
-        assert "Показать ещё" not in html
+        assert "Постраничная навигация" not in html
+
+    def test_home_has_pagination_for_many_photos(self, client):
+        for _ in range(PHOTO_PAGE_SIZE + 1):
+            PhotoFactory()
+
+        html = client.get(reverse("core:home")).content.decode()
+
+        assert "Постраничная навигация" in html
+        assert 'href="?page=2"' in html
+
+    def test_home_second_page_shows_remaining_photos(self, client):
+        for _ in range(PHOTO_PAGE_SIZE + 1):
+            PhotoFactory()
+
+        response = client.get(reverse("core:home"), {"page": 2})
+
+        assert len(response.context["latest_photos"]) == 1
 
     def test_year_page_uses_gallery_component(self, client):
         PhotoFactory(year=1994)
@@ -364,29 +247,14 @@ class TestGalleryOnPages:
 
         assert photo.get_absolute_url() in html
 
-    def test_year_page_more_button_has_fallback_link(self, client):
+    def test_year_page_has_pagination(self, client):
         for _ in range(PHOTO_PAGE_SIZE + 1):
             PhotoFactory(year=1994)
 
         html = client.get(reverse("core:year_detail", args=[1994])).content.decode()
 
+        assert "Постраничная навигация" in html
         assert 'href="?page=2"' in html
-
-    def test_year_page_more_button_targets_fragment(self, client):
-        for _ in range(PHOTO_PAGE_SIZE + 1):
-            PhotoFactory(year=1994)
-
-        html = client.get(reverse("core:year_detail", args=[1994])).content.decode()
-
-        assert reverse("photos:grid") + "?year=1994" in html
-
-    def test_year_page_has_no_pagination_block(self, client):
-        for _ in range(PHOTO_PAGE_SIZE + 1):
-            PhotoFactory(year=1994)
-
-        html = client.get(reverse("core:year_detail", args=[1994])).content.decode()
-
-        assert "Постраничная навигация" not in html
 
     def test_year_page_keeps_page_obj_in_context(self, client):
         PhotoFactory(year=1994)
@@ -403,7 +271,7 @@ class TestGalleryOnPages:
 
         assert html.count('class="photo-card"') == PHOTO_PAGE_SIZE
 
-    def test_second_page_opens_as_plain_page_without_js(self, client):
+    def test_second_page_opens_as_plain_page(self, client):
         for _ in range(PHOTO_PAGE_SIZE + 1):
             PhotoFactory(year=1994)
 
@@ -413,9 +281,57 @@ class TestGalleryOnPages:
         assert response.status_code == 200
         assert html.count('class="photo-card"') == 1
 
+    def test_team_page_paginates(self, client, team):
+        team.publish()
+        for _ in range(PHOTO_PAGE_SIZE + 1):
+            PhotoFactory(team=team)
+
+        html = client.get(
+            reverse("catalog:team_detail", args=[team.slug])
+        ).content.decode()
+
+        assert "Постраничная навигация" in html
+        assert 'href="?page=2"' in html
+
+    def test_event_page_paginates(self, client, event):
+        event.publish()
+        for _ in range(PHOTO_PAGE_SIZE + 1):
+            PhotoFactory(event=event)
+
+        html = client.get(
+            reverse("catalog:event_detail", args=[event.slug])
+        ).content.decode()
+
+        assert "Постраничная навигация" in html
+        assert 'href="?page=2"' in html
+
+    def test_person_page_paginates(self, client, person):
+        person.publish()
+        for _ in range(PHOTO_PAGE_SIZE + 1):
+            photo = PhotoFactory()
+            PhotoPerson.objects.create(photo=photo, person=person)
+
+        html = client.get(
+            reverse("catalog:person_detail", args=[person.slug])
+        ).content.decode()
+
+        assert "Постраничная навигация" in html
+        assert 'href="?page=2"' in html
+
+    def test_identify_page_keeps_team_filter_in_pagination(self, client, team):
+        for _ in range(PHOTO_PAGE_SIZE + 1):
+            PhotoFactory(team=team, title="", caption="")
+
+        html = client.get(
+            reverse("photos:identify"), {"team": team.slug}
+        ).content.decode()
+
+        assert "Постраничная навигация" in html
+        assert f"team={quote(team.slug)}" in html
+
 
 class TestExtraTeamCards:
-    """Команды на карточке и в htmx-фрагменте (подэтап 6.9)."""
+    """Команды на карточке и в галерее (подэтап 6.9)."""
 
     def test_card_prints_teams_summary(self, client, baseball):
         primary = TeamFactory(sport=baseball, name="Соколы")
@@ -423,17 +339,17 @@ class TestExtraTeamCards:
         photo = PhotoFactory(sport=baseball, team=primary, caption="Финал")
         PhotoTeam.objects.create(photo=photo, team=extra)
 
-        html = client.get(reverse("photos:grid")).content.decode()
+        html = client.get(reverse("core:home")).content.decode()
 
         assert "Соколы, ещё 1" in html
 
-    def test_fragment_does_not_duplicate_card(self, client, baseball):
+    def test_card_is_not_duplicated(self, client, baseball):
         """Команда и основная, и дополнительная: одна карточка."""
         team = TeamFactory(sport=baseball, name="Соколы")
         photo = PhotoFactory(sport=baseball, team=team, caption="Финал")
         PhotoTeam.objects.create(photo=photo, team=team)
 
-        html = client.get(reverse("photos:grid"), {"team": team.slug}).content.decode()
+        html = client.get(reverse("core:home")).content.decode()
 
         assert html.count('class="photo-card"') == 1
 

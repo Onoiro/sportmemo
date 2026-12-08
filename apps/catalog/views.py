@@ -9,7 +9,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import F, Q
-from django.http import Http404, QueryDict
+from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -73,17 +73,6 @@ def attribute_items(attributes):
             value = ", ".join(str(item) for item in value)
         items.append({"label": ATTRIBUTE_LABELS.get(key, key), "value": value})
     return items
-
-
-def gallery_filter(**params):
-    """Фильтр галереи для страниц, где он не лежит в `request.GET`.
-
-    `QueryDict` собирается из словаря, а не из строки: slug может содержать
-    кириллицу, пробелы и `&`, и склейка строки сломала бы ссылку.
-    """
-    query = QueryDict("", mutable=True)
-    query.update(params)
-    return query
 
 
 def team_memberships(team):
@@ -319,12 +308,9 @@ def team_detail(request, slug):
 
     context = {
         "team": team,
-        # Фильтр не лежит в `request.GET`: кнопка «показать ещё» получает его
-        # из `gallery_query`.
         "page_obj": paginate(
             request, photos.order_by(*PHOTO_ORDERING), PHOTO_PAGE_SIZE
         ),
-        "gallery_query": gallery_filter(team=team.slug),
         "events": events,
         "roster": roster,
         "roster_total": len(memberships),
@@ -376,7 +362,6 @@ def event_detail(request, slug):
         "page_obj": paginate(
             request, photos.order_by(*PHOTO_ORDERING), PHOTO_PAGE_SIZE
         ),
-        "gallery_query": gallery_filter(event=event.slug),
         "participants": participants,
         "attribute_items": attribute_items(event.attributes),
         "meta": page_meta(
@@ -443,7 +428,6 @@ def person_detail(request, slug):
             photos.select_related("team", "event").order_by(*PHOTO_ORDERING),
             PHOTO_PAGE_SIZE,
         ),
-        "gallery_query": gallery_filter(person=person.slug),
         "attribute_items": attribute_items(person.attributes),
         # Заголовок и описание строятся только из `public_name`:
         # `display_name` содержит полную фамилию и в метатеги не попадает.

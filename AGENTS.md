@@ -253,8 +253,16 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.51.0; development branch `master`; 2438 tests pass on 3.12
-  and 3.13 (`make test`); linter clean (`make lint`). Version 0.51.0 makes
+- Version: 0.52.0; development branch `master`; 2420 tests pass on 3.12
+  and 3.13 (`make test`); linter clean (`make lint`). Version 0.52.0 pages
+  every gallery: 24 photos per page and `{% pagination %}`, the page number
+  lives in the address, and the htmx "show more" and the `photos:grid` fragment
+  are gone. The empty cell after the 24th photo was a layout defect: the button
+  container sat inside the grid and took a cell. The "You have viewed recently"
+  block moved below the feed. The lightbox got working gestures: zoom to the
+  cursor point, panning up to the image edges, pinch around the midpoint between
+  fingers, and the native image drag is disabled — it broke panning after a few
+  pixels. Version 0.51.0 makes
   a photo readable: the public `display` version grew to 2048 px (the working
   copy in the pipeline is 2500 px, so nothing is upscaled), and the photo page
   has a lightbox on a native `<dialog>`: wheel, pinch, drag, double click and
@@ -503,18 +511,21 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   files live in `static/img/hero/hero-{day,night}-{640…1576}.{avif,webp}`; the home
   `og:image` is `static/img/hero-og.jpg` set through `page_meta(image_path=...)`,
   and an object's own image still wins.
-- Progressive enhancement: `static/js/gallery.js` and `static/js/comments.js` add `aria-busy`
-  and live-region messages. Without JavaScript the "show more" button stays a plain link
-  `?page=N`, and the comment form is sent as a plain POST with a redirect back.
-- The photo grid is one component (`templates/photos/partials/grid.html` + `grid_items.html`),
-  shared by the home page, the year page and the htmx fragment `photos:grid`. "Show more"
-  appends the next batch without a reload: the fragment returns only the cards and the button
-  container, and on the last page an empty container with `hx-swap-oob`, so the button
-  disappears.
+- Progressive enhancement: `static/js/comments.js` adds `aria-busy` and live-region
+  messages, and the comment form without JavaScript is a plain POST with a redirect back.
+- The photo grid is one component (`templates/photos/partials/grid.html`): the grid wrapper
+  and the card loop. Pages render pagination with `{% pagination page_obj %}`
+  (`templates/partials/pagination.html`; `{% querystring page=N %}` keeps the filters).
+  There is no htmx "show more" any more: the page number lives in the address, and the
+  server builds the queryset again on every request. Appending cards to the end of the
+  grid also caused empty cells — a layout defect, not a feature.
 - **The home page pages by the same portion as other galleries** (`HOME_PHOTO_LIMIT =
-  PHOTO_PAGE_SIZE`): "show more" goes to the shared htmx fragment, and a separate number
-  would mix in photos that were not on the page. This answers the owner's complaint: a photo
+  PHOTO_PAGE_SIZE`): the ordering and the page size are shared, otherwise the second page
+  would mix in photos that were not on the first. This answers the owner's complaint: a photo
   left the twelve latest, and the only way back was years, teams or search.
+- **The "You have viewed recently" block comes after the gallery and pagination.** It is
+  navigation by memory, and above the feed it broke the main content: the reader saw
+  "recent" first and the latest photos second.
 - **"You have viewed recently" is built by the browser from `localStorage`**
   (`static/js/recent-photos.js`, key `sportmemo:recent`, 12 entries, no repeats). The server
   keeps no view history: it is personal data, and the benefit is the same. The photo page
@@ -528,9 +539,14 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   stays the page image and `og:image`.
 - **The lightbox is a native `<dialog>`** (`static/js/photo-lightbox.js`). The browser gives
   focus, Esc and the backdrop; the script adds zoom by wheel, pinch, drag, double click, keys
-  `+`/`-`/`0` and buttons. The limit is the image's natural size, but no more than 4×: zoom
-  must not promise detail that is not there. The link around the photo points to `display`,
-  so without JavaScript a click opens the file in a new tab. The original is never served.
+  `+`/`-`/`0` and buttons. **Zoom goes to the point** under the cursor or finger, and panning
+  stops at the image edges: beyond them there would be empty bands. The native HTML5 drag is
+  disabled on the image (`draggable="false"`, `-webkit-user-drag: none`) — otherwise the
+  browser dragged the file and sent `pointercancel`, and panning broke after a few pixels.
+  Dragging starts only above 1× and only with the primary pointer: the second finger is a
+  pinch. The limit is the image's natural size, but no more than 4×: zoom must not promise
+  detail that is not there. The link around the photo points to `display`, so without
+  JavaScript a click opens the file in a new tab. The original is never served.
 - Pages: `/teams/` (24 per page) and `/events/` (20) are lists; `/years/` and `/years/<year>/`
   (24 photos) are by year, plus a "Events of the year" block; `/photos/<pk>/` is a photo;
   `/teams/<slug>/` and `/events/<slug>/` are "visiting cards" (facts header, description,
@@ -612,10 +628,9 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   and a moderator, everyone else gets 404; a deleted or merged object gives 404 to everyone;
   the author and moderator see the "not published" notice
   (`templates/partials/moderation_notice.html`).
-- Batch size (24) and card ordering are shared by the year page and the htmx fragment
-  (`PHOTO_PAGE_SIZE`, `PHOTO_ORDERING` in `apps/core/shortcuts.py`): if they diverge, "show more"
-  will start skipping or repeating photos. Pages where the filter is not in `request.GET`
-  (the year page) pass it to the gallery explicitly.
+- Batch size (24) and card ordering are shared by all pages with a gallery
+  (`PHOTO_PAGE_SIZE`, `PHOTO_ORDERING` in `apps/core/shortcuts.py`): if they diverge,
+  the second page starts skipping or repeating photos.
 - Catalog filters live in `apps/catalog/filters.py`: option lookups, parameter parsing and the
   `canonical` address are built there, and the template gets a ready panel
   (`FilterPanel` → `SelectField`) and never compares anything with `request.GET`. Option
@@ -849,7 +864,7 @@ details form and before the people block. Any signed-in user adds a team
 (`can_add_team()`); only the author, a moderator of the sport or a trusted author
 removes one or makes it main on a published photo (`can_change_teams()`). A card
 prints `teams_summary` ("Соколы, ещё 1"), the photo page prints the full list
-under `teams_heading`. The team page, the htmx fragment, "Help identify" and the
+under `teams_heading`. The team page, the gallery, "Help identify" and the
 counter use both links; search indexes team and event names. A merge moves the
 links and may exceed the limit on purpose: data matters more, and a moderator
 sorts it out by hand.
@@ -1247,10 +1262,8 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   Selection and filter live in `apps/photos/identify.py`, an invalid `?team=`
   counts as "filter not applied", and `canonical` is built from the normalized
   query. Ordering and page size are the shared `PHOTO_ORDERING` and
-  `PHOTO_PAGE_SIZE`.
-- **The `grid` fragment understands `?identify=1`:** "show more" on the help
-  page keeps the incomplete-only selection, otherwise the button would load the
-  whole archive.
+  `PHOTO_PAGE_SIZE`. Pagination keeps `?team=` through `{% querystring %}`;
+  there is no separate selection parameter any more.
 - **Adding details does not change the publication status and does not reset
   it.** It is a contribution, not a moderator decision: `moderated_by` /
   `moderated_at` are not touched, history is written by `simple_history`, and

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n pagination %}
 
 {% block breadcrumbs %}
     {% include "partials/breadcrumbs.html" %}
@@ -90,7 +90,8 @@
     {% if page_obj.object_list %}
         <section class="detail-section">
             <h2 class="section-title h5">{% trans "Фотографии" %}</h2>
-            {% include "photos/partials/grid.html" with photos=page_obj page_obj=page_obj gallery_query=gallery_query %}
+            {% include "photos/partials/grid.html" with photos=page_obj %}
+            {% pagination page_obj %}
         </section>
     {% endif %}
 

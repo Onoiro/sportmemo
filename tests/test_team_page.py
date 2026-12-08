@@ -4,8 +4,6 @@
 в фотографии, события и состав. Разметка меняется чаще, чем смысл страницы.
 """
 
-from urllib.parse import quote
-
 import pytest
 from django.urls import reverse
 
@@ -151,14 +149,15 @@ class TestTeamPhotos:
 
         assert photo.title in html
 
-    def test_gallery_keeps_team_filter_in_more_link(self, client, team):
+    def test_gallery_paginates_team_photos(self, client, team):
         team.publish()
         for _ in range(25):
             PhotoFactory(team=team)
 
         html = client.get(team.get_absolute_url()).content.decode()
 
-        assert f"team={quote(team.slug)}" in html
+        assert "Постраничная навигация" in html
+        assert 'href="?page=2"' in html
 
     def test_no_photo_section_when_no_photos(self, client, team):
         team.publish()

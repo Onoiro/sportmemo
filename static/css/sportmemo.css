@@ -412,25 +412,6 @@ html[data-bs-theme="dark"] {
     color: var(--bs-primary);
 }
 
-/* --- Галерея: «показать ещё» --- */
-
-.photo-gallery__more {
-    display: flex;
-    justify-content: center;
-    margin-top: 1.75rem;
-}
-
-/* htmx прячет индикатор сам, но полагаться на вставленный из скрипта
-   стиль не стоит: тот же класс читается, когда JS не загрузился. */
-.htmx-indicator {
-    opacity: 0;
-}
-
-.htmx-request .htmx-indicator,
-.htmx-request.htmx-indicator {
-    opacity: 1;
-}
-
 /* --- Страница фото --- */
 
 .photo-detail {
@@ -574,6 +555,10 @@ html[data-bs-theme="dark"] {
     max-height: 100%;
     transform-origin: center center;
     user-select: none;
+    /* Нативный drag картинки обрывает перетаскивание увеличенного фото:
+     * браузер начинает тянуть файл и шлёт `pointercancel`. */
+    -webkit-user-drag: none;
+    touch-action: none;
     cursor: zoom-in;
     will-change: transform;
 }
