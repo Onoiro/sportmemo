@@ -1,7 +1,0 @@
-{% load i18n %}{% blocktranslate with title=photo %}Фото на повторной проверке: {{ title }}{% endblocktranslate %}
-
-{% trans "Автор доработал отклонённое фото и вернул его в очередь." %}
-
-{% trans "Автор" %}: {{ photo.uploaded_by|default:"—" }}
-{% trans "Страница" %}: {{ photo_url }}
-{% trans "Очередь модерации" %}: {{ queue_url }}

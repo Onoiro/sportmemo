@@ -118,8 +118,12 @@ def _membership_fields(person) -> tuple[int | None, str]:
     return year, team
 
 
-def _author(person) -> str:
-    """Подпись автора. Пустая связь — «автор неизвестен»."""
+def author_for(person) -> str:
+    """Подпись автора. Пустая связь — «автор неизвестен».
+
+    Публичная: дайджест печатает ту же подпись, что и карточка очереди,
+    и вторая копия правила разошлась бы с первой.
+    """
     author = person.created_by
     if author is None:
         return str(_("автор неизвестен"))
@@ -241,7 +245,7 @@ def build_card(person, photo=None) -> PersonCard:
         visibility_choices=visibility_choices(person),
         year=year,
         team=team,
-        author=_author(person),
+        author=author_for(person),
         created_at=person.created_at,
         photo_title=title,
         photo_url=url,

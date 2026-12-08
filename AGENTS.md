@@ -253,8 +253,15 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.52.0; development branch `master`; 2420 tests pass on 3.12
-  and 3.13 (`make test`); linter clean (`make lint`). Version 0.52.0 pages
+- Version: 0.53.0; development branch `master`; 2436 tests pass on 3.12
+  and 3.13 (`make test`); linter clean (`make lint`). Version 0.53.0 (sub-stage
+  5.13) gives a moderator one letter a day with a summary: new in the last 24
+  hours, waiting longer than a day, and open reports. Instant letters about new
+  teams, events and resubmitted photos are off — there is one queue, and a
+  letter per object only duplicated it; letters about reports stay instant.
+  The selection comes from the same functions as the pages, so the letter and
+  the queue cannot diverge; the schedule is a `moderation_digest` systemd timer
+  at 06:00 UTC. Version 0.52.0 pages
   every gallery: 24 photos per page and `{% pagination %}`, the page number
   lives in the address, and the htmx "show more" and the `photos:grid` fragment
   are gone. The empty cell after the 24th photo was a layout defect: the button
@@ -708,16 +715,16 @@ sport** (`_unique_slug()` with a numeric suffix), and the lookup area is `Team.o
 the existing slug — URLs must not break. **A club with several teams** is created as separate
 records ("Russtar", "Russtar-2", "Russtar (junior team, born 1992)"), and the hint about it is
 the help text of the name field; a separate "club" entity with a `parent` field is deferred
-(idea I-9). The moderator email (`apps/catalog/emails.py`) goes to recipients from the database
-(role moderator or admin, active), not from a setting; an SMTP error is logged and does **not**
-cancel the team creation, and when there are no moderators no email is sent. The routes
+(idea I-9). There is no instant moderator email for a new team: the object appears in the daily
+digest (`apps/moderation/digest.py`), so an SMTP error cannot affect team creation. The routes
 `teams/new/` and `teams/mine/` are declared **before** `teams/<uslug:slug>/`: the `uslug`
 converter accepts any letters and hyphens and would otherwise capture both addresses.
 `BootstrapFormMixin` lives in `apps/core/forms.py`, not in `accounts`: team forms need styled
 fields too, and importing from `accounts` into `catalog` would be an extra link between apps.
 
 **Creating and editing events (0.19.0).** Built the same way as teams: `EventForm`,
-`events/new/`, `events/mine/`, `events/<slug>/edit/`, `draft` status, moderator email.
+`events/new/`, `events/mine/`, `events/<slug>/edit/`, `draft` status, and the object goes to
+the daily moderator digest.
 **Why it exists:** the event field in the photo upload form needs an existing record, and a
 user could not create one — only a moderator in the admin. The asymmetry with teams is
 closed by a form, not by a hint. **The event slug is unique within a sport** and now gets a
@@ -756,10 +763,11 @@ entirely (`hx-swap="outerHTML"`), and `next` is checked against an open redirect
 a separate page** `/reports/add/`, reachable anonymously: a modal window needs JavaScript, and a
 report link should be easy to forward. **There are no moderation buttons on public pages**: the
 admin is the single place for decisions, and each one is written to `ModerationAction` and to
-history. **Moderator emails are sent about reports only** (new comments would be a flood of
-emails with premoderation off); the shared part lives in `apps/core/emails.py`
-(`moderator_emails()`, `notify_moderators()`), and the wrappers with the text are in `catalog`
-and `moderation`; `notify_moderators()` never raises. **Report form protection** — a `website`
+history. **Instant moderator emails are sent about reports only** (new teams, events and
+resubmitted photos go to the daily digest; new comments would be a flood of emails with
+premoderation off); the shared part lives in `apps/core/emails.py`
+(`moderator_emails()`, `notify_moderators()`), and the wrappers with the text are in
+`moderation`; `notify_moderators()` never raises. **Report form protection** — a `website`
 honeypot field: when filled we show thanks and record nothing (answering a bot with a refusal
 would tell it that it was caught). A repeated report by the same logged-in user on the same
 object with the same reason within a day is not created; anonymous users are not checked.
@@ -1504,6 +1512,13 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   Administrators and superusers always get them: otherwise they would not learn about a problem
   in another scope. `sport=None` means everyone, and that is the right outcome for an object
   without a sport.
+- **Moderators learn about new objects from the daily digest, and about reports immediately.**
+  `apps/moderation/digest.py` builds the letter from the same functions as the pages
+  (`pending_queryset()`, `pending_people()`, `open_reports()`), so the letter and the queue
+  cannot diverge. Own objects and foreign scopes never enter the letter, an empty digest is
+  not sent, and the schedule comes from a systemd timer (`moderation_digest`), not Celery beat.
+  Instant emails about teams, events and resubmitted photos are disabled on purpose: there is
+  one queue, and a letter per object only duplicated it.
 - **The user section of the admin is open to superusers only.** `role`, `is_trusted` and
   `moderated_sports` are permissions: otherwise a moderator with `is_staff` would grant
   themselves a scope and see foreign drafts. The `accounts/0004` backfill depends on

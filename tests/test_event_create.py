@@ -14,6 +14,7 @@ from apps.catalog.forms import MAX_DESCRIPTION_LENGTH, MIN_FOUNDED_YEAR, EventFo
 from apps.catalog.models import Event
 from apps.core.models import Status
 from apps.moderation.models import ReportStatus
+from apps.moderation.queue import is_pending
 from apps.photos.models import Photo
 from tests.factories import ReportFactory, UserFactory
 from tests.utils import make_image_file
@@ -150,42 +151,18 @@ class TestEventCreate:
 
         assert Event.objects.get(name="Кубок России").year == 1994
 
-    def test_notification_letter_is_sent(self, client, user, moderator, baseball):
-        log_in(client, user)
-
-        client.post(CREATE_URL, form_data())
-
-        assert len(mail.outbox) == 1
-        assert moderator.email in mail.outbox[0].to
-        body = mail.outbox[0].body
-        assert "Кубок России" in body
-        # Ссылки абсолютные: почтовый клиент относительный путь не откроет.
-        event = Event.objects.get(name="Кубок России")
-        assert f"http://testserver{event.get_absolute_url()}" in body
-        admin_path = reverse("admin:catalog_event_change", args=[event.pk])
-        assert f"http://testserver{admin_path}" in body
-
-    def test_letter_is_not_sent_without_moderators(self, client, user, baseball):
-        log_in(client, user)
-
-        client.post(CREATE_URL, form_data())
-
-        assert mail.outbox == []
-
-    def test_smtp_failure_does_not_break_creation(
-        self, client, user, moderator, baseball, monkeypatch
+    def test_no_instant_letter_and_event_waits_in_queue(
+        self, client, user, moderator, baseball
     ):
+        """Мгновенного письма нет: о новом событии сообщит дайджест."""
         log_in(client, user)
 
-        def broken_send_mail(*args, **kwargs):
-            raise OSError("SMTP недоступен")
+        client.post(CREATE_URL, form_data())
 
-        monkeypatch.setattr("apps.core.emails.send_mail", broken_send_mail)
-
-        response = client.post(CREATE_URL, form_data())
-
-        assert response.status_code == 302
-        assert Event.objects.filter(name="Кубок России").exists()
+        event = Event.objects.get(name="Кубок России")
+        assert event.status == Status.DRAFT
+        assert is_pending(event)
+        assert mail.outbox == []
 
     def test_name_query_prefills_field(self, client, user, baseball):
         log_in(client, user)

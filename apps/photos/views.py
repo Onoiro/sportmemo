@@ -435,7 +435,7 @@ def photo_resubmit(request, pk):
     адрес объекта без аргументов, а скрытое поле `next` форма всегда несёт.
     """
     photo = _get_editable_photo_or_404(request, pk)
-    if services.resubmit_photo(photo, request.user, request=request):
+    if services.resubmit_photo(photo, request.user):
         messages.success(request, _("Фото отправлено на проверку."))
     else:
         messages.info(request, _("Фото уже не ждёт повторной проверки."))

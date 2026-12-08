@@ -1,0 +1,13 @@
+[Unit]
+Description=Run SportMemo moderator digest every morning
+
+[Timer]
+# 06:00 UTC — это 09:00 МСК. Сервер живёт в UTC, и перевод часов
+# в России не меняется: расписание остаётся утренним круглый год.
+OnCalendar=*-*-* 06:00:00
+# Догоняет пропущенный запуск после ребута: без этого выключенный
+# на ночь сервер молча остаётся без сводки.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

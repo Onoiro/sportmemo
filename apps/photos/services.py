@@ -20,12 +20,10 @@ from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
-from django.db import transaction
 from django.utils import timezone
 from PIL import Image, UnidentifiedImageError
 
 from apps.core.models import Status
-from apps.photos.emails import notify_moderators_resubmitted
 from apps.photos.exif import extract_exif
 from apps.photos.models import Photo, ProcessingStatus
 from apps.photos.processing import (
@@ -155,7 +153,7 @@ def can_change_teams(user, photo) -> bool:
     return user.is_trusted and photo.is_public
 
 
-def resubmit_photo(photo, user, *, request=None) -> bool:
+def resubmit_photo(photo, user) -> bool:
     """Вернуть отклонённое фото в очередь модерации.
 
     `rejected` был тупиком: причина видна, а действия нет, и человек
@@ -173,9 +171,8 @@ def resubmit_photo(photo, user, *, request=None) -> bool:
     автору нужно загрузить другой. Без права — `PermissionDenied`:
     представление отдаёт 404 раньше, а сервис страхует прямой вызов.
 
-    `request` не участвует в решении — он нужен письму, чтобы ссылки вели
-    на хост, с которого человек работает (в dev — `localhost:8000`). Без него
-    письмо берёт боевой домен из sites.
+    Письма модераторам здесь нет: объект попадёт в ежедневный дайджест,
+    а мгновенное письмо дублировало бы очередь.
     """
     if not can_edit_photo(user, photo):
         raise PermissionDenied
@@ -199,8 +196,6 @@ def resubmit_photo(photo, user, *, request=None) -> bool:
             "updated_at",
         ]
     )
-    # Откат транзакции не должен оставить письма о действии, которого нет.
-    transaction.on_commit(lambda: notify_moderators_resubmitted(photo, request=request))
     return True
 
 

@@ -1,7 +1,7 @@
 """Пост-модерация доверенного автора: кто публикует сразу, кто ждёт.
 
-Проверяем поведение, а не вёрстку: статус в трёх точках создания, честный
-текст письма модераторам и независимость двух способностей — «доверенный
+Проверяем поведение, а не вёрстку: статус в трёх точках создания, отсутствие
+мгновенных писем модераторам и независимость двух способностей — «доверенный
 автор» и «модератор».
 """
 
@@ -191,44 +191,28 @@ class TestEventStatus:
         assert "Событие создано и опубликовано." not in html
 
 
-class TestModeratorLetters:
-    """Письмо уходит всегда, но текст говорит правду о статусе."""
+class TestNoInstantLetters:
+    """Мгновенных писем о новых командах и событиях больше нет.
 
-    def test_trusted_team_letter_says_it_is_published(
-        self, client, trusted_user, moderator
-    ):
-        client.force_login(trusted_user)
+    Объект попадает в ежедневный дайджест, поэтому почта не участвует
+    в создании: сбой SMTP не может отменить команду или событие.
+    """
 
-        client.post(TEAM_CREATE_URL, team_data())
-
-        assert len(mail.outbox) == 1
-        body = mail.outbox[0].body
-        assert "опубликована сразу" in body
-        # Пост-модерация работает, только если письмо не врёт: модератор
-        # иначе искал бы в очереди объект, которого там нет.
-        assert "ждёт проверки" not in body
-
-    def test_plain_team_letter_says_it_waits_for_a_check(self, client, user, moderator):
+    def test_team_creation_sends_no_letter(self, client, user, moderator):
         client.force_login(user)
 
         client.post(TEAM_CREATE_URL, team_data())
 
-        assert len(mail.outbox) == 1
-        body = mail.outbox[0].body
-        assert "ждёт проверки" in body
-        assert "опубликована сразу" not in body
+        assert Team.objects.filter(name="Русстар").exists()
+        assert mail.outbox == []
 
-    def test_trusted_event_letter_says_it_is_published(
-        self, client, trusted_user, moderator
-    ):
-        client.force_login(trusted_user)
+    def test_event_creation_sends_no_letter(self, client, user, moderator):
+        client.force_login(user)
 
         client.post(EVENT_CREATE_URL, event_data())
 
-        assert len(mail.outbox) == 1
-        body = mail.outbox[0].body
-        assert "опубликовано сразу" in body
-        assert "ждёт проверки" not in body
+        assert Event.objects.filter(name="Кубок России").exists()
+        assert mail.outbox == []
 
 
 class TestTwoIndependentAbilities:

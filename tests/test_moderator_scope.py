@@ -15,8 +15,8 @@ from django.core import mail
 from django.urls import reverse
 
 from apps.accounts.models import User, UserRole
-from apps.catalog.emails import notify_moderators_new_team
 from apps.catalog.models import Person
+from apps.core.emails import moderator_emails
 from apps.core.models import Status
 from apps.moderation.emails import notify_moderators_new_report
 from apps.moderation.models import Report
@@ -285,16 +285,13 @@ class TestUserAdminPermissions:
 class TestScopedEmails:
     """Письма уходят по виду спорта объекта."""
 
-    def test_team_letter_goes_to_own_sport_moderator_only(self, baseball, softball):
+    def test_object_letter_goes_to_own_sport_moderator_only(self, baseball, softball):
         baseball_moderator = make_moderator(baseball, email="base@example.com")
         softball_moderator = make_moderator(softball, email="soft@example.com")
         admin = UserFactory(role=UserRole.ADMIN, email="admin-role@example.com")
-        team = TeamFactory(sport=softball)
 
-        notify_moderators_new_team(team)
+        recipients = moderator_emails(softball)
 
-        assert len(mail.outbox) == 1
-        recipients = mail.outbox[0].to
         assert softball_moderator.email in recipients
         assert admin.email in recipients
         assert baseball_moderator.email not in recipients

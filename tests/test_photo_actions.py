@@ -1,9 +1,8 @@
 """Тесты действий на странице фото (подэтап 6.4).
 
-Проверяется поведение, а не вызовы: статус в базе, история, письмо
-в `mail.outbox`. `on_commit` в тестах сам не выполняется — тест обёрнут
-в транзакцию, и колбэк дождался бы её конца уже после проверок. Поэтому
-отправка оборачивается в `django_capture_on_commit_callbacks(execute=True)`.
+Проверяется поведение, а не вызовы: статус в базе, история, действия
+автора. Мгновенных писем о повторной отправке фото нет — объект попадает
+в ежедневный дайджест, и тест это держит (`mail.outbox`).
 """
 
 from urllib.parse import quote
@@ -13,7 +12,7 @@ from django.core import mail
 from django.core.exceptions import PermissionDenied
 from django.test import Client, RequestFactory
 from django.urls import reverse
-from django.utils import timezone, translation
+from django.utils import timezone
 from django.utils.translation import gettext
 
 from apps.comments.models import Comment
@@ -135,37 +134,17 @@ def test_resubmit_allows_moderator_of_sport(baseball):
     assert photo.status == Status.DRAFT
 
 
-def test_resubmit_emails_moderators(baseball, django_capture_on_commit_callbacks):
+def test_resubmit_sends_no_instant_letter(baseball):
+    """Мгновенного письма нет: фото попадёт в ежедневный дайджест."""
     author = UserFactory()
-    moderator = ModeratorFactory()
+    ModeratorFactory()
     photo = rejected_photo(author, sport=baseball)
 
-    with translation.override("ru"):
-        with django_capture_on_commit_callbacks(execute=True):
-            assert resubmit_photo(photo, author) is True
+    assert resubmit_photo(photo, author) is True
 
-    assert len(mail.outbox) == 1
-    message = mail.outbox[0]
-    assert message.to == [moderator.email]
-    assert "доработал отклонённое фото" in message.body
-    # Без запроса домен берётся из sites: ссылка абсолютная и на проде,
-    # и в фоновой задаче.
-    assert f"https://sportmemo.ru{photo.get_absolute_url()}" in message.body
-    assert "https://sportmemo.ru/moderation/queue/" in message.body
-
-
-def test_resubmit_without_moderators_sends_nothing(
-    baseball, django_capture_on_commit_callbacks
-):
-    author = UserFactory()
-    photo = rejected_photo(author, sport=baseball)
-
-    with django_capture_on_commit_callbacks(execute=True):
-        assert resubmit_photo(photo, author) is True
-
-    assert mail.outbox == []
     photo.refresh_from_db()
     assert photo.status == Status.DRAFT
+    assert mail.outbox == []
 
 
 class TestResubmitView:
@@ -197,22 +176,6 @@ class TestResubmitView:
         )
 
         assert "Фото отправлено на проверку." in response.content.decode()
-
-    def test_letter_links_use_request_host(
-        self, client, baseball, django_capture_on_commit_callbacks
-    ):
-        """Ссылка из письма ведёт на тот хост, с которого автор работал."""
-        author = UserFactory()
-        ModeratorFactory(moderated_sports=[baseball])
-        photo = rejected_photo(author, sport=baseball)
-        client.force_login(author)
-
-        with django_capture_on_commit_callbacks(execute=True):
-            client.post(reverse("photos:photo_resubmit", args=[photo.pk]))
-
-        body = mail.outbox[0].body
-        assert f"http://testserver{photo.get_absolute_url()}" in body
-        assert "http://testserver/moderation/queue/" in body
 
     def test_second_post_says_photo_is_not_waiting(self, client, baseball):
         author = UserFactory()

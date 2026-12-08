@@ -16,7 +16,6 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_GET, require_http_methods
 
-from apps.catalog.emails import notify_moderators_new_event, notify_moderators_new_team
 from apps.catalog.filters import event_filters, team_filters
 from apps.catalog.forms import EventForm, TeamForm
 from apps.catalog.models import Event, Person, Team
@@ -482,7 +481,6 @@ def team_create(request):
             team.status = initial_status_for(request.user)
             team.created_by = request.user
             team.save()
-            notify_moderators_new_team(team, request=request)
             # Склонение у каждой модели своё, поэтому сообщение живёт
             # в представлении, а не в общей функции правила статуса.
             if team.is_published:
@@ -624,7 +622,6 @@ def event_create(request):
             event.status = initial_status_for(request.user)
             event.created_by = request.user
             event.save()
-            notify_moderators_new_event(event, request=request)
             if event.is_published:
                 messages.success(request, _("Событие создано и опубликовано."))
             else:

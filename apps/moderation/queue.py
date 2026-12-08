@@ -153,12 +153,19 @@ def queue_entries(user):
     return entries
 
 
-def queue_page(user, request):
-    """Страница очереди: `(page_obj, cards)` в порядке индекса."""
-    page_obj = paginate(request, queue_entries(user), QUEUE_PAGE_SIZE)
+def load_objects(entries):
+    """Объекты очереди пачкой: `{(kind, pk): объект}`.
 
+    `entries` — пары `(kind, pk)`, как в индексе `queue_entries`. Одна
+    точка загрузки нужна и странице, и дайджесту: две копии разошлись бы
+    в выборе `objects`/`public` и в `select_related`, и одно из мест
+    получило бы запрос на карточку.
+
+    Загрузка идёт по видам, а не по объекту: `pk__in` на модель даёт
+    один запрос на вид, и число запросов не растёт с порцией.
+    """
     pks_by_kind = defaultdict(list)
-    for _created_at, kind, pk in page_obj.object_list:
+    for kind, pk in entries:
         pks_by_kind[kind].append(pk)
 
     loaded = {}
@@ -168,6 +175,16 @@ def queue_page(user, request):
         objects = model.objects.filter(pk__in=pks).select_related(spec.author_field)
         for obj in objects:
             loaded[(kind, obj.pk)] = obj
+    return loaded
+
+
+def queue_page(user, request):
+    """Страница очереди: `(page_obj, cards)` в порядке индекса."""
+    page_obj = paginate(request, queue_entries(user), QUEUE_PAGE_SIZE)
+
+    loaded = load_objects(
+        [(kind, pk) for _created_at, kind, pk in page_obj.object_list]
+    )
 
     # Счётчик черновиков людей — одним запросом на страницу: запрос
     # на карточку рос бы вместе с порцией, а чекбокс нужен только у фото.
@@ -214,28 +231,36 @@ def build_card(obj, spec, people_drafts=0):
         kind=spec.key,
         kind_label=str(spec.label),
         pk=obj.pk,
-        title=_title(obj, spec),
+        title=title_for(obj, spec),
         url=obj.get_absolute_url(),
-        author=_author(obj, spec),
+        author=author_for(obj, spec),
         created_at=obj.created_at,
         image_url=_image_url(obj, spec),
         people_drafts=people_drafts,
     )
 
 
-def _title(obj, spec) -> str:
+def title_for(obj, spec) -> str:
     """Заголовок карточки.
 
     У команды и события он уже собран в `str()` вместе с городом и годом.
     У фото `str()` отдаёт «Фото #12», а человеку нужно название снимка.
+
+    Публичная функция, а не закрытая: тем же заголовком подписывается
+    строка дайджеста, и вторая копия правила назвала бы снимок по-разному
+    в письме и на странице.
     """
     if not spec.needs_processed:
         return str(obj)
     return obj.display_caption or obj.original_filename or str(_("Фотография"))
 
 
-def _author(obj, spec) -> str:
-    """Подпись автора. Пустая связь — «автор неизвестен»."""
+def author_for(obj, spec) -> str:
+    """Подпись автора. Пустая связь — «автор неизвестен».
+
+    Публичная по той же причине, что `title_for()`: дайджест печатает
+    ту же подпись, что и карточка очереди.
+    """
     author = getattr(obj, spec.author_field, None)
     if author is None:
         return str(_("автор неизвестен"))

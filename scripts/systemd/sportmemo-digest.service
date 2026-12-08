@@ -1,0 +1,13 @@
+[Unit]
+Description=SportMemo moderator digest
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=abo
+WorkingDirectory=/home/abo/sportmemo
+# uv и python ставятся без sudo: путь нужен явный, systemd не читает shell PATH.
+Environment=PATH=/home/abo/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/abo/.local/bin/uv run python manage.py moderation_digest
+TimeoutStartSec=600

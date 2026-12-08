@@ -1,0 +1,14 @@
+{% load i18n %}{% trans "Сводка модератора SportMemo" %}
+
+{% trans "Ждёт проверки" %}: {{ digest.total }}
+{% for section in digest.sections %}{% if section.total %}
+{{ section.title }} ({{ section.total }}):
+{% for line in section.lines %}- {{ line.kind_label }}: {{ line.title }} — {{ line.author_label }}: {{ line.author }}, {{ line.age }}
+  {{ line.url }}
+{% endfor %}{% if section.remaining %}{% blocktrans with count=section.remaining %}и ещё {{ count }}{% endblocktrans %}
+{% endif %}{% endif %}{% endfor %}
+{% trans "Очередь" %}: {{ queue_url }}
+{% trans "Люди" %}: {{ people_url }}
+{% trans "Жалобы" %}: {{ reports_url }}
+
+{% trans "Письмо приходит раз в день. О новых жалобах мы пишем сразу." %}

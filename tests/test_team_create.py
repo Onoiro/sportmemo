@@ -21,6 +21,7 @@ from apps.catalog.forms import (
 from apps.catalog.models import Team
 from apps.core.models import Status
 from apps.moderation.models import ReportStatus
+from apps.moderation.queue import is_pending
 from apps.photos.models import Photo
 from tests.factories import ReportFactory, UserFactory
 from tests.utils import make_image_file
@@ -101,45 +102,16 @@ class TestTeamCreate:
 
         assert Team.objects.get(name="Соколы").sport == baseball
 
-    def test_notification_letter_is_sent(self, client, user, moderator):
+    def test_no_instant_letter_and_team_waits_in_queue(self, client, user, moderator):
+        """Мгновенного письма нет: о команде сообщит дайджест."""
         log_in(client, user)
 
         client.post(CREATE_URL, form_data())
 
-        assert len(mail.outbox) == 1
-        assert moderator.email in mail.outbox[0].to
-        body = mail.outbox[0].body
-        assert "Русстар" in body
-        # Ссылки абсолютные: почтовый клиент относительный путь не откроет.
         team = Team.objects.get(name="Русстар")
-        assert f"http://testserver{team.get_absolute_url()}" in body
-        admin_path = reverse("admin:catalog_team_change", args=[team.pk])
-        assert f"http://testserver{admin_path}" in body
-
-    def test_letter_is_not_sent_without_moderators(self, client, user, baseball):
-        """Модератора ещё нет — это норма: команда всё равно создаётся."""
-        log_in(client, user)
-
-        response = client.post(CREATE_URL, form_data())
-
-        assert response.status_code == 302
-        assert Team.objects.filter(name="Русстар").exists()
+        assert team.status == Status.DRAFT
+        assert is_pending(team)
         assert mail.outbox == []
-
-    def test_smtp_failure_does_not_break_creation(
-        self, client, user, moderator, monkeypatch
-    ):
-        log_in(client, user)
-
-        def broken_send_mail(*args, **kwargs):
-            raise OSError("SMTP недоступен")
-
-        monkeypatch.setattr("apps.core.emails.send_mail", broken_send_mail)
-
-        response = client.post(CREATE_URL, form_data())
-
-        assert response.status_code == 302
-        assert Team.objects.filter(name="Русстар").exists()
 
     def test_no_active_sport_shows_message(self, client, user, baseball):
         baseball.is_active = False

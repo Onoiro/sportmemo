@@ -296,11 +296,13 @@ def is_own_report(report, user) -> bool:
     return report.reporter_id == user_id
 
 
-def _targets(reports) -> dict[tuple[int, int], object]:
+def targets_for(reports) -> dict[tuple[int, int], object]:
     """Цели жалоб пачкой: `(content_type_id, object_id) → объект`.
 
     Generic-FK даёт запрос на карточку, поэтому цели грузятся одним
     запросом на модель: число запросов не должно расти вместе с порцией.
+    Одна точка загрузки нужна и странице, и дайджесту: две копии разошлись
+    бы в выборе `objects`/`public`.
 
     Берём `objects`, а не `public`: удалённая цель нужна, чтобы карточка
     сказала «объект удалён», а не промолчала.
@@ -333,7 +335,7 @@ def _title(obj) -> str:
     return str(obj)
 
 
-def _target_fields(target):
+def target_fields(target):
     """Заголовок, адрес и пометка цели.
 
     Ссылка строится только у живого объекта: удалённая и слитая цель
@@ -359,8 +361,11 @@ def _target_fields(target):
     return _title(target), url, ""
 
 
-def _reporter(report) -> str:
-    """Подпись заявителя. Анонимная жалоба так и называется."""
+def reporter_label(report) -> str:
+    """Подпись заявителя. Анонимная жалоба так и называется.
+
+    Публичная: дайджест печатает ту же подпись, что и карточка списка.
+    """
     reporter = report.reporter
     if reporter is None:
         return str(_("анонимно"))
@@ -389,7 +394,7 @@ class ReportCard:
 
 def build_card(report, target) -> ReportCard:
     """Карточка жалобы. `target=None` — цель не нашлась."""
-    title, url, note = _target_fields(target)
+    title, url, note = target_fields(target)
     return ReportCard(
         report_id=report.pk,
         reason_label=str(report.get_reason_display()),
@@ -399,7 +404,7 @@ def build_card(report, target) -> ReportCard:
         target_title=title,
         target_url=url,
         target_note=note,
-        reporter=_reporter(report),
+        reporter=reporter_label(report),
         created_at=report.created_at,
     )
 
@@ -407,7 +412,7 @@ def build_card(report, target) -> ReportCard:
 def reports_page(user, request):
     """Страница списка: `(page_obj, cards)` со свежих жалоб."""
     page_obj = paginate(request, open_reports(user), REPORT_PAGE_SIZE)
-    targets = _targets(page_obj.object_list)
+    targets = targets_for(page_obj.object_list)
     cards = [
         build_card(report, targets.get((report.content_type_id, report.object_id)))
         for report in page_obj.object_list
