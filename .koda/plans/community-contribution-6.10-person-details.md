@@ -128,147 +128,248 @@
 
 ## 5. Шаги
 
-### Шаг 1. Ветка и база
-- [ ] `git switch -c feature/person-details` от `master` (0.53.0, дерево чистое).
-- [ ] Убедиться, что `make test` зелёный до правок.
+### 1. [ ] **Ветка и база**
 
-### Шаг 2. Правила и хелперы
-- [ ] Новый модуль `apps/catalog/person_rules.py`:
-  - `can_edit_person(user, person)` — обёртка над `can_edit()`, объект из `Person.public`;
-  - `can_contribute_person(user, person)` — опубликованный человек любому вошедшему,
-    черновик — автору и модератору;
+- Навыки: `koda-coder`.
+- Файлы: —
+- Содержание: `git switch -c feature/person-details` от `master`.
+- Критерий: ветка создана, `git status` чист, версия 0.53.0, `make test` зелёный.
+
+### 2. [ ] **Правила и хелперы**
+
+- Навыки: `koda-coder`.
+- Файлы:
+  - `apps/catalog/person_rules.py` (новый);
+  - `apps/catalog/views.py`;
+  - `apps/photos/services.py`;
+  - `tests/test_person_edit.py` (новый).
+- Содержание:
+  - `can_edit_person(user, person)` — обёртка над `can_edit()`, объект из
+    `Person.public`;
+  - `can_contribute_person(user, person)` — опубликованный человек любому
+    вошедшему, черновик — автору и модератору;
   - `can_change_visibility(user, person)` — только модератор;
   - `can_set_avatar(user, person)` — автор, модератор, доверенный;
-  - `person_missing_items(person)` — что можно дополнить (пустые нейтральные поля,
-    нет команд, нет вариантов имени);
-  - `contribute_fields(person)` — какие поля показывать вкладчику.
-- [ ] `get_editable_person_or_404(request, slug)` в `apps/catalog/views.py` (или
-  параметр `select_related` у общего хелпера): объект из `Person.public`,
-  посторонним — **404, а не 403**.
-- [ ] `can_edit_photo_person(user, link)` в `apps/photos/services.py` рядом
-  с `can_remove_person()`: добавивший, автор фото, модератор области, доверенный
-  на опубликованном. `can_edit_photo()` не расширять.
-- [ ] Тесты прав: аноним, посторонний, автор, модератор, доверенный, черновик.
+  - `person_missing_items(person)` — что можно дополнить: нет фамилии при `full`,
+    нет года рождения, нет команд, нет вариантов имени, нет фотографий;
+  - `contribute_fields(person)` — какие поля показывать вкладчику;
+  - `get_editable_person_or_404(request, slug)` — объект из `Person.public`,
+    посторонним **404, а не 403**. Общий `get_editable_or_404()` не подходит:
+    он делает `select_related("sport")` и на `Person` падает `FieldError`;
+  - `can_edit_photo_person(user, link)` в `apps/photos/services.py` рядом
+    с `can_remove_person()`: добавивший, автор фото, модератор области,
+    доверенный на опубликованном. `can_edit_photo()` не расширять.
+- Критерий: тесты прав на анонима, постороннего, автора, модератора,
+  доверенного, черновик и опубликованного зелёные; посторонний получает 404.
 
-### Шаг 3. Модель: `display_name` и `years_label`
-- [ ] `Person.save()`: если `display_name` пуст **или равен прежнему полному имени**,
-  пересчитать из `full_name` (обрезать до `max_length`). Ручное значение, заданное
-  в админке, не перезаписывать.
-- [ ] `TeamMembership.years_label`: при `year_from == year_to` вернуть
-  «в 1994» вместо «1994 — 1994».
-- [ ] Тесты: фамилия появилась после правки — `public_name` обновился; ручной
-  `display_name` сохранён; подпись одного года.
-- [ ] Миграций нет.
+### 3. [ ] **Модель: `display_name` и `years_label`**
 
-### Шаг 4. Комментарии и жалобы на человека
-- [ ] `TARGET_MODELS` (`apps/comments/targets.py`): добавить `"person":
-  "catalog.Person"`. Это открывает и комментарии, и жалобы; причина
-  `wrong_person` уже есть.
-- [ ] `person_detail`: `**comments_context(request, person)` и
-  `{% include "comments/partials/list.html" %}`.
-- [ ] Ссылки «Уточнить сведения» (`wrong_data`) и «Сообщить о нарушении»
-  (`copyright`) на странице человека — те же, что у фото, команды и события.
-- [ ] Проверить `report_add`: `get_absolute_url()` у `Person` есть,
-  `sport=None` жалоба видна всем модераторам, `is_author_addressed()` видит
-  `created_by`.
-- [ ] Тесты: комментарий к человеку, жалоба, уточнение уходит автору,
-  анонимная жалоба.
+- Навыки: `koda-coder`.
+- Файлы:
+  - `apps/catalog/models.py`;
+  - `tests/test_person_edit.py`.
+- Содержание:
+  - `Person.save()`: если `display_name` пуст **или равен прежнему полному имени**,
+    пересчитать из `full_name` с обрезкой до `max_length`; ручное значение,
+    заданное в админке, не перезаписывать;
+  - `TeamMembership.years_label`: при `year_from == year_to` вернуть «в 1994»
+    вместо «1994 — 1994».
+- Критерий: после добавления фамилии `public_name` обновился; ручной
+  `display_name` сохранён; подпись одного года «в 1994». Миграций нет.
 
-### Шаг 5. Полная правка `/people/<slug>/edit/`
-- [ ] `PersonEditForm`: имя, фамилия, отчество, год рождения, год смерти,
-  биография; `name_visibility` — только при `can_change_visibility`.
-- [ ] Представление: GET/POST, `get_editable_person_or_404`, `next` через
-  `safe_next`, сообщение об успехе, `noindex`, `never_cache`.
-- [ ] `resolve_author_reports(person, user, text=…)` после сохранения.
-- [ ] Варианты имён: форма добавления (`value`, `kind`, `note`) и POST-снятие;
-  пустое значение и дубль не пишутся.
-- [ ] Шаблон `templates/catalog/person_edit.html` + партиалы.
-- [ ] Тесты: права (404 посторонним), `name_visibility` не меняется вкладчиком,
-  `display_name` пересчитан, уточнение закрыто, POST-redirect-GET.
+### 4. [ ] **Комментарии и жалобы на человека**
 
-### Шаг 6. Дополнение `/people/<slug>/contribute/`
-- [ ] `PersonContributeForm`: показывает и принимает только поля из
-  `contribute_fields(person)`; `clean()` сверяет со свежим значением из базы
-  и снимает подделанное — как `PhotoContributeForm`.
-- [ ] Фамилия, отчество и год рождения — только при `full`; при
-  `first_name_only` полей нет.
-- [ ] Представление: `login_required`, `noindex`, `never_cache`, 404 черновику
-  посторонним; `resolve_author_reports()` после сохранения.
-- [ ] Шаблон `templates/catalog/person_contribute.html`.
-- [ ] Тесты: заполненное не перезаписывается подделанным POST; `first_name_only`
-  не получает поля фамилии; посторонний 404; статус не сбрасывается.
+- Навыки: `koda-coder`.
+- Файлы:
+  - `apps/comments/targets.py`;
+  - `apps/catalog/views.py`;
+  - `templates/catalog/person_detail.html`;
+  - `tests/test_person_edit.py`.
+- Содержание:
+  - `TARGET_MODELS`: добавить `"person": "catalog.Person"` — это открывает
+    и комментарии, и жалобы, причина `wrong_person` уже есть;
+  - `person_detail`: `**comments_context(request, person)` и
+    `{% include "comments/partials/list.html" %}`;
+  - ссылки «Уточнить сведения» (`wrong_data`) и «Сообщить о нарушении»
+    (`copyright`) — те же, что у фото, команды и события;
+  - проверить `report_add`: `get_absolute_url()` у `Person` есть, `sport=None`
+    виден всем модераторам, `is_author_addressed()` видит `created_by`.
+- Критерий: комментарий к человеку публикуется; жалоба создаётся; уточнение
+  уходит автору; анонимная жалоба работает.
 
-### Шаг 7. Команды и роли
-- [ ] Новый модуль `apps/catalog/person_teams.py`:
+### 5. [ ] **Полная правка `/people/<slug>/edit/`**
+
+- Навыки: `koda-coder`.
+- Файлы:
+  - `apps/catalog/person_forms.py` (новый);
+  - `apps/catalog/views.py`;
+  - `apps/catalog/urls.py`;
+  - `templates/catalog/person_edit.html` (новый);
+  - `tests/test_person_edit.py`.
+- Содержание:
+  - `PersonEditForm`: имя, фамилия, отчество, год рождения, год смерти,
+    биография; `name_visibility` — только при `can_change_visibility`;
+  - представление GET/POST, `get_editable_person_or_404`, `safe_next`,
+    сообщение об успехе, `noindex`, `never_cache`;
+  - `resolve_author_reports(person, user, text=…)` после сохранения;
+  - варианты имён: форма добавления (`value`, `kind`, `note`) и POST-снятие;
+    пустое значение и дубль не пишутся.
+- Критерий: посторонний получает 404; вкладчик не меняет `name_visibility`;
+  `display_name` пересчитан; уточнение закрыто; POST-redirect-GET.
+
+### 6. [ ] **Дополнение `/people/<slug>/contribute/`**
+
+- Навыки: `koda-coder`.
+- Файлы:
+  - `apps/catalog/person_forms.py`;
+  - `apps/catalog/views.py`;
+  - `apps/catalog/urls.py`;
+  - `templates/catalog/person_contribute.html` (новый);
+  - `tests/test_person_edit.py`.
+- Содержание:
+  - `PersonContributeForm` показывает и принимает только поля из
+    `contribute_fields(person)`; `clean()` сверяет со свежим значением из базы
+    и снимает подделанное — как `PhotoContributeForm`;
+  - фамилия, отчество и год рождения — только при `full`; при
+    `first_name_only` полей нет;
+  - представление: `login_required`, `noindex`, `never_cache`, 404 черновику
+    посторонним; `resolve_author_reports()` после сохранения.
+- Критерий: заполненное не перезаписывается подделанным POST; `first_name_only`
+  не получает поля фамилии; посторонний 404; статус публикации не сбрасывается.
+
+### 7. [ ] **Команды и роли**
+
+- Навыки: `koda-coder`.
+- Файлы:
+  - `apps/catalog/person_teams.py` (новый);
+  - `apps/catalog/person_forms.py`;
+  - `apps/catalog/views.py`;
+  - `templates/catalog/person_edit.html`;
+  - `templates/catalog/person_contribute.html`;
+  - `tests/test_person_memberships.py` (новый).
+- Содержание:
   - `add_membership(person, team, *, year_from, year_to, role, user)` —
-    дедупликация (включая `year_from IS NULL`), лимит `MAX_PERSON_MEMBERSHIPS`;
+    дедупликация, включая `year_from IS NULL`: в PostgreSQL `NULL` не равен
+    `NULL`, и `UniqueConstraint` такие членства не держит;
   - `remove_membership(person, membership)`;
-  - `membership_role_from_photo_role()` — только `player`/`coach`;
+  - `membership_role_from_photo_role()` — только `player` и `coach`;
   - `photo_team_choices(photo)` — команды фото для подсказки;
   - `can_add_membership(user, person, team, photo=None)` — команда с фото:
-    любой вошедший; другая: `can_edit_person`.
-- [ ] `PersonMembershipForm`: команда с `<datalist>`, год с/по (по умолчанию
-  год фото), роль. Резолв команды — существующий `resolve_by_name()`/`teams`.
-- [ ] Блок «Команды и роли» на `/edit/` и `/contribute/`; у каждого членства —
-  кнопка снятия при праве. Подпись «Год не указан» и предупреждение, что без года
-  человек не попадёт в состав по годам.
-- [ ] Тесты: дедупликация, лимит, год фото по умолчанию, «другая команда» только
-  привилегированным, снятие, роль судьи не создаёт членство.
+    любой вошедший; другая: `can_edit_person`;
+  - `PersonMembershipForm`: команда с `<datalist>`, год с/по (по умолчанию год
+    фото), роль; резолв команды — существующий `resolve_by_name()`;
+  - блок «Команды и роли» на `/edit/` и `/contribute/`; у каждого членства —
+    кнопка снятия при праве; подпись «Год не указан» и предупреждение, что без
+    года человек не попадёт в состав по годам;
+  - константа `MAX_PERSON_MEMBERSHIPS`.
+- Критерий: дедупликация с пустым годом; лимит; год фото по умолчанию; «другая
+  команда» только привилегированным; роль судьи не создаёт членство; снятие.
 
-### Шаг 8. Отметка на фото: роль, позиция, главное фото
-- [ ] `PhotoPersonEditForm`: `role`, `position`, `note`.
-- [ ] Представление `photos/<pk>/people/<link_pk>/edit/` (POST), объект через
-  существующий `_get_removable_photo_or_404()` или новый хелпер; право
-  `can_edit_photo_person`.
-- [ ] «Сделать главным фото»: POST `people/<slug>/avatar/<photo_pk>/`, право
-  `can_set_avatar`, фото из `Photo.public`, человек на нём отмечен. Текущий
-  аватар подписан.
-- [ ] Кнопки в блоке людей на `/photos/<pk>/edit/` и `/photos/<pk>/contribute/`;
-  на публичной странице фото новых кнопок нет (инвариант «кнопок модерации
-  на публичных страницах нет»).
-- [ ] Тесты: правка отметки, 404 посторонним, аватар только с отмеченного
-  видимого фото, удалённое фото не ставится.
+### 8. [ ] **Отметка на фото: роль, позиция, главное фото**
 
-### Шаг 9. Страница человека
-- [ ] Кнопки «Редактировать» (при праве), «Дополнить сведения» (при неполноте
-  и праве), «Уточнить сведения», «Сообщить о нарушении».
-- [ ] Блок «Чего не хватает» по `person_missing_items()`: нет фамилии при `full`,
-  нет года рождения, нет команд, нет вариантов имени, нет фотографий.
-- [ ] Комментарии — из шага 4.
-- [ ] `noindex` для неопубликованного человека сохраняется.
-- [ ] Тесты: гость не видит кнопок правки; автор видит; модератор видит;
-  блок неполноты не обещает лишнего.
+- Навыки: `koda-coder`.
+- Файлы:
+  - `apps/photos/forms.py`;
+  - `apps/photos/views.py`;
+  - `apps/photos/urls.py`;
+  - `templates/photos/photo_edit.html`;
+  - `templates/photos/photo_contribute.html`;
+  - `tests/test_photo_people.py`.
+- Содержание:
+  - `PhotoPersonEditForm`: `role`, `position`, `note`;
+  - представление `photos/<pk>/people/<link_pk>/edit/` (POST), объект через
+    `_get_removable_photo_or_404()` или новый хелпер, право
+    `can_edit_photo_person`;
+  - «Сделать главным фото»: POST `people/<slug>/avatar/<photo_pk>/`, право
+    `can_set_avatar`, фото из `Photo.public`, человек на нём отмечен; текущий
+    аватар подписан;
+  - кнопки в блоке людей на `/photos/<pk>/edit/` и `/photos/<pk>/contribute/`;
+    на публичной странице фото новых кнопок нет.
+- Критерий: правка отметки; 404 посторонним; аватар только с отмеченного
+  видимого фото; удалённое фото не ставится.
 
-### Шаг 10. Модерация и админка
-- [ ] В очереди людей ссылка «Редактировать» на `/people/<slug>/edit/`
-  (модератор и так имеет право).
-- [ ] Админка `PersonAdmin` не меняется, кроме подсказки про `display_name`,
-  если она нужна.
-- [ ] Тесты: модератор правит человека из очереди; чужой черновик — 404.
+### 9. [ ] **Страница человека**
 
-### Шаг 11. Поиск и слияние
-- [ ] Проверить, что `post_save` `Person` и `PersonName` пересчитывают
-  `search_vector` после правки и добавления варианта имени.
-- [ ] Проверить `_merge_relations()`: `memberships`, `names`, `photo_persons`
-  переносятся; `display_name` цели не ломается.
-- [ ] Тесты: новый вариант имени находится поиском при `full` и не находится
+- Навыки: `koda-coder`.
+- Файлы:
+  - `apps/catalog/views.py`;
+  - `templates/catalog/person_detail.html`;
+  - `templates/catalog/partials/person_actions.html` (новый);
+  - `tests/test_person_page.py`.
+- Содержание:
+  - кнопки «Редактировать» (при праве), «Дополнить сведения» (при неполноте
+    и праве), «Уточнить сведения», «Сообщить о нарушении»;
+  - блок «Чего не хватает» по `person_missing_items()`;
+  - комментарии — из шага 4;
+  - `noindex` для неопубликованного человека сохраняется;
+  - предвыборка `memberships__team`, `names`, `avatar`, чтобы число запросов
+    не росло.
+- Критерий: гость не видит кнопок правки; автор и модератор видят; блок
+  неполноты не обещает лишнего.
+
+### 10. [ ] **Модерация и админка**
+
+- Навыки: `koda-coder`.
+- Файлы:
+  - `apps/moderation/people.py`;
+  - `templates/moderation/partials/person_card.html`;
+  - `tests/test_moderation_people.py`.
+- Содержание:
+  - в очереди людей ссылка «Редактировать» на `/people/<slug>/edit/`;
+  - `PersonAdmin` не меняется, кроме подсказки про `display_name`, если она
+    нужна.
+- Критерий: модератор правит человека из очереди; чужой черновик — 404.
+
+### 11. [ ] **Поиск и слияние**
+
+- Навыки: `koda-coder`.
+- Файлы:
+  - `tests/test_search_index.py`;
+  - `tests/test_person_edit.py`.
+- Содержание:
+  - проверить, что `post_save` `Person` и `PersonName` пересчитывают
+    `search_vector` после правки и добавления варианта имени;
+  - проверить `_merge_relations()`: `memberships`, `names`, `photo_persons`
+    переносятся; `display_name` цели не ломается.
+- Критерий: новый вариант имени находится поиском при `full` и не находится
   при `first_name_only`; слияние переносит членства без дублей.
 
-### Шаг 12. Тексты, локализация, документация
-- [ ] `/rules/` и подсказки форм: дополнить сведения о человеке может сообщество,
-  фамилию несовершеннолетнего открывает модератор.
-- [ ] `make i18n`, проверить fuzzy и пустые `msgstr`; английский каталог — вручную.
-- [ ] `KODA.md` и `AGENTS.md`: новые правила (права на человека, `display_name`,
-  членства, комментарии к человеку).
-- [ ] Мастер-план `community-contribution.md`: строка 6.10.
-- [ ] Бэклог: `P6-10`.
+### 12. [ ] **Тексты, локализация, документация**
 
-### Шаг 13. Проверки и версия
-- [ ] `make lint && make test` (полный прогон, без параллельного второго).
-- [ ] `semver-checker`: minor, `0.53.0 → 0.54.0`, `uv lock`.
-- [ ] Коммиты по шагам, сообщения на простом английском, строка
-  `Bump version: 0.53.0 → 0.54.0 (minor)` в финальном.
-- [ ] Squash-merge в `master` и удаление ветки — по решению владельца.
+- Навыки: `koda-coder`.
+- Файлы:
+  - `templates/core/rules.html`;
+  - `templates/catalog/person_edit.html`;
+  - `templates/catalog/person_contribute.html`;
+  - `locale/ru/LC_MESSAGES/django.po`;
+  - `locale/en/LC_MESSAGES/django.po`;
+  - `KODA.md`;
+  - `AGENTS.md`;
+  - `.koda/plans/community-contribution.md`;
+  - `.koda/backlog.md`.
+- Содержание:
+  - `/rules/` и подсказки форм: дополнить сведения о человеке может сообщество,
+    фамилию несовершеннолетнего открывает модератор;
+  - `make i18n`, проверить fuzzy и пустые `msgstr`; английский каталог — вручную;
+  - `KODA.md` и `AGENTS.md`: права на человека, `display_name`, членства,
+    комментарии к человеку;
+  - мастер-план: строка 6.10; бэклог: `P6-10`.
+- Критерий: `make i18n` без fuzzy; правила описывают готовое поведение.
+
+### 13. [ ] **Финал**
+
+- Навыки: `koda-coder`, `semver-checker`.
+- Файлы:
+  - `pyproject.toml`;
+  - `uv.lock`;
+  - `.koda/plans/community-contribution-6.10-person-details.md`.
+- Содержание:
+  - `make lint && make test` (полный прогон, без параллельного второго);
+  - `semver-checker`: minor, `0.53.0 → 0.54.0`, `uv lock`;
+  - коммиты по шагам, сообщения на простом английском, строка
+    `Bump version: 0.53.0 → 0.54.0 (minor)` в финальном;
+  - squash-merge в `master` и удаление ветки — по решению владельца.
+- Критерий: линтер и тесты зелёные; версия 0.54.0; все шаги отмечены `[x]`.
 
 ---
 
