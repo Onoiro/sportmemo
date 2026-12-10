@@ -14,7 +14,7 @@ from django.urls import reverse
 from apps.catalog.models import NameKind, NameVisibility, Person, PersonName
 from apps.core.models import Status
 from apps.photos.forms import PersonCreateForm, PhotoPersonForm
-from apps.photos.models import PhotoPerson, PhotoPersonRole, PhotoTeam
+from apps.photos.models import Photo, PhotoPerson, PhotoPersonRole, PhotoTeam
 from apps.photos.people import (
     MAX_PHOTO_PEOPLE,
     PersonOption,
@@ -1381,7 +1381,9 @@ class TestPhotoPeoplePage:
         # Подпись берётся из статуса: «не опубликован» врало бы для
         # отклонённого человека, у которого причина решения другая.
         assert person.get_status_display() in html
-        assert person.get_absolute_url() not in html
+        # Проверяется ссылка, а не адрес вообще: кнопка «Сделать главным»
+        # ведёт на действие с тем же префиксом `/people/<slug>/`.
+        assert f'href="{person.get_absolute_url()}"' not in html
 
     def test_draft_person_explains_who_publishes(self, client, user, baseball):
         """Плашка «Черновик» не оставляет человека без объяснения.
@@ -1810,3 +1812,275 @@ class TestCommunityPeopleScenario:
         assert client.get(_url(NEW_URL, photo)).status_code == 404
         assert client.post(_url(REMOVE_URL, photo, link)).status_code == 404
         assert PhotoPerson.objects.filter(pk=link.pk).exists()
+
+
+LINK_EDIT_URL = "/photos/{pk}/people/{link}/edit/"
+AVATAR_URL = "/people/{slug}/avatar/{photo}/"
+
+
+def _avatar_url(person, photo):
+    return AVATAR_URL.format(slug=person.slug, photo=photo.pk)
+
+
+class TestPhotoPersonEdit:
+    """Роль и позиция отметки: узкое право рядом со снятием.
+
+    Роль по умолчанию «игрок» неверна для тренера и судьи на том же кадре,
+    а переставлять отметку заново значит терять автора и историю.
+    """
+
+    def test_photo_author_edits_role_and_position(self, client, user, baseball):
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        person = _published_person(first_name="Сергей", last_name="Иванов")
+        link = PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(user)
+
+        response = client.post(
+            _url(LINK_EDIT_URL, photo, link),
+            {"role": PhotoPersonRole.COACH, "position": "слева второй", "note": ""},
+        )
+
+        assert response.status_code == 302
+        link.refresh_from_db()
+        assert link.role == PhotoPersonRole.COACH
+        assert link.position == "слева второй"
+
+    def test_person_who_added_link_edits_on_foreign_photo(self, client, baseball):
+        """Добавивший отметку знает кадр лучше, чем владелец альбома."""
+        photo = PhotoFactory(sport=baseball, status=Status.PUBLISHED)
+        person = _published_person(first_name="Пётр", last_name="Сидоров")
+        contributor = UserFactory()
+        link = PhotoPersonFactory(photo=photo, person=person, added_by=contributor)
+        client.force_login(contributor)
+
+        response = client.post(
+            _url(LINK_EDIT_URL, photo, link),
+            {"role": PhotoPersonRole.UMPIRE, "position": "", "note": ""},
+        )
+
+        assert response.status_code == 302
+        link.refresh_from_db()
+        assert link.role == PhotoPersonRole.UMPIRE
+
+    def test_moderator_of_other_sport_gets_404(self, client, baseball, softball):
+        photo = PhotoFactory(sport=softball, status=Status.PUBLISHED)
+        person = _published_person(first_name="Илья", last_name="Ким")
+        link = PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(ModeratorFactory(moderated_sports=[baseball]))
+
+        response = client.post(
+            _url(LINK_EDIT_URL, photo, link),
+            {"role": PhotoPersonRole.COACH, "position": "", "note": ""},
+        )
+
+        assert response.status_code == 404
+        link.refresh_from_db()
+        assert link.role == PhotoPersonRole.PLAYER
+
+    def test_stranger_gets_404(self, client, other_user, baseball):
+        photo = PhotoFactory(sport=baseball, status=Status.PUBLISHED)
+        person = _published_person(first_name="Олег", last_name="Белов")
+        link = PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(other_user)
+
+        response = client.post(
+            _url(LINK_EDIT_URL, photo, link),
+            {"role": PhotoPersonRole.COACH, "position": "", "note": ""},
+        )
+
+        assert response.status_code == 404
+
+    def test_link_of_another_photo_gets_404(self, client, user, baseball):
+        """Номер связи угадывается по порядку: ищем её вместе с фото."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        other_photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        person = _published_person(first_name="Анна", last_name="Райт")
+        foreign_link = PhotoPersonFactory(photo=other_photo, person=person)
+        client.force_login(user)
+
+        response = client.post(
+            _url(LINK_EDIT_URL, photo, foreign_link),
+            {"role": PhotoPersonRole.COACH, "position": "", "note": ""},
+        )
+
+        assert response.status_code == 404
+        foreign_link.refresh_from_db()
+        assert foreign_link.role == PhotoPersonRole.PLAYER
+
+    def test_get_is_not_allowed(self, client, user, baseball):
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        link = PhotoPersonFactory(photo=photo)
+        client.force_login(user)
+
+        assert client.get(_url(LINK_EDIT_URL, photo, link)).status_code == 405
+
+    def test_anonymous_post_goes_to_login(self, client, baseball):
+        photo = PhotoFactory(sport=baseball, status=Status.PUBLISHED)
+        link = PhotoPersonFactory(photo=photo)
+
+        response = client.post(
+            _url(LINK_EDIT_URL, photo, link),
+            {"role": PhotoPersonRole.COACH, "position": "", "note": ""},
+        )
+
+        assert response.status_code == 302
+        assert response.url.startswith(LOGIN_URL)
+
+
+class TestPersonAvatar:
+    """Главное фото: витрину карточки меняет узкий круг."""
+
+    def test_author_sets_avatar_from_marked_photo(self, client, user, baseball):
+        person = PersonFactory(created_by=user, status=Status.PUBLISHED)
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(user)
+
+        response = client.post(_avatar_url(person, photo))
+
+        assert response.status_code == 302
+        person.refresh_from_db()
+        assert person.avatar_id == photo.pk
+
+    def test_moderator_sets_avatar(self, client, moderator, baseball):
+        person = PersonFactory(status=Status.PUBLISHED)
+        photo = PhotoFactory(sport=baseball)
+        PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(moderator)
+
+        response = client.post(_avatar_url(person, photo))
+
+        assert response.status_code == 302
+        person.refresh_from_db()
+        assert person.avatar_id == photo.pk
+
+    def test_photo_without_the_person_does_not_become_avatar(
+        self, client, user, baseball
+    ):
+        """Чужое лицо в витрине карточки — хуже, чем никакого."""
+        person = PersonFactory(created_by=user, status=Status.PUBLISHED)
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        client.force_login(user)
+
+        response = client.post(_avatar_url(person, photo), follow=True)
+
+        person.refresh_from_db()
+        assert person.avatar_id is None
+        assert "не отмечен" in response.content.decode()
+
+    def test_deleted_photo_is_not_set(self, client, user, baseball):
+        from django.utils import timezone
+
+        person = PersonFactory(created_by=user, status=Status.PUBLISHED)
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        PhotoPersonFactory(photo=photo, person=person)
+        Photo.objects.filter(pk=photo.pk).update(deleted_at=timezone.now())
+        client.force_login(user)
+
+        response = client.post(_avatar_url(person, photo))
+
+        assert response.status_code == 302
+        person.refresh_from_db()
+        assert person.avatar_id is None
+
+    def test_stranger_gets_404(self, client, other_user, baseball):
+        person = PersonFactory(status=Status.PUBLISHED)
+        photo = PhotoFactory(sport=baseball)
+        PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(other_user)
+
+        response = client.post(_avatar_url(person, photo))
+
+        assert response.status_code == 404
+        person.refresh_from_db()
+        assert person.avatar_id is None
+
+    def test_trusted_sets_avatar_on_published_person_only(
+        self, client, trusted_user, baseball
+    ):
+        published = PersonFactory(status=Status.PUBLISHED)
+        draft = PersonFactory(status=Status.DRAFT, created_by=UserFactory())
+        photo = PhotoFactory(sport=baseball, status=Status.PUBLISHED)
+        PhotoPersonFactory(photo=photo, person=published)
+        PhotoPersonFactory(photo=photo, person=draft)
+        client.force_login(trusted_user)
+
+        assert client.post(_avatar_url(published, photo)).status_code == 302
+        assert client.post(_avatar_url(draft, photo)).status_code == 404
+        published.refresh_from_db()
+        draft.refresh_from_db()
+        assert published.avatar_id == photo.pk
+        assert draft.avatar_id is None
+
+    def test_anonymous_post_goes_to_login(self, client, baseball):
+        person = PersonFactory(status=Status.PUBLISHED)
+        photo = PhotoFactory(sport=baseball)
+
+        response = client.post(_avatar_url(person, photo))
+
+        assert response.status_code == 302
+        assert response.url.startswith(LOGIN_URL)
+
+    def test_get_is_not_allowed(self, client, user, baseball):
+        person = PersonFactory(created_by=user, status=Status.PUBLISHED)
+        photo = PhotoFactory(sport=baseball)
+        client.force_login(user)
+
+        assert client.get(_avatar_url(person, photo)).status_code == 405
+
+    def test_same_photo_reports_it_is_already_main(self, client, user, baseball):
+        person = PersonFactory(created_by=user, status=Status.PUBLISHED)
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        PhotoPersonFactory(photo=photo, person=person)
+        person.avatar = photo
+        person.save(update_fields=["avatar", "updated_at"])
+        client.force_login(user)
+
+        response = client.post(_avatar_url(person, photo), follow=True)
+
+        assert "уже главное" in response.content.decode()
+
+
+class TestPeopleBlockRights:
+    """Блок людей на страницах правки и дополнения.
+
+    Кнопки правки отметки и главного фото стоят только у того, кому
+    сервис разрешил действие: шаблон печатает готовый набор номеров.
+    """
+
+    def test_author_sees_edit_and_avatar_buttons(self, client, user, baseball):
+        person = PersonFactory(created_by=user, status=Status.PUBLISHED)
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        link = PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(user)
+
+        html = client.get(_url(EDIT_URL, photo)).content.decode()
+
+        assert _url(LINK_EDIT_URL, photo, link) in html
+        assert _avatar_url(person, photo) in html
+
+    def test_stranger_on_contribute_page_sees_no_buttons(
+        self, client, other_user, baseball
+    ):
+        person = PersonFactory(status=Status.PUBLISHED)
+        photo = PhotoFactory(sport=baseball, status=Status.PUBLISHED)
+        link = PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(other_user)
+
+        html = client.get(_url("/photos/{pk}/contribute/", photo)).content.decode()
+
+        assert _url(LINK_EDIT_URL, photo, link) not in html
+        assert _avatar_url(person, photo) not in html
+
+    def test_current_avatar_is_marked_and_not_offered(self, client, user, baseball):
+        person = PersonFactory(created_by=user, status=Status.PUBLISHED)
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        PhotoPersonFactory(photo=photo, person=person)
+        person.avatar = photo
+        person.save(update_fields=["avatar", "updated_at"])
+        client.force_login(user)
+
+        html = client.get(_url(EDIT_URL, photo)).content.decode()
+
+        assert "Главное фото" in html
+        assert _avatar_url(person, photo) not in html

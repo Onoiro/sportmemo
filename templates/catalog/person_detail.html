@@ -42,6 +42,37 @@
 
     {% include "partials/moderation_notice.html" with obj=person %}
 
+    {% include "catalog/partials/person_actions.html" %}
+
+    {% comment %}
+    Список пропусков собирает `person_missing_items()`: шаблон печатает
+    готовые подписи и не решает, что считать пустым. При «только имя»
+    фамилии и года рождения в списке нет — вкладчик их не заполняет,
+    и подсказка звала бы в поле, которого форма не покажет.
+
+    Блок выводится и при пустом списке, если можно дополнить: команды
+    и варианты имени добавляются всегда, и полная карточка иначе не дала бы
+    войти в форму. Заголовок в этом случае не печатается: пустой список
+    под ним читался бы как ошибка.
+    {% endcomment %}
+    {% if missing or can_contribute %}
+        <section class="detail-section missing-block">
+            {% if missing %}
+                <h2 class="section-title h5">{% trans "Чего не хватает" %}</h2>
+                <p class="missing-block__lead">
+                    {% trans "Архив дополняется сообществом: если вы знаете эти сведения, помогите." %}
+                </p>
+                <ul class="missing-block__list">
+                    {% for item in missing %}
+                        <li class="missing-block__item">
+                            <span class="badge-status">{{ item.label }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </section>
+    {% endif %}
+
     {% if person.bio %}
         <section class="detail-section">
             <h2 class="section-title h5">{% trans "Биография" %}</h2>
@@ -113,5 +144,13 @@
             </ul>
         </section>
     {% endif %}
+
+    {% comment %}
+    Комментарии и ссылки обратной связи берут цель из общего контекста
+    (`comment_target`, `comment_target_key`): отдельного параметра не нужно,
+    а два источника цели однажды разошлись бы.
+    {% endcomment %}
+    {% include "comments/partials/list.html" %}
+    {% include "partials/report_link.html" %}
 </div>
 {% endblock %}

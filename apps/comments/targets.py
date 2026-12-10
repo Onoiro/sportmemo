@@ -18,6 +18,7 @@ TARGET_MODELS = {
     "photo": "photos.Photo",
     "team": "catalog.Team",
     "event": "catalog.Event",
+    "person": "catalog.Person",
 }
 
 
@@ -30,7 +31,7 @@ def get_target_model(key):
 
 
 def target_key(obj):
-    """Ключ цели для объекта: `"photo"`, `"team"` или `"event"`."""
+    """Ключ цели для объекта: `"photo"`, `"team"`, `"event"` или `"person"`."""
     label = obj._meta.label_lower
     for key, model_label in TARGET_MODELS.items():
         if model_label.lower() == label:

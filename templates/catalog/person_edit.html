@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+    {% include "partials/breadcrumbs.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <header class="page-header">
+        <h1 class="page-header__title">{% trans "Редактирование сведений" %}</h1>
+        <p class="page-header__lead">
+            {% blocktranslate with name=person.public_name %}Правка карточки {{ name }}. Изменения появятся на сайте сразу.{% endblocktranslate %}
+        </p>
+        <p class="form-text">
+            {% trans "Пустые сведения о человеке дополняет сообщество. Видимость имени меняет только модератор: фамилия несовершеннолетнего не публикуется без его решения." %}
+        </p>
+    </header>
+
+    {% include "partials/moderation_notice.html" with obj=person %}
+
+    <form class="person-form" method="post"
+          action="{% url 'catalog:person_update' person.slug %}" novalidate>
+        {% csrf_token %}
+        {% if next_url %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+        {% endif %}
+
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        {% for field in form %}
+            <div class="person-form__field">
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}
+                    <div class="form-text">{{ field.help_text }}</div>
+                {% endif %}
+                {{ field.errors }}
+            </div>
+        {% endfor %}
+
+        <div class="person-form__actions">
+            <button class="btn btn-primary" type="submit">{% trans "Сохранить" %}</button>
+            <a class="btn btn-outline-secondary" href="{{ person.get_absolute_url }}">
+                {% trans "Отмена" %}
+            </a>
+        </div>
+    </form>
+
+    {% include "catalog/partials/person_memberships.html" %}
+    {% include "catalog/partials/person_names.html" %}
+</div>
+{% endblock %}

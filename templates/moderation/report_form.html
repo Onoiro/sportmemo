@@ -21,7 +21,7 @@
     <div class="report-shell">
         <div class="report-target">
             <span class="report-target__label">{% trans "Объект" %}</span>
-            <a class="report-target__link" href="{{ target_obj.get_absolute_url }}">{{ target_obj }}</a>
+            <a class="report-target__link" href="{{ target_obj.get_absolute_url }}">{{ target_label }}</a>
         </div>
 
         <form class="report-form" method="post" action="{% url 'moderation:report_add' %}" novalidate>

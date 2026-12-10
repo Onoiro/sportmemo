@@ -1,0 +1,29 @@
+{% load i18n %}
+{% comment %}
+Действия страницы человека: полная правка сведений и вклад сообщества.
+Ссылки обратной связи стоят отдельным партиалом (`report_link.html`):
+они общие у фото, команды, события и человека, и вторая копия разошлась бы
+с первой.
+
+Право считает представление и передаёт готовые флаги. Вторая проверка
+в разметке разошлась бы с сервисом: кнопка вела бы на страницу, которая
+отвечает 404.
+{% endcomment %}
+{% if can_edit or can_contribute %}
+<p class="person-actions">
+    {% if can_edit %}
+        <a class="btn btn-outline-secondary btn-sm"
+           href="{% url 'catalog:person_update' person.slug %}">
+            <i class="bi bi-pencil" aria-hidden="true"></i>
+            {% trans "Редактировать" %}
+        </a>
+    {% endif %}
+    {% if can_contribute %}
+        <a class="btn btn-outline-secondary btn-sm"
+           href="{% url 'catalog:person_contribute' person.slug %}">
+            <i class="bi bi-pencil-square" aria-hidden="true"></i>
+            {% trans "Дополнить сведения" %}
+        </a>
+    {% endif %}
+</p>
+{% endif %}

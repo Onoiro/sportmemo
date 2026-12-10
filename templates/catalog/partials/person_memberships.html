@@ -1,0 +1,81 @@
+{% load i18n %}
+{% comment %}
+Команды и роли — часть карточки человека, а не формы сведений: у блока
+своя форма и своё правило. Партиал стоит после основной формы, потому что
+вложенные формы недопустимы, и «Добавить команду» не должно отправлять
+ещё и сведения.
+
+Снятие — отдельная POST-форма на каждую строку: снятие обратимо (команду
+указывают снова), а кто снял, остаётся в истории членства.
+{% endcomment %}
+<section class="memberships-block" id="person-teams">
+    <h2 class="section-title h5">{% trans "Команды и роли" %}</h2>
+
+    {% if memberships %}
+        <ul class="name-variants">
+            {% for membership in memberships %}
+                <li class="name-variants__item">
+                    <span class="name-variants__value">{{ membership.team.full_name }}</span>
+                    <span class="name-variants__kind">{{ membership.get_role_display }}</span>
+                    <span class="name-variants__kind">{{ membership.years_label }}</span>
+                    {% if not membership.year_from and not membership.year_to %}
+                        <span class="form-text">
+                            {% trans "Без года человек не попадёт в состав по годам." %}
+                        </span>
+                    {% endif %}
+                    {% if membership.pk in removable_membership_ids %}
+                        <form class="name-variants__remove" method="post"
+                              action="{% url 'catalog:person_membership_remove' person.slug membership.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ memberships_next_url }}">
+                            <button class="btn btn-sm btn-outline-secondary" type="submit">
+                                {% trans "Снять" %}
+                            </button>
+                        </form>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="people-block__empty">{% trans "Пока команд нет." %}</p>
+    {% endif %}
+
+    {% if membership_limit_reached %}
+        <p class="form-text">
+            {% trans "Указан предел команд. Снимите лишнюю в списке выше, чтобы добавить новую." %}
+        </p>
+    {% else %}
+        <form class="people-form name-variants-form" method="post"
+              action="{% url 'catalog:person_membership_add' person.slug %}" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ memberships_next_url }}">
+
+            {% for field in membership_form %}
+                <div class="people-form__field">
+                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}
+                        <div class="form-text">{{ field.help_text }}</div>
+                    {% endif %}
+                    {{ field.errors }}
+                </div>
+            {% endfor %}
+
+            <datalist id="membership-team-options">
+                {% for name in membership_form.team_options %}
+                    <option value="{{ name }}"></option>
+                {% endfor %}
+            </datalist>
+
+            {% if not can_add_any_team %}
+                <div class="form-text">
+                    {% trans "Команду, которой нет на фотографиях человека, может указать только автор карточки или модератор." %}
+                </div>
+            {% endif %}
+
+            <button class="btn btn-outline-primary" type="submit">
+                {% trans "Добавить команду" %}
+            </button>
+        </form>
+    {% endif %}
+</section>

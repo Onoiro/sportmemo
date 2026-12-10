@@ -1113,6 +1113,16 @@ body.photo-lightbox-open {
     font-size: 0.875rem;
 }
 
+/* Кнопка «Снять» встаёт в строку варианта: отдельной колонкой она
+   отрывалась бы от своего значения. */
+.name-variants__remove {
+    margin-left: auto;
+}
+
+.name-variants-form {
+    margin-top: 1rem;
+}
+
 /* --- Плашка «не опубликовано» --- */
 
 .moderation-notice {
@@ -1272,7 +1282,8 @@ body.photo-lightbox-open {
    при первой правке. Поэтому селекторы сгруппированы. */
 .team-form,
 .event-form,
-.photo-form {
+.photo-form,
+.person-form {
     max-width: 46rem;
     padding: 1.5rem;
     background-color: var(--sm-photo-bg, var(--bs-secondary-bg));
@@ -1282,19 +1293,22 @@ body.photo-lightbox-open {
 
 .team-form__field,
 .event-form__field,
-.photo-form__field {
+.photo-form__field,
+.person-form__field {
     margin-bottom: 1rem;
 }
 
 .team-form__checkbox,
 .event-form__checkbox,
-.photo-form__checkbox {
+.photo-form__checkbox,
+.person-form__checkbox {
     margin-bottom: 1rem;
 }
 
 .team-form__actions,
 .event-form__actions,
-.photo-form__actions {
+.photo-form__actions,
+.person-form__actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;

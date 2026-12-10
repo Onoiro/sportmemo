@@ -507,12 +507,12 @@ class TestCommentListOnPages:
 
         assert "Комментарий к событию" in html
 
-    def test_person_page_has_no_comments(self, client, person):
+    def test_person_page_has_comments(self, client, person):
         person.publish()
 
         html = client.get(person.get_absolute_url()).content.decode()
 
-        assert 'id="comments-block"' not in html
+        assert 'id="comments-block"' in html
 
     def test_comment_of_other_object_is_not_shown(self, client, photo):
         other = PhotoFactory()

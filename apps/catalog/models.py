@@ -234,12 +234,14 @@ class TeamMembership(TimeStampedModel):
 
     @property
     def years_label(self) -> str:
-        """Годы в команде подписью: «1994 — 1998», «с 1994», «до 1998».
+        """Годы в команде подписью: «1994 — 1998», «в 1994», «с 1994».
 
         Живёт в модели: тем же свойством пользуются страница человека
         и состав команды, а форматов подписи не должно быть два.
         """
         if self.year_from and self.year_to:
+            if self.year_from == self.year_to:
+                return str(_("в %(year)s") % {"year": self.year_from})
             return f"{self.year_from} — {self.year_to}"
         if self.year_from:
             return str(_("с %(year)s") % {"year": self.year_from})
@@ -364,22 +366,109 @@ class Person(TimeStampedModel, SlugModel, StatusModel, SoftDeleteModel, Mergeabl
         return self.name_visibility == NameVisibility.FULL
 
     def save(self, *args, **kwargs):
-        if not self.display_name:
-            self.display_name = self.full_name
+        self._refresh_display_name(kwargs)
         if not self.slug:
             self.slug = _unique_slug(self, "", Person.objects.all(), fallback="person")
         super().save(*args, **kwargs)
 
+    def _refresh_display_name(self, kwargs):
+        """Пересчитать `display_name`, пока он автоматический.
+
+        Имя собирается из частей при создании, но правка фамилии позже
+        оставляла старое значение, и новая фамилия не появлялась на сайте.
+        Пересчитываем, если поле пустое или всё ещё равно прежнему полному
+        имени; ручное значение из админки не трогаем.
+        """
+        previous_full_name = self._stored_full_name()
+        if self.display_name and self.display_name != previous_full_name:
+            return
+        max_length = self._meta.get_field("display_name").max_length
+        self.display_name = self.full_name[:max_length]
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            kwargs["update_fields"] = set(update_fields) | {"display_name"}
+
+    def _stored_full_name(self):
+        """Полное имя, сохранённое в базе до этой правки."""
+        if not self.pk:
+            return ""
+        row = (
+            type(self)
+            .objects.filter(pk=self.pk)
+            .values("first_name", "middle_name", "last_name")
+            .first()
+        )
+        if not row:
+            return ""
+        return " ".join(
+            part
+            for part in [row["first_name"], row["middle_name"], row["last_name"]]
+            if part
+        )
+
     def _merge_relations(self, target):
-        """Перенести связи и варианты имён в целевой объект."""
-        self.photo_persons.update(person=target)
-        self.memberships.update(person=target)
-        self.names.update(person=target)
+        """Перенести связи, варианты имён и аватар в целевой объект.
+
+        Связи идут по одной, а не массовым `update()`: у цели уже может
+        быть та же строка (тот же снимок, то же членство, тот же вариант
+        имени), и общий перенос уронил бы слияние на `UniqueConstraint`.
+        Копия у источника в этом случае лишняя, а строка цели верна.
+        """
+        self._merge_photo_persons(target)
+        self._merge_memberships(target)
+        self._merge_names(target)
         # Аватар переносим только если у цели его нет:
         # чужое главное фото не перетираем.
         if self.avatar_id and not target.avatar_id:
             target.avatar = self.avatar
             target.save(update_fields=["avatar", "updated_at"])
+
+    def _merge_photo_persons(self, target):
+        """Перенести отметки на фото, снимая повтор у цели."""
+        marked = set(target.photo_persons.values_list("photo_id", flat=True))
+        for link in self.photo_persons.all():
+            if link.photo_id in marked:
+                link.delete()
+                continue
+            marked.add(link.photo_id)
+            link.person = target
+            link.save(update_fields=["person", "updated_at"])
+
+    def _merge_memberships(self, target):
+        """Перенести членства, снимая повтор у цели.
+
+        Ключ сравнивается в Python, а не в SQL: в PostgreSQL `NULL` не равен
+        `NULL`, и членство без года `UniqueConstraint` не держит — массовый
+        перенос создал бы у цели вторую такую же строку.
+        """
+        existing = {
+            (item.team_id, item.role, item.year_from)
+            for item in target.memberships.all()
+        }
+        for membership in self.memberships.all():
+            key = (membership.team_id, membership.role, membership.year_from)
+            if key in existing:
+                membership.delete()
+                continue
+            existing.add(key)
+            membership.person = target
+            membership.save(update_fields=["person", "updated_at"])
+
+    def _merge_names(self, target):
+        """Перенести варианты имён, снимая повтор у цели.
+
+        Сохранение варианта пересчитывает поисковый индекс человека
+        (`apps/search/signals.py`), поэтому фамилия при рождении или прозвище
+        из слитого дубликата сразу находятся поиском у цели.
+        """
+        existing = set(target.names.values_list("value", flat=True))
+        for name in self.names.all():
+            if name.value in existing:
+                name.delete()
+                continue
+            existing.add(name.value)
+            name.person = target
+            name.save(update_fields=["person", "updated_at"])
 
 
 class NameKind(models.TextChoices):

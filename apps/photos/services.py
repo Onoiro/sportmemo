@@ -122,6 +122,25 @@ def can_remove_person(user, photo) -> bool:
     return user.is_trusted and photo.is_public
 
 
+def can_edit_photo_person(user, link) -> bool:
+    """Может ли пользователь править роль и позицию отметки на фото.
+
+    Правит тот, кто добавил отметку: он лучше знает, кто где стоит. Автор
+    фото и модератор области правят как обычно, доверенный — только на
+    опубликованном фото. `can_edit_photo()` не расширяем: доверенный
+    получает узкое действие, а не чужую форму метаданных, как и со снятием
+    отметки (`can_remove_person`).
+    """
+    if user is None or not user.is_authenticated:
+        return False
+    photo = link.photo
+    if can_edit_photo(user, photo):
+        return True
+    if link.added_by_id == user.pk:
+        return True
+    return user.is_trusted and photo.is_public
+
+
 def can_add_team(user, photo) -> bool:
     """Может ли пользователь добавить команду к фотографии.
 

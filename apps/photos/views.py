@@ -14,6 +14,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.catalog.models import Event, Team
+from apps.catalog.person_rules import can_set_avatar
 from apps.comments.models import Comment
 from apps.comments.services import comments_context
 from apps.core.auth import post_action, safe_next
@@ -38,11 +39,18 @@ from apps.photos.forms import (
     PhotoContributeForm,
     PhotoDetailsForm,
     PhotoFileForm,
+    PhotoPersonEditForm,
     PhotoPersonForm,
     PhotoTeamForm,
 )
 from apps.photos.identify import identify_filters
-from apps.photos.models import Photo, PhotoPerson, PhotoTeam, ProcessingStatus
+from apps.photos.models import (
+    Photo,
+    PhotoPerson,
+    PhotoPersonRole,
+    PhotoTeam,
+    ProcessingStatus,
+)
 from apps.photos.source import source_display
 from apps.photos.tasks import enqueue_photo_processing
 
@@ -240,6 +248,56 @@ def _get_team_manageable_photo_or_404(request, pk):
     if not services.can_change_teams(request.user, photo):
         raise Http404("Фотография не найдена")
     return photo
+
+
+def _get_link_editable_photo_or_404(request, pk, link_pk):
+    """Фото и его отметка, которую можно править, или 404.
+
+    Связь ищется вместе с фото, а не по одному номеру: номер угадывается
+    по порядку, и по чужому можно было бы править отметку с другого снимка.
+    Право проверяет `can_edit_photo_person()`: добавивший отметку знает кадр
+    лучше, автор фото и модератор области правят как обычно, а доверенный —
+    только на опубликованном. Посторонним — 404, а не 403.
+    """
+    try:
+        photo = Photo.public.select_related("team", "event", "sport").get(pk=pk)
+    except Photo.DoesNotExist as exc:
+        raise Http404("Фотография не найдена") from exc
+
+    link = (
+        PhotoPerson.objects.filter(pk=link_pk, photo=photo)
+        .select_related("person")
+        .first()
+    )
+    if link is None or not services.can_edit_photo_person(request.user, link):
+        raise Http404("Отметка не найдена")
+    return photo, link
+
+
+def _people_rights_context(request, photo):
+    """Кто правит отметки и ставит главное фото в блоке людей.
+
+    Право считается на связь, а не на фото: роль и позицию правит тот, кто
+    добавил отметку, и набор номеров точнее одного флага на весь блок.
+    Шаблон печатает готовое и не спрашивает сервис.
+    """
+    links = list(photo.photo_persons.all())
+    return {
+        "editable_link_ids": {
+            link.pk
+            for link in links
+            if services.can_edit_photo_person(request.user, link)
+        },
+        # Текущий аватар не предлагается кнопкой: «сделать главным» то,
+        # что уже главное, — действие без результата.
+        "avatar_link_ids": {
+            link.pk
+            for link in links
+            if link.person.avatar_id != photo.pk
+            and can_set_avatar(request.user, link.person)
+        },
+        "role_choices": PhotoPersonRole.choices,
+    }
 
 
 def _form_return_page(request, photo):
@@ -468,6 +526,9 @@ def _photo_edit_context(request, photo, form, people_form=None, teams_form=None)
         # Подпись «черновик опубликует модератор»: иначе человек видит
         # плашку статуса и не понимает, что от него ещё нужно.
         "has_draft_people": people.has_draft_people(photo),
+        # Права на отметки и главное фото: правит добавивший отметку,
+        # поэтому набор номеров, а не флаг на весь блок.
+        **_people_rights_context(request, photo),
         # Команды: список связей, форма добавления и готовые подписи.
         # Считает модуль правил, шаблон ничего не сравнивает.
         "photo_teams": teams.photo_teams(photo),
@@ -520,6 +581,9 @@ def _contribute_context(request, photo, form, people_form=None, teams_form=None)
         "people_limit_reached": people.people_limit_reached(photo),
         "people_max": people.MAX_PHOTO_PEOPLE,
         "has_draft_people": people.has_draft_people(photo),
+        # Права на отметки и главное фото: правит добавивший отметку,
+        # поэтому набор номеров, а не флаг на весь блок.
+        **_people_rights_context(request, photo),
         # Команды: добавить может любой вошедший, снять и сменить основную
         # — только по `can_change_teams`. Право считает сервис.
         "photo_teams": teams.photo_teams(photo),
@@ -669,6 +733,28 @@ def photo_person_remove(request, pk, link_pk):
         messages.success(request, _("Отметка снята."))
     else:
         messages.info(request, _("Отметки уже нет."))
+    return redirect(safe_next(request, reverse("photos:photo_detail", args=[photo.pk])))
+
+
+@post_action("photos:my_photos")
+def photo_person_edit(request, pk, link_pk):
+    """Править роль, позицию и примечание отметки: только POST.
+
+    Роль по умолчанию «игрок» неверна для тренера и судьи на том же кадре,
+    а снять и поставить отметку заново — потеря автора и истории. Правит
+    тот, кто добавил отметку, автор фото, модератор области и доверенный
+    на опубликованном (`can_edit_photo_person`); посторонним — 404.
+
+    Ошибку формы показываем сообщением, а не страницей: блок людей стоит
+    на двух страницах, и своя разметка ошибок дублировала бы обе.
+    """
+    photo, link = _get_link_editable_photo_or_404(request, pk, link_pk)
+    form = PhotoPersonEditForm(request.POST, instance=link)
+    if form.is_valid():
+        form.save()
+        messages.success(request, _("Отметка обновлена."))
+    else:
+        messages.error(request, _("Проверьте роль и позицию в кадре."))
     return redirect(safe_next(request, reverse("photos:photo_detail", args=[photo.pk])))
 
 

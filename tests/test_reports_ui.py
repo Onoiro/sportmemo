@@ -445,13 +445,13 @@ class TestReportFormPage:
         assert "Уточнить сведения" in html
         assert "Сообщить о нарушении" in html
 
-    def test_person_page_has_no_report_link(self, client, person):
+    def test_person_page_has_report_link(self, client, person):
         person.publish()
 
         html = client.get(person.get_absolute_url()).content.decode()
 
-        assert "Уточнить сведения" not in html
-        assert "Сообщить о нарушении" not in html
+        assert "Уточнить сведения" in html
+        assert "Сообщить о нарушении" in html
 
     def test_report_links_carry_reasons(self, client, photo):
         html = client.get(photo.get_absolute_url()).content.decode()

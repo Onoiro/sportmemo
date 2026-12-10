@@ -23,7 +23,7 @@ from apps.core.forms import BootstrapFormMixin
 from apps.core.models import Status
 from apps.photos import completeness, contributions, people, services, teams
 from apps.photos.exif import extract_exif
-from apps.photos.models import Photo, PhotoPersonRole, SourceOrigin
+from apps.photos.models import Photo, PhotoPerson, PhotoPersonRole, SourceOrigin
 from apps.photos.processing import (
     ALLOWED_UPLOAD_FORMATS,
     MAX_SIDE_PX,
@@ -765,6 +765,29 @@ class PhotoPersonForm(BootstrapFormMixin, forms.Form):
             raise forms.ValidationError(_("Уточните, кто из них на фото."))
         self.cleaned_data["person"] = options[0].person
         return value
+
+
+class PhotoPersonEditForm(BootstrapFormMixin, forms.ModelForm):
+    """Правка отметки: роль, позиция в кадре и примечание.
+
+    Человек на снимке не меняется: ошибку в имени исправляют снятием
+    и новой отметкой, а подмена человека в существующей связи потеряла бы
+    автора отметки и её историю. Роль — главное, зачем форма нужна:
+    «игрок» по умолчанию неверен для тренера и судьи на том же кадре.
+    """
+
+    class Meta:
+        model = PhotoPerson
+        fields = ["role", "position", "note"]
+        labels = {
+            "role": _("Роль"),
+            "position": _("Позиция в кадре"),
+            "note": _("Примечание"),
+        }
+        help_texts = {
+            "position": _("Например: «слева второй». Необязательно."),
+            "note": _("Только для модераторов. Необязательно."),
+        }
 
 
 class PersonCreateForm(BootstrapFormMixin, forms.ModelForm):

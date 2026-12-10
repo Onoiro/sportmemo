@@ -95,6 +95,11 @@ def report_add(request):
     next_url = _safe_next(request, target_obj)
 
     reason_value = _reason_from_request(request)
+    # Подпись цели: у человека это `public_name`, а не `display_name`.
+    # Страница открыта анонимно, и полная фамилия несовершеннолетнего
+    # не должна попасть в разметку ни при какой видимости имени
+    # (инвариант № 8) — правило живёт здесь, а не в шаблоне.
+    target_label = getattr(target_obj, "public_name", None) or str(target_obj)
     # Группа причины меняет только тексты страницы: что записать и кому
     # отправить, решает причина в форме, а не адрес.
     is_correction = reason_value in (
@@ -169,6 +174,7 @@ def report_add(request):
     context = {
         "form": form,
         "target_obj": target_obj,
+        "target_label": target_label,
         "target_key": target_key(target_obj),
         "next_url": next_url,
         "is_correction": is_correction,
@@ -184,7 +190,7 @@ def report_add(request):
         ),
         "breadcrumbs": [
             {"url": reverse("core:home"), "label": _("Главная")},
-            {"url": target_obj.get_absolute_url(), "label": str(target_obj)},
+            {"url": target_obj.get_absolute_url(), "label": target_label},
             {"label": page_title},
         ],
     }

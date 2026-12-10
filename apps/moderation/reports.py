@@ -81,9 +81,9 @@ def is_author_addressed(report) -> bool:
 def _author_addressed_reports():
     """Жалобы, которые SQL считает адресованными автору.
 
-    Три `Exists` по типу цели: `Photo.uploaded_by` и `created_by`
-    у команды и события — разные поля, одним фильтром их не выразить.
-    Модели тянутся лениво: импорт на уровне модуля дал бы цикл
+    Четыре `Exists` по типу цели: `Photo.uploaded_by` и `created_by`
+    у команды, события и человека — разные поля, одним фильтром их
+    не выразить. Модели тянутся лениво: импорт на уровне модуля дал бы цикл
     `moderation` → `catalog`/`photos`, как в `queue.py`.
 
     Тип цели фильтруется строками, а не `ContentType.objects.get_for_model()`:
@@ -92,6 +92,7 @@ def _author_addressed_reports():
     photo = apps.get_model("photos", "Photo")
     team = apps.get_model("catalog", "Team")
     event = apps.get_model("catalog", "Event")
+    person = apps.get_model("catalog", "Person")
 
     def author_exists(model, field):
         """Есть ли у цели живой автор, отличный от заявителя."""
@@ -118,6 +119,10 @@ def _author_addressed_reports():
         | (
             Q(content_type__app_label="catalog", content_type__model="event")
             & author_exists(event, "created_by")
+        )
+        | (
+            Q(content_type__app_label="catalog", content_type__model="person")
+            & author_exists(person, "created_by")
         )
     )
 

@@ -1,0 +1,63 @@
+{% load i18n %}
+{% comment %}
+Варианты имён — часть карточки человека, а не формы сведений: у них своя
+форма и своё правило. Партиал стоит после основной формы, потому что
+вложенные формы недопустимы, и «Добавить» не должно отправлять ещё
+и сведения.
+
+Снятие — отдельная POST-форма на каждый вариант: кнопка без подтверждения
+не страшна, снятие обратимо (вариант добавляют снова), а кто снял,
+остаётся в истории.
+{% endcomment %}
+<section class="name-variants-block" id="person-names">
+    <h2 class="section-title h5">{% trans "Варианты имени" %}</h2>
+
+    {% if names %}
+        <ul class="name-variants">
+            {% for variant in names %}
+                <li class="name-variants__item">
+                    <span class="name-variants__value">{{ variant.value }}</span>
+                    <span class="name-variants__kind">{{ variant.get_kind_display }}</span>
+                    {% if variant.note %}
+                        <span class="name-variants__kind">{{ variant.note }}</span>
+                    {% endif %}
+                    {% if can_change_names %}
+                        <form class="name-variants__remove" method="post"
+                              action="{% url 'catalog:person_name_remove' person.slug variant.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ names_next_url }}">
+                            <button class="btn btn-sm btn-outline-secondary" type="submit">
+                                {% trans "Снять" %}
+                            </button>
+                        </form>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="people-block__empty">{% trans "Пока вариантов нет." %}</p>
+    {% endif %}
+
+    {% if can_change_names %}
+        <form class="people-form name-variants-form" method="post"
+              action="{% url 'catalog:person_name_add' person.slug %}" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ names_next_url }}">
+
+            {% for field in names_form %}
+                <div class="people-form__field">
+                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}
+                        <div class="form-text">{{ field.help_text }}</div>
+                    {% endif %}
+                    {{ field.errors }}
+                </div>
+            {% endfor %}
+
+            <button class="btn btn-outline-primary" type="submit">
+                {% trans "Добавить вариант" %}
+            </button>
+        </form>
+    {% endif %}
+</section>

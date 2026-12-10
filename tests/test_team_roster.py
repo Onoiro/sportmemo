@@ -190,6 +190,7 @@ class TestYearsLabel:
         "kwargs,expected",
         [
             ({"year_from": 1994, "year_to": 1998}, "1994 — 1998"),
+            ({"year_from": 1994, "year_to": 1994}, "в 1994"),
             ({"year_from": 1994}, "с 1994"),
             ({"year_to": 1998}, "до 1998"),
             ({}, "год не указан"),

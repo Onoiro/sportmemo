@@ -20,6 +20,7 @@ from datetime import datetime
 
 from django.apps import apps
 from django.db.models import Count, Q
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import Status
@@ -223,6 +224,7 @@ class PersonCard:
     photo_url: str | None
     photo_note: str
     image_url: str | None
+    edit_url: str
 
 
 def build_card(person, photo=None) -> PersonCard:
@@ -234,6 +236,10 @@ def build_card(person, photo=None) -> PersonCard:
     и должен видеть, что именно открывает. Страница закрыта ролью и
     `noindex`, поэтому показ фамилии здесь — рабочая необходимость, а не
     утечка.
+
+    Ссылка на правку считается здесь, а не в шаблоне: адрес маршрута —
+    правило, и `reverse` в разметке пришлось бы повторить на каждой
+    странице, которая рисует карточку.
     """
     year, team = _membership_fields(person)
     title, url, note, image_url = _photo_fields(photo)
@@ -251,6 +257,7 @@ def build_card(person, photo=None) -> PersonCard:
         photo_url=url,
         photo_note=note,
         image_url=image_url,
+        edit_url=reverse("catalog:person_update", args=[person.slug]),
     )
 
 

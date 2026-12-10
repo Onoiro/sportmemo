@@ -309,7 +309,9 @@ class TestPersonPhotos:
     def test_no_photo_section_when_no_photos(self, client, person):
         html = client.get(person.get_absolute_url()).content.decode()
 
-        assert "Фотографии" not in html
+        # Проверяем заголовок, а не слово: «Фотографии» есть ещё в блоке
+        # «Чего не хватает», и он не делает секцию непустой.
+        assert ">Фотографии</h2>" not in html
 
 
 class TestPersonMemberships:
@@ -449,7 +451,9 @@ class TestPersonPageLayout:
             "Также известен как",
             "Дополнительно",
         ):
-            assert heading not in html
+            # Слово может стоять в блоке «Чего не хватает»; пустая секция —
+            # это отсутствие заголовка, а не слова на странице.
+            assert f">{heading}</h2>" not in html
 
     @pytest.mark.parametrize(
         "kwargs,expected",
@@ -483,6 +487,93 @@ class TestPersonPageLayout:
         html = response.content.decode()
 
         assert "born 1958" in html
+
+
+class TestPersonActions:
+    """Кнопки правки и вклада на публичной странице.
+
+    Право считает представление: кнопка, которая отвечает 404, хуже
+    её отсутствия. Гость не правит ничего, а вошедший посторонний
+    дополняет пустые сведения опубликованного человека.
+    """
+
+    def test_guest_sees_no_edit_buttons(self, client, person):
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert reverse("catalog:person_update", args=[person.slug]) not in html
+        assert reverse("catalog:person_contribute", args=[person.slug]) not in html
+
+    def test_author_sees_edit_and_contribute(self, client, person, user):
+        client.force_login(user)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert reverse("catalog:person_update", args=[person.slug]) in html
+        assert reverse("catalog:person_contribute", args=[person.slug]) in html
+
+    def test_moderator_sees_edit(self, client, person, moderator):
+        client.force_login(moderator)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert reverse("catalog:person_update", args=[person.slug]) in html
+
+    def test_stranger_sees_only_contribute(self, client, person, other_user):
+        client.force_login(other_user)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert reverse("catalog:person_contribute", args=[person.slug]) in html
+        assert reverse("catalog:person_update", args=[person.slug]) not in html
+
+    def test_trusted_stranger_does_not_get_full_edit(
+        self, client, person, trusted_user
+    ):
+        """Доверие даёт узкие действия, а не чужую форму метаданных."""
+        client.force_login(trusted_user)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert reverse("catalog:person_update", args=[person.slug]) not in html
+
+    def test_missing_block_lists_empty_fields(self, client, person):
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "Чего не хватает" in html
+        for label in ("Год рождения", "Команды", "Варианты имени", "Фотографии"):
+            assert label in html
+
+    def test_missing_block_skips_hidden_name_fields(self, client, user):
+        """При «только имя» вкладчик не заполняет фамилию и год рождения."""
+        person = make_person(
+            user,
+            "Кирилл",
+            "Прохоров",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+        )
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "Чего не хватает" in html
+        assert "Год рождения" not in html
+        assert "Фамилия" not in html
+
+    def test_complete_person_has_no_missing_block(self, client, person, user, baseball):
+        person.birth_year = 1970
+        person.save()
+        TeamMembership.objects.create(
+            team=make_team(baseball, user),
+            person=person,
+        )
+        PersonName.objects.create(
+            person=person, value="Иван Смирнов", kind=NameKind.ALT_SPELLING
+        )
+        photo = PhotoFactory()
+        photo.photo_persons.create(person=person)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "Чего не хватает" not in html
 
 
 class TestIsFullNamePublic:

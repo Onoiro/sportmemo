@@ -61,7 +61,7 @@ stays tidy.
 |---|---|
 | `apps/core` | abstract models (`TimeStampedModel`, `SlugModel`, `StatusModel`, `SoftDeleteModel`, `MergeableModel`), `Sport`, admin mixins (`ModerationActionsMixin`, `MergeActionsMixin`, `BaseHistoryAdmin`), `/healthz/`, the `seed_demo` command, public query helpers (`shortcuts.py`), public views (home page, years, `robots.txt`), the `uslug` URL converter (`converters.py`), the pagination tag, `core/urls.py`, shared form helpers (`forms.py`: `BootstrapFormMixin`), SEO meta tags (`seo.py`), sitemap (`sitemaps.py`), Schema.org markup (`schema.py`) |
 | `apps/accounts` | custom `User` (email as `USERNAME_FIELD`), consents, roles, link to `Person` |
-| `apps/catalog` | `Team`, `TeamMembership` (with `years_label`), `Person`, `PersonName`, `Event`, `EventTeam`, `Event.date_label`, `roster.py` (roster filter by year), `forms.py` (`TeamForm`), `emails.py` (moderator notification), list views and team, event and person detail pages, team create and edit views |
+| `apps/catalog` | `Team`, `TeamMembership` (with `years_label`), `Person`, `PersonName`, `Event`, `EventTeam`, `Event.date_label`, `person_rules.py` (person card rights and gaps), `person_forms.py`, `person_teams.py` (teams and roles), `roster.py` (roster filter by year), `forms.py` (`TeamForm`), `emails.py` (moderator notification), list views and team, event and person detail pages, team create and edit views |
 | `apps/photos` | `Source`, `Photo`, `PhotoPerson`, EXIF parsing (`exif.py`), pure processing functions (`processing.py`), the pipeline (`services.py`), similar photo search by hash (`similar.py`), people on photos (`people.py`), the Celery task (`tasks.py`), public views (`photo_detail`, the `grid` fragment), `photos/urls.py` |
 | `apps/search` | search: the `pg_trgm` extension, search text and query building (`indexing.py`), results and suggestions (`services.py`), the results page (`views.py`, `urls.py`), signals, the `search_reindex` command; it has no models of its own — the index fields live in `catalog` and `photos` |
 | `apps/comments` | `Comment` (generic FK, replies, statuses), `CommentSettings` (premoderation), target allow-list (`targets.py`), form, add view, visible query (`services.py`) |
@@ -253,7 +253,7 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.53.0; development branch `master`; 2436 tests pass on 3.12
+- Version: 0.54.0; development branch `master`; 2579 tests pass on 3.12
   and 3.13 (`make test`); linter clean (`make lint`). Version 0.53.0 (sub-stage
   5.13) gives a moderator one letter a day with a summary: new in the last 24
   hours, waiting longer than a day, and open reports. Instant letters about new
@@ -458,6 +458,17 @@ constructor". Legal pages and SMTP are stage 5.
   the rules and moderation texts caught up with behaviour — `/rules/` explains
   community contribution and the two feedback links, a thin caption is named
   normal, and the Terms gained a clause about contribution. Stage 6 is closed.
+- Sub-stage 6.10 (0.54.0) is closed: a person card is edited and extended in the
+  interface, not only in the admin. `/people/<slug>/edit/` is full editing by the
+  author and a moderator, `/people/<slug>/contribute/` fills an empty last name,
+  middle name and birth year for any signed-in user when the name is fully public;
+  only a moderator changes visibility. Both pages hold teams and roles
+  (`TeamMembership` with deduplication and a limit) and name variants. The main
+  photo is set by the author, a moderator or a trusted user from a marked photo;
+  the role and position of a mark are edited by those allowed to. `display_name`
+  is recalculated when a name changes, and `Person` is in the comment and report
+  targets. Details are in
+  [`plans/community-contribution-6.10-person-details.md`](.koda/plans/community-contribution-6.10-person-details.md).
 - Baseball theme, step 4A (0.38.0): the seam divider is cut from a real photo of
   a baseball (14 px) and the home page is denser, so the tiles stay on the first
   screen. The seam was later removed from markup (2026-12-04), see below.
@@ -560,7 +571,12 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   attributes, gallery, links); `/people/<slug>/` is a person (main photo, public name, life
   years, biography, attributes, "Teams and roles", "Photos", "Also known as"). There is
   deliberately no `/people/` list: you can only reach a person page from a photo or from a team
-  roster.
+  roster. The page holds the "Edit" and "Add details" actions (6.10), the "What is missing"
+  block, comments and both feedback links.
+- `/people/<slug>/edit/` and `/people/<slug>/contribute/` (6.10) are full editing of a person
+  card (author and moderator) and filling empty fields (any signed-in user on a published
+  person). Both pages hold the "Teams and roles" and "Name variants" blocks; `noindex`,
+  `never_cache`.
 - Attributes (`Team.attributes`, `Event.attributes`) are rendered as "label, value" pairs via
   `attribute_items()` (`apps/catalog/views.py`): the service key `demo` is hidden, known keys
   are translated, unknown keys are shown as is, lists are joined with commas.
@@ -618,12 +634,12 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   the sport area, "Send for review" for a rejected processed photo, "Share" for a public photo
   and "Use as caption" under a published comment. Moderation buttons are still absent here:
   the decision lives in the queue.
-- Feedback on photo, team and event pages (6.5) is two links: "Add details"
+- Feedback on photo, team, event and person pages (6.5, 6.10) is two links: "Add details"
   (`?reason=wrong_data`) and "Report a violation" (`?reason=copyright`). Both lead to
   `/reports/add/` and pass `target`, `object_id`, `reason` and `next`. A signed-in person's
   correction goes to the author by email, a violation goes to moderators at once; the report
-  page changes its title, lead and breadcrumb by the reason group. A person page has no links:
-  it is not in the report target allowlist.
+  page changes its title, lead and breadcrumb by the reason group. A person was added to the
+  report target allowlist in 6.10: `target=person` and `wrong_person` work like other objects.
 - Public queries: `SoftDeleteQuerySet.published()` (filters by `status=Status.PUBLISHED`).
   The `.visible()` method was **removed** in 3.1: after decision 2.1 it filtered nothing, and
   an empty wrapper would lie to the reader. Shared entry points live in
@@ -740,6 +756,30 @@ about `Team`, so the rules for teams and events cannot diverge. `next_with_param
 `?team=` or `?event=` to the return URL — the photo form accepts both and prefills the name
 of the created record. `initial_name()` reads `?name=` for both forms.
 
+**Person details (6.10).** A person card used to be create-only: only the admin could edit
+it. Now `/people/<slug>/edit/` is full editing (the author `created_by` and a moderator:
+`can_edit_person` repeats `can_edit`, and `Person` has no sport, so any moderator may),
+and `/people/<slug>/contribute/` fills empty fields by any signed-in user on a published
+person. The last name, middle name and birth year are shown and accepted only when
+`name_visibility=full`: with "first name only" a contributor does not see them, and only
+a moderator changes visibility (`can_change_visibility`) — that is the protection of
+minors. A contributor does not overwrite a filled field: the form's `clean()` compares it
+with a fresh value from the database, like `PhotoContributeForm`. `Person.save()`
+recalculates `display_name` when it is empty or equals the previous full name: a last name
+added later appears on the site, while a manual value from the admin is not overwritten.
+Teams and roles are `TeamMembership`: `add_membership()` deduplicates, including
+memberships without a year (in PostgreSQL `NULL` does not equal `NULL`, and the
+`UniqueConstraint` does not hold them), the limit is `MAX_PERSON_MEMBERSHIPS`, the year
+defaults to the photo's year, and only a player and a coach mark become a membership.
+A team that is on the person's photo may be added by any signed-in user; another team only
+by the author and a moderator. The author, a moderator, the person who added it or a
+trusted user on a published person may remove a membership. Any signed-in user may add
+and remove name variants on a published
+person. The main photo is set by the author, a moderator or a trusted user
+(`can_set_avatar`) from a photo where the person is marked. Comments and both feedback
+links work as on a photo: `person` is in `TARGET_MODELS`, a correction goes to the author
+(`created_by`), and editing or contributing closes it through `resolve_author_reports()`.
+
 **Comments and reports (2.14).** A comment is **published immediately**: premoderation is off
 by default — the archive grows from other people's albums, and a correction like "this is not
 Ivanov but Petrov" must appear at once, not after a moderator. It is enabled by a switch, not by
@@ -754,7 +794,7 @@ rejected and deleted comments are seen by nobody, including the author (that is 
 decision, not a draft), and a reply to a hidden root comment is not shown. **Replies are flat**:
 a reply to a reply is raised by the form to the root comment — a tree needs recursion in the
 template and reads worse in markup. **The target allow-list is `apps/comments/targets.py`**
-(photo, team, event): a generic FK does not restrict the target itself, and without the list the
+(photo, team, event, person): a generic FK does not restrict the target itself, and without the list the
 form could create a comment on a user or on a report; the object is fetched with
 `get_visible_or_404`. **Duplicate protection** — the same author, the same target and the same
 text within 10 minutes; IP throttling is deferred (P2-17), and so are editing and deleting your
@@ -1128,6 +1168,42 @@ chosen automatically. The DNS zone and its gotchas are in the README section
 - **A photo tag is not a content entity.** `PhotoPerson` is removed physically: it has no
   `deleted_at`, and soft delete in this project covers objects with `deleted_at`
   (invariant 9). "Who removed it and when" stays in `HistoricalRecords`.
+- **Person card rights live in `apps/catalog/person_rules.py`.** `can_edit_person()`
+  repeats `can_edit()` (author and moderator), `can_contribute_person()` opens
+  contribution to any signed-in user on a published person, `can_change_visibility()` is
+  for a moderator only, and `can_set_avatar()` is for the author, a moderator and a
+  trusted user. The shared `get_editable_or_404()` does not fit `Person`: it calls
+  `select_related("sport")` and raises `FieldError`; therefore
+  `get_editable_person_or_404()`, `get_contributable_person_or_404()` and
+  `get_avatar_person_or_404()` stand next to it. Strangers get **404, not 403**, the same
+  rule as for a team and a photo.
+- **`Person.save()` recalculates `display_name` only when it is empty or equals the
+  previous full name.** Otherwise a last name added later would not appear on the site,
+  and a manual value from the admin would be overwritten on every save. Public markup
+  still uses `public_name`, not `display_name`.
+- **Person memberships are deduplicated by `add_membership()` (`person_teams.py`), not by
+  the database.** In PostgreSQL `NULL` does not equal `NULL`, and the `UniqueConstraint`
+  does not hold memberships without a year; a second copy of the rule in a view would
+  diverge from the first. `MAX_PERSON_MEMBERSHIPS` is checked by the service, and the form
+  shows the limit in advance. "Another team" (not on the person's photos) is full editing
+  only: a photo does not confirm it. Only `player` and `coach` marks become memberships:
+  an umpire, a spectator and a photographer are not team members.
+- **`TeamMembership.years_label` for one year returns "in 1994"**, not "1994 — 1994":
+  a person reads the caption, and a repeated year looks like an error.
+- **Editing a mark's role and position is `can_edit_photo_person()` next to
+  `can_remove_person()`** (`apps/photos/services.py`): the person who added it, the photo
+  author, a moderator of the sport area and a trusted user on a published photo.
+  `can_edit_photo()` is not extended: a trusted user gets a narrow action, not someone
+  else's metadata form.
+- **A person's main photo must be a `Photo.public` record where the person is marked.**
+  The view checks this after the `can_set_avatar()` right: a deleted or merged photo does
+  not enter the showcase, and a stranger's face on the card would be an error. An
+  unpublished draft is allowed to the author — the page falls back to the first visible
+  photo.
+- **Contributing to a card does not change the publication status and does not reset
+  `moderated_*`.** It is a contribution, not a moderator decision; `simple_history` writes
+  the history, the existing signal recalculates the search index, and an open correction is
+  closed by `resolve_author_reports()`.
 - **The main team lives in `Photo.team`, extra teams live in `PhotoTeam` through
   `Photo.extra_teams`.** `PhotoTeam` follows `PhotoPerson`: `added_by`, `added_at`,
   `HistoricalRecords`, physical removal (`deleted_at` is absent on the link). There is no

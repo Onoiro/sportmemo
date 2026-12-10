@@ -34,6 +34,24 @@
                     {% if link.position %}
                         <span class="person-list__position">{{ link.position }}</span>
                     {% endif %}
+                    {% if link.person.avatar_id == photo.pk %}
+                        <span class="people-list__avatar">{% trans "Главное фото" %}</span>
+                    {% elif link.pk in avatar_link_ids %}
+                        {% comment %}
+                        Кнопка стоит только там, где снимок ещё не главный:
+                        «сделать главным» то, что уже главное, — действие
+                        без результата. Право считает сервис, шаблон
+                        печатает готовый набор номеров.
+                        {% endcomment %}
+                        <form class="people-list__avatar-form" method="post"
+                              action="{% url 'catalog:person_avatar_set' link.person.slug photo.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ people_next_url }}">
+                            <button class="btn btn-sm btn-outline-secondary" type="submit">
+                                {% trans "Сделать главным" %}
+                            </button>
+                        </form>
+                    {% endif %}
                     {% if can_remove_people %}
                         <form class="people-list__remove" method="post"
                               action="{% url 'photos:photo_person_remove' photo.pk link.pk %}">
@@ -44,6 +62,48 @@
                                 {% trans "Снять" %}
                             </button>
                         </form>
+                    {% endif %}
+                    {% if link.pk in editable_link_ids %}
+                        {% comment %}
+                        Роль по умолчанию «игрок» неверна для тренера и судьи
+                        на том же кадре, а переставлять отметку заново значит
+                        терять автора и историю. `<details>` вместо модального
+                        окна: форма работает без JavaScript и не уводит
+                        человека со страницы.
+                        {% endcomment %}
+                        <details class="people-list__edit">
+                            <summary class="btn btn-sm btn-outline-secondary">
+                                {% trans "Изменить" %}
+                            </summary>
+                            <form class="people-form" method="post"
+                                  action="{% url 'photos:photo_person_edit' photo.pk link.pk %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ people_next_url }}">
+                                <div class="people-form__field">
+                                    <label class="form-label" for="link-role-{{ link.pk }}">{% trans "Роль" %}</label>
+                                    <select class="form-select" name="role" id="link-role-{{ link.pk }}">
+                                        {% for value, label in role_choices %}
+                                            <option value="{{ value }}"{% if value == link.role %} selected{% endif %}>{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="people-form__field">
+                                    <label class="form-label" for="link-position-{{ link.pk }}">{% trans "Позиция в кадре" %}</label>
+                                    <input class="form-control" type="text" name="position"
+                                           id="link-position-{{ link.pk }}" maxlength="100"
+                                           value="{{ link.position }}">
+                                    <div class="form-text">{% trans "Например: «слева второй». Необязательно." %}</div>
+                                </div>
+                                <div class="people-form__field">
+                                    <label class="form-label" for="link-note-{{ link.pk }}">{% trans "Примечание" %}</label>
+                                    <textarea class="form-control" name="note"
+                                              id="link-note-{{ link.pk }}" rows="2">{{ link.note }}</textarea>
+                                </div>
+                                <button class="btn btn-sm btn-primary" type="submit">
+                                    {% trans "Сохранить" %}
+                                </button>
+                            </form>
+                        </details>
                     {% endif %}
                 </li>
             {% endfor %}

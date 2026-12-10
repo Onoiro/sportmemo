@@ -329,6 +329,28 @@ class TestIndexing:
 
         assert search(Person, "громыч") == []
 
+    def test_person_edit_reindexes_person(self, user):
+        """Фамилия, дополненная после создания, находится поиском."""
+        person = Person.objects.create(first_name="Иван", created_by=user)
+        assert search(Person, "громов") == []
+
+        person.last_name = "Громов"
+        person.save()
+
+        assert search(Person, "громов") == [person]
+
+    def test_merged_name_variant_is_found_on_target(self, user):
+        """Слияние переносит вариант имени и пересчитывает индекс цели."""
+        target = Person.objects.create(
+            first_name="Иван", last_name="Громов", created_by=user
+        )
+        source = Person.objects.create(first_name="Ваня", created_by=user)
+        PersonName.objects.create(person=source, value="Громыч")
+
+        source.merge_into(target)
+
+        assert search(Person, "громыч") == [target]
+
 
 class TestPrivacy:
     """Скрытая фамилия не находится ни одним из двух механизмов."""
@@ -342,6 +364,19 @@ class TestPrivacy:
         )
 
         assert search(Person, "громов") == []
+        assert search(Person, "иван") == [person]
+
+    def test_first_name_only_name_variant_is_not_found(self, user):
+        """Прозвище или фамилия при рождении раскрыли бы скрытую фамилию."""
+        person = Person.objects.create(
+            first_name="Иван",
+            last_name="Громов",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+            created_by=user,
+        )
+        PersonName.objects.create(person=person, value="Громыч")
+
+        assert search(Person, "громыч") == []
         assert search(Person, "иван") == [person]
 
     def test_hidden_person_is_not_found_at_all(self, user):

@@ -189,6 +189,14 @@ class TestCard:
         assert "Петров" not in card.name
         assert person.display_name != card.name
 
+    def test_card_has_edit_url(self, moderator):
+        """Адрес правки готовит карточка: шаблон ничего не собирает."""
+        person = PersonFactory()
+
+        card = page_cards(moderator)[0]
+
+        assert card.edit_url == reverse("catalog:person_update", args=[person.slug])
+
     def test_card_shows_visibility_label(self, moderator):
         PersonFactory(name_visibility=NameVisibility.HIDDEN)
 
@@ -783,6 +791,34 @@ class TestPeopleTemplate:
         assert "<details" in html
         assert f'id="reason-person-{person.pk}"' in html
 
+    def test_card_links_to_the_edit_page(self, client, moderator):
+        """Сведения часто дописывает модератор: адрес правки рядом с именем."""
+        person = PersonFactory()
+        client.force_login(moderator)
+
+        html = client.get(PEOPLE_URL).content.decode()
+
+        assert reverse("catalog:person_update", args=[person.slug]) in html
+        assert "Редактировать" in html
+
+    def test_moderator_opens_the_edit_page_from_the_queue(self, client, moderator):
+        """Ссылка из очереди ведёт на живую страницу, а не в 404."""
+        person = PersonFactory()
+        client.force_login(moderator)
+
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
+
+        assert response.status_code == 200
+
+    def test_stranger_does_not_open_the_edit_page(self, client, user):
+        """Чужой черновик отдаёт 404: очередь не раскрывает адрес."""
+        person = PersonFactory(status=Status.DRAFT)
+        client.force_login(user)
+
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
+
+        assert response.status_code == 404
+
     def test_person_without_photo_has_no_photo_link(self, client, moderator):
         PersonFactory()
         client.force_login(moderator)
@@ -860,7 +896,10 @@ class TestPeopleBlockStatus:
         assert "не тот человек" in html
         # Отклонённый человек — не черновик: литерал соврал бы.
         assert "не опубликован" not in html
-        assert person.get_absolute_url() not in html
+        # Ссылки на страницу нет, а адреса действий («Сделать главным»,
+        # правка отметки) начинаются с того же префикса и подстрокой
+        # совпали бы: сравниваем именно ссылку.
+        assert f'href="{person.get_absolute_url()}"' not in html
 
 
 class TestContributorDraftReachesQueue:

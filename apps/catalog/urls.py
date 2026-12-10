@@ -29,4 +29,45 @@ urlpatterns = [
     # Список людей не создаём: попасть на страницу человека можно только
     # с фото или из состава команды (решение мастер-плана).
     path("people/<uslug:slug>/", views.person_detail, name="person_detail"),
+    path("people/<uslug:slug>/edit/", views.person_update, name="person_update"),
+    # Дополнение открыто любому вошедшему: знание «это Петров, 1971 год»
+    # чаще есть у другого человека, а не у заведшего карточку.
+    path(
+        "people/<uslug:slug>/contribute/",
+        views.person_contribute,
+        name="person_contribute",
+    ),
+    # Варианты имён — отдельные POST-адреса: блок стоит и на правке,
+    # и на дополнении, а права у страниц разные. Один общий адрес проверял
+    # бы право заново в каждом представлении.
+    path(
+        "people/<uslug:slug>/names/add/",
+        views.person_name_add,
+        name="person_name_add",
+    ),
+    path(
+        "people/<uslug:slug>/names/<int:pk>/remove/",
+        views.person_name_remove,
+        name="person_name_remove",
+    ),
+    # Команды и роли — отдельные POST-адреса по той же причине, что
+    # у вариантов имён: блок стоит и на правке, и на дополнении.
+    path(
+        "people/<uslug:slug>/teams/add/",
+        views.person_membership_add,
+        name="person_membership_add",
+    ),
+    path(
+        "people/<uslug:slug>/teams/<int:pk>/remove/",
+        views.person_membership_remove,
+        name="person_membership_remove",
+    ),
+    # Главное фото ставится с блока людей на правке или дополнении снимка:
+    # витрину карточки меняет автор, модератор или доверенный, а не любой
+    # вкладчик, поэтому адрес свой, с человеком и снимком.
+    path(
+        "people/<uslug:slug>/avatar/<int:pk>/",
+        views.person_avatar_set,
+        name="person_avatar_set",
+    ),
 ]
