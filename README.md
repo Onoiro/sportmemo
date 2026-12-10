@@ -1,5 +1,11 @@
 # SportMemo
 
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=Onoiro_sportmemo&metric=coverage)](https://sonarcloud.io/project/overview?id=Onoiro_sportmemo)
+[![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=Onoiro_sportmemo&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Onoiro_sportmemo)
+[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=Onoiro_sportmemo&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=Onoiro_sportmemo)
+[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=Onoiro_sportmemo&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=Onoiro_sportmemo)
+[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=Onoiro_sportmemo&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=Onoiro_sportmemo)
+
 Публичный архив спортивных фотографий. На старте — бейсбол в России: детские, юношеские и
 ветеранские команды, личные бумажные архивы игроков, тренеров и болельщиков.
 
@@ -2204,7 +2210,7 @@ make lint          # проверка кода и форматирования (
 make format        # форматирование (ruff format)
 make test          # тесты (pytest, параллельно, с переиспользованием БД)
 make test-fresh    # тесты со свежей тестовой БД (после новых миграций)
-make test-cov      # тесты с покрытием
+make test-cov      # тесты с покрытием (coverage.xml для SonarCloud)
 make run           # сервер разработки
 make migrate       # применить миграции
 make migrations    # создать миграции
@@ -2225,6 +2231,10 @@ make i18n          # извлечь и скомпилировать перево
 ```bash
 make test
 ```
+
+Покрытие считает `pytest-cov`: `make test-cov` пишет `coverage.xml`, а CI
+отправляет его в SonarCloud. Настройки покрытия живут в `[tool.coverage.*]`
+в `pyproject.toml`, область анализа и путь к отчёту — в `sonar-project.properties`.
 
 1594 теста: инварианты схемы (уникальность slug, слияние дубликатов, `public_name`,
 soft-delete), публичные выборки (`published()`, хелперы `shortcuts`), пользователи

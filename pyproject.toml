@@ -37,6 +37,7 @@ dev = [
     "factory-boy>=3.3",
     "ruff>=0.15",
     "pytest-xdist>=3.8.0",
+    "pytest-cov>=7.1.0",
 ]
 
 [tool.uv]
@@ -72,3 +73,23 @@ DJANGO_SETTINGS_MODULE = "tests.settings"
 python_files = ["test_*.py"]
 testpaths = ["tests"]
 addopts = "-ra"
+
+# Покрытие считает pytest-cov, а настройки живут здесь, чтобы `make test-cov`
+# и CI мерили одно и то же. `source` нужен для `--cov` без аргументов:
+# второе место со списком пакетов разошлось бы с первым.
+[tool.coverage.run]
+source = ["apps", "config"]
+omit = [
+    "*/migrations/*",
+    "*/__init__.py",
+    "config/asgi.py",
+    "config/wsgi.py",
+    "manage.py",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]

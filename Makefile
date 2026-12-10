@@ -36,8 +36,9 @@ test: ## Запустить тесты (параллельно, с переис�
 test-fresh: ## Полный прогон со свежей тестовой БД (после миграций)
 	uv run pytest -n auto --create-db
 
-test-cov: ## Запустить тесты с покрытием
-	uv run pytest --cov=apps --cov=config --cov-report=term-missing
+test-cov: ## Запустить тесты с покрытием (coverage.xml для SonarQube)
+	uv run pytest -n auto --reuse-db --cov \
+		--cov-report=term-missing --cov-report=xml
 
 run: ## Запустить сервер разработки
 	$(MANAGE) runserver
