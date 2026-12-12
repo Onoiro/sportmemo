@@ -31,7 +31,8 @@
    тёмно-зелёная плашка на светлой теме смотрится слишком тёмной.
    Светлая сепия `#fffdf8`, светлый бейсбол `#f8fbf2`. § 3.5.
 
-Проверка глазами (шаг 8) остаётся за владельцем: браузерные тесты в сессии
+Проверка глазами на настоящих снимках остаётся за владельцем: шаг 8 проверяет
+только демо-данные и состояния 0–2 снимка, а браузерные тесты в сессии
 планирования не запускаются.
 
 ---
@@ -341,196 +342,219 @@
 
 ## 5. Шаги
 
-1. [ ] **Ветка и правило отбора**
-    - Навыки: `koda-coder`
-    - `git switch -c feature/home-sepia-showcase` от `master`.
-    - `apps/photos/showcase.py`: `SHOWCASE_LIMIT = 3`, `showcase_photos(limit=3)`.
-      Правило — § 3.2: выборка через `visible_photos()`
-      (`apps/core/shortcuts.py`), как в `identify.py`, плюс
-      `exclude(year__isnull=True)` и `exclude(display="")`; по одному снимку
-      на десятилетие, добор разными годами; порядок по возрастанию десятилетия.
-    - Своей цепочки `public.published()` в модуле нет: правило публичности
-      живёт в `visible_photos()`, и вторая копия разошлась бы с первой.
-    - Тесты `tests/test_photo_showcase.py`: три разных десятилетия; внутри
-      десятилетия — самый старый год; черновик, удалённое, слитое и фото без
-      `display` не попадают; пустой архив — `[]`; меньше трёх десятилетий —
-      добор разными годами без повторов; результат детерминирован (два вызова
-      на одних данных дают один список).
-    - Проверка: `uv run pytest tests/test_photo_showcase.py -q`.
-    - Файлы:
-      - `apps/photos/showcase.py` (новый)
-      - `tests/test_photo_showcase.py` (новый)
+### 1. [ ] **Ветка и правило отбора**
 
-2. [ ] **Табло: общая механика и цвета по темам**
-    - Навыки: `koda-coder`
-    - `static/css/theme-baseball.css`: из `.theme-baseball .archive-stats*`
-      убрать геометрию (flex, gap, padding, «окна», `nowrap`, медиа-запрос),
-      оставить **только** присвоение `--sm-board-*` для светлой и тёмной темы.
-      Цвета светлой темы заменить по таблице § 3.5: плашка `#2f4a38` → `#f8fbf2`,
-      окно `rgba(0,0,0,.32)` → `#e4ecd9`, текст `#f4efe2` → `#22301f`,
-      подпись `#d9c6a4` → `#4d6147`. Зашитые `inset`-тени окна заменить
-      переменной `--sm-board-cell-shadow`; тёмная тема сохраняет прежний вид.
-    - `static/css/sportmemo.css`: новый раздел «Табло архива» — перенесённая
-      геометрия из § 3.5 плюс значения по умолчанию `--sm-board-*`
-      (светлая сепия) и блок `html[data-bs-theme="dark"]` (тёмная сепия).
-      Четыре пары значений — по таблице § 3.5.
-    - Убрать из `.archive-stats` в `sportmemo.css` прежние
-      `flex-wrap: wrap`, `gap: 1rem 2.5rem`, `min-width: 6rem`,
-      `border-top`/`border-bottom`: иначе они спорят с новым правилом.
-    - Проверка: в сепии три числа в одну строку на 360 px; в светлом бейсболе
-      плашка светлая (не тёмно-зелёная), в тёмном — прежняя; сравнить до/после
-      в браузере на 1440 и 390 px.
-    - Файлы:
-      - `static/css/sportmemo.css`
-      - `static/css/theme-baseball.css`
+- Навыки: `koda-coder`.
+- Файлы:
+  - `apps/photos/showcase.py`;
+  - `tests/test_photo_showcase.py`.
+- Содержание:
+  - `git switch -c feature/home-sepia-showcase` от `master`;
+  - новый модуль `apps/photos/showcase.py`: `SHOWCASE_LIMIT = 3`
+    и `showcase_photos(limit=3)` по правилу § 3.2 — выборка через
+    `visible_photos()` (`apps/core/shortcuts.py`), как в `identify.py`,
+    плюс `exclude(year__isnull=True)` и `exclude(display="")`;
+  - по одному снимку на десятилетие (внутри — самый старый год), добор
+    разными годами, порядок по возрастанию десятилетия;
+  - своей цепочки `public.published()` в модуле нет: правило публичности
+    живёт в `visible_photos()`, и вторая копия разошлась бы с первой;
+  - тесты: три разных десятилетия; внутри десятилетия — самый старый год;
+    черновик, удалённое, слитое и фото без `display` не попадают; пустой
+    архив — `[]`; меньше трёх десятилетий — добор разными годами без
+    повторов; результат детерминирован.
+- Критерий: `uv run pytest tests/test_photo_showcase.py -q` зелёный;
+  ветка создана, `git status` чист.
 
-3. [ ] **Иконка переключателя: поле для бейсбола, стопка для сепии**
-    - Навыки: `koda-coder`
-    - Одноразовый скрипт из § 3.6 → `static/img/field-icon.png` (48×45,
-      альфа из `~/sportmemo-assets/hero/diamond.jpg`, штрих +1 px). Скрипт
-      в репозиторий не кладём: файл нужен один раз, а зависимость на PIL
-      ради картинки в проекте уже есть.
-    - `templates/partials/navbar.html`: заменить `<i class="bi bi-diamond">`
-      на два значка по § 3.6 — инлайн-`<svg>` «стопка»
-      (`data-style-toggle-icon="sepia"`) и `<span class="style-toggle__field">`
-      с маской (`data-style-toggle-icon="baseball"`, с `hidden`).
-      `aria-hidden="true"` у обоих.
-    - `static/css/sportmemo.css`: правило `.style-toggle__field` —
-      `background-color: currentColor`, `mask` и `-webkit-mask`
-      (`center / contain no-repeat`), ширина 20 px, высота 19 px.
-    - `static/js/theme.js`: в `apply()` вместо `icon.className = …` пройтись
-      по `[data-style-toggle-icon]` и поставить `hidden` тому, чьё имя не
-      совпало со стилем. Прежняя ветка с `bi-diamond-fill` удаляется.
-    - Проверка: `curl -s http://127.0.0.1:8000/ | grep -c 'data-style-toggle-icon'`
-      даёт 2; переключение в браузере меняет значок в обеих сепиях и в бейсболе.
-    - Файлы:
-      - `static/img/field-icon.png` (новый)
-      - `templates/partials/navbar.html`
-      - `static/js/theme.js`
-      - `static/css/sportmemo.css`
+### 2. [ ] **Табло: общая механика и цвета по темам**
 
-4. [ ] **Текст лида и переводы**
-    - Навыки: `koda-coder`
-    - `templates/core/home.html:62`: заменить строку на § 3.7
-      (дефис вместо тире, «от первых команд» вместо «от дворовых секций»).
-    - `make i18n`, затем вручную:
-      - `locale/ru/.../django.po` — `msgstr` равен новому `msgid`;
-      - `locale/en/.../django.po` — «An archive of sports photos: teams,
-        tournaments and people. Baseball in Russia - from the first teams
-        to veteran games.»;
-      - снять `fuzzy`, если `makemessages` его поставил; старые записи
-        с «дворовых секций» удалить (их место занял новый `msgid`).
-    - Проверка: `grep -rn "дворовых секций" . --include=*.po --include=*.html`
-      пуст; на `/en/`-локали лид английский.
-    - Файлы:
-      - `templates/core/home.html`
-      - `locale/ru/LC_MESSAGES/django.po`
-      - `locale/en/LC_MESSAGES/django.po`
+- Навыки: `koda-coder`.
+- Файлы:
+  - `static/css/sportmemo.css`;
+  - `static/css/theme-baseball.css`.
+- Содержание:
+  - из `.theme-baseball .archive-stats*` в `theme-baseball.css` убрать
+    геометрию (flex, gap, padding, «окна», `nowrap`, медиа-запрос),
+    оставить **только** присвоение `--sm-board-*` для светлой и тёмной темы;
+  - цвета светлой бейсбольной темы заменить по таблице § 3.5: плашка
+    `#2f4a38` → `#f8fbf2`, окно `rgba(0,0,0,.32)` → `#e4ecd9`,
+    текст `#f4efe2` → `#22301f`, подпись `#d9c6a4` → `#4d6147`;
+  - зашитые `inset`-тени окна заменить переменной `--sm-board-cell-shadow`;
+    тёмная тема сохраняет прежний вид;
+  - в `sportmemo.css` новый раздел «Табло архива» — перенесённая геометрия
+    из § 3.5 плюс значения по умолчанию `--sm-board-*` (светлая сепия)
+    и блок `html[data-bs-theme="dark"]` (тёмная сепия), четыре пары
+    значений по таблице § 3.5;
+  - из `.archive-stats` в `sportmemo.css` убрать прежние `flex-wrap: wrap`,
+    `gap: 1rem 2.5rem`, `min-width: 6rem`, `border-top`/`border-bottom`:
+    иначе они спорят с новым правилом.
+- Критерий: в сепии три числа стоят в одну строку на 360 px; в светлом
+  бейсболе плашка светлая (не тёмно-зелёная), в тёмном — прежняя;
+  `make lint` чист.
 
-5. [ ] **Контекст главной и разметка коллажа**
-    - Навыки: `koda-coder`
-    - `apps/core/views.py`: в `home()` добавить `"showcase_photos":
-      showcase_photos()`. Импорт — из `apps.photos.showcase`; `core` уже
-      импортирует `apps.photos` внутри функций, здесь вызов в представлении,
-      цикла нет.
-    - `templates/core/partials/home_showcase.html` (новый): `{% if
-      showcase_photos %}` → `<div class="home-showcase home-showcase--{{ n }}">`,
-      три `<a class="home-shot">` с `<img>` (`thumbnail.url`, `width`, `height`,
-      `alt`, `loading="lazy"`, `decoding="async"`) и подписью
-      `<span class="home-shot__year">{{ photo.year }}</span>` +
-      `<span class="home-shot__caption">{{ photo.display_caption }}</span>`.
-      Класс числа снимков (`--1`, `--2`, `--3`) даёт CSS раскладку без условий
-      в разметке.
-    - `templates/core/home.html`: `{% include
-      "core/partials/home_showcase.html" %}` **после** `<section
-      class="entry-tiles">` и внутри `.home-stage`. Порядок в DOM — после
-      основного содержимого: на телефоне коллаж идёт последним, и скринридер
-      не читает декор раньше заголовка.
-    - Проверка: `curl -s http://127.0.0.1:8000/ | grep -c home-shot` даёт 3
-      (на демо-данных).
-    - Файлы:
-      - `apps/core/views.py`
-      - `templates/core/home.html`
-      - `templates/core/partials/home_showcase.html` (новый)
+### 3. [ ] **Иконка переключателя: поле для бейсбола, стопка для сепии**
 
-6. [ ] **CSS: сцена сепии, светлая и тёмная**
-    - Навыки: `koda-coder`
-    - `static/css/sportmemo.css`, новый раздел «Сцена главной в сепии»:
-      - `.theme-sepia .home-stage` — `position: relative`, `overflow: hidden`,
-        паддинги `2.5rem 1.5rem 1.5rem`, `border-radius`, фон `#3a2f24`,
-        зерно + радиальный градиент, тень;
-      - инверсия палитры внутри сцены: `home-hero__title` → `#fffdf8`,
-        `home-hero__lead` → `rgba(255,253,248,.88)`, поле поиска и кнопка
-        «Найти» по § 3.1, `archive-stats` — светлые значения, подписи и линии;
-      - плитки внутри сцены — светлая бумага и тёмный текст в **обеих**
-        сепиях (в тёмной `--sm-photo-bg` тёмный и не годится);
-      - `html[data-bs-theme="dark"].theme-sepia .home-stage` — стол `#2b2419`,
-        рамка `inset`, бумага снимков и плиток `#f0e9db`;
-      - `.home-showcase` и `.home-shot`: бумага `#fffdf8`, поля, подпись,
-        тень, наклоны; `:hover`/`:focus-visible` — подъём `translateY(-3px)`
-        и усиленная тень **только** внутри `@media (hover: hover)`;
-      - `@media (min-width: 1200px)` — абсолютная раскладка по краям, только
-        для `.home-showcase--3`;
-      - `@media (max-width: 1199.98px)` — полоса в потоке под плитками,
-        кадр ~120 px, ряд с переносом;
-      - `@media (prefers-reduced-motion: reduce)` — без transition, наклоны
-        остаются (это статика, а не анимация).
-    - `static/css/theme-baseball.css`: `.theme-baseball .home-showcase { display: none; }`
-      — в бейсболе остаётся фото стадиона, коллаж скрыт и картинки не
-      скачиваются (`loading="lazy"` + `display: none`).
-    - Проверка глазами: 1440, 1024, 390 px; обе сепии; бейсбол — только табло
-      в светлой теме (остальное не должно поехать).
-    - Файлы:
-      - `static/css/sportmemo.css`
-      - `static/css/theme-baseball.css`
+- Навыки: `koda-coder`.
+- Файлы:
+  - `static/img/field-icon.png`;
+  - `templates/partials/navbar.html`;
+  - `static/js/theme.js`;
+  - `static/css/sportmemo.css`.
+- Содержание:
+  - одноразовый скрипт по § 3.6 → `static/img/field-icon.png` (48×45,
+    альфа из `~/sportmemo-assets/hero/diamond.jpg`, штрих +1 px); скрипт
+    в репозиторий не кладём: файл нужен один раз, а зависимость на PIL
+    ради картинки в проекте уже есть;
+  - в `navbar.html` заменить `<i class="bi bi-diamond">` на два значка
+    по § 3.6 — инлайн-`<svg>` «стопка» (`data-style-toggle-icon="sepia"`)
+    и `<span class="style-toggle__field">` с маской
+    (`data-style-toggle-icon="baseball"`, с `hidden`); `aria-hidden="true"`
+    у обоих;
+  - в `sportmemo.css` правило `.style-toggle__field`:
+    `background-color: currentColor`, `mask` и `-webkit-mask`
+    (`center / contain no-repeat`), ширина 20 px, высота 19 px;
+  - в `theme.js` в `apply()` вместо `icon.className = …` пройтись
+    по `[data-style-toggle-icon]` и поставить `hidden` тому, чьё имя
+    не совпало со стилем; прежняя ветка с `bi-diamond-fill` удаляется.
+- Критерий: `curl -s http://127.0.0.1:8000/ | grep -c
+  'data-style-toggle-icon'` даёт 2; значок меняется в обеих сепиях
+  и в бейсболе; `make lint` чист.
 
-7. [ ] **Тесты главной и полный прогон**
-    - Навыки: `koda-coder`
-    - `tests/test_home.py`: коллаж выводится при наличии фото и содержит три
-      ссылки на страницы фото; при пустом архиве блока `home-showcase` в HTML
-      нет; год и подпись печатаются; в бейсболе разметка та же (скрытие — CSS,
-      тестом не проверяется).
-    - Проверить, что старые тесты главной не завязаны на отсутствие блока
-      (порядок `home-latest`/`home-recent`, счётчики).
-    - `make lint && make test` (один прогон, второй параллельно не запускать).
-    - Файлы:
-      - `tests/test_home.py`
+### 4. [ ] **Текст лида и переводы**
 
-8. [ ] **Проверка в браузере на реальных снимках**
-    - Навыки: `koda-coder`
-    - Демо-архив показывает геометрию и контраст, но не «красоту»: на
-      сгенерированных плашках видно только раскладку.
-    - Владелец загружает 3–4 настоящих фото в dev через `/photos/upload/`
-      (в git они не попадают) либо подкладывает файлы в `media/`.
-    - Проверить: светлая и тёмная сепия, 1440/1024/390 px, наклоны не режут
-      подписи, текст не перекрыт, кнопка «Найти» читается, плитки не сливаются
-      со столом, в бейсболе ничего не поехало.
-    - Найденные дефекты правятся в этом же шаге до `[x]`.
-    - Файлы: правки по результатам (ожидаются только `static/css/sportmemo.css`
-      и, возможно, `templates/core/partials/home_showcase.html`).
+- Навыки: `koda-coder`.
+- Файлы:
+  - `templates/core/home.html`;
+  - `locale/ru/LC_MESSAGES/django.po`;
+  - `locale/en/LC_MESSAGES/django.po`.
+- Содержание:
+  - в `templates/core/home.html` (строка ~62) заменить лид по § 3.7:
+    дефис вместо тире, «от первых команд» вместо «от дворовых секций»;
+  - `make i18n`, затем вручную: в русском каталоге `msgstr` равен новому
+    `msgid`; в английском — «An archive of sports photos: teams,
+    tournaments and people. Baseball in Russia - from the first teams
+    to veteran games.»;
+  - снять `fuzzy`, если `makemessages` его поставил; старые записи
+    с «дворовых секций» удалить (их место занял новый `msgid`).
+- Критерий: `grep -rn "дворовых секций" . --include=*.po --include=*.html`
+  пуст; на английской локали лид английский; `make lint` чист.
 
-9. [ ] **Документация, переводы, версия, коммит**
-    - Навыки: `koda-coder`, `semver-checker`
-    - `KODA.md` / `AGENTS.md` (синхронно): в разделе «Публичный интерфейс» —
-      сцена главной в сепии: тёмный стол, коллаж из трёх снимков, правило
-      отбора `showcase_photos()`, инверсия палитры внутри сцены, скрытие
-      в бейсболе. В «Текущее состояние» — новая версия.
-    - `make i18n` — только если появились новые строки (ожидается, что нет:
-      подписи берутся из модели). Fuzzy проверить, если каталоги изменились.
-    - `make lint && make test`.
-    - `semver-checker`: ожидается **patch** (0.54.0 → 0.54.1) — оформление
-      и UX, схема и поведение не меняются. Если навык сочтёт иначе, обсудить
-      с владельцем.
-    - Коммит `style: add archive table scene to the sepia home page`
-      на ветке, squash-merge в `master`, ветка удаляется через `-D` после
-      сверки `git diff --stat`.
-    - Файлы:
-      - `KODA.md`
-      - `AGENTS.md`
-      - `locale/ru/LC_MESSAGES/django.po` (если нужно)
-      - `locale/en/LC_MESSAGES/django.po` (если нужно)
-      - `pyproject.toml`
-      - `uv.lock`
+### 5. [ ] **Контекст главной и разметка коллажа**
+
+- Навыки: `koda-coder`.
+- Файлы:
+  - `apps/core/views.py`;
+  - `templates/core/home.html`;
+  - `templates/core/partials/home_showcase.html`.
+- Содержание:
+  - в `home()` добавить `"showcase_photos": showcase_photos()`; импорт
+    из `apps.photos.showcase`, вызов в представлении — цикла нет;
+  - новый партиал `home_showcase.html`: `{% if showcase_photos %}` →
+    `<div class="home-showcase home-showcase--{{ n }}">`, три
+    `<a class="home-shot">` с `<img>` (`thumbnail.url`, `width`, `height`,
+    `alt`, `loading="lazy"`, `decoding="async"`) и подписью
+    `<span class="home-shot__year">{{ photo.year }}</span>` +
+    `<span class="home-shot__caption">{{ photo.display_caption }}</span>`;
+  - класс числа снимков (`--1`, `--2`, `--3`) даёт CSS раскладку без
+    условий в разметке;
+  - в `home.html` включить партиал **после** `<section class="entry-tiles">`
+    и внутри `.home-stage`: на телефоне коллаж идёт последним, и скринридер
+    не читает декор раньше заголовка.
+- Критерий: `curl -s http://127.0.0.1:8000/ | grep -c home-shot` даёт 3
+  на демо-данных; `make lint` чист.
+
+### 6. [ ] **CSS: сцена сепии, светлая и тёмная**
+
+- Навыки: `koda-coder`.
+- Файлы:
+  - `static/css/sportmemo.css`;
+  - `static/css/theme-baseball.css`.
+- Содержание:
+  - в `sportmemo.css` новый раздел «Сцена главной в сепии»:
+    `.theme-sepia .home-stage` — `position: relative`, `overflow: hidden`,
+    паддинги `2.5rem 1.5rem 1.5rem`, `border-radius`, фон `#3a2f24`,
+    зерно + радиальный градиент, тень;
+  - инверсия палитры внутри сцены: `home-hero__title` → `#fffdf8`,
+    `home-hero__lead` → `rgba(255,253,248,.88)`, поле поиска и кнопка
+    «Найти» по § 3.1, `archive-stats` — светлые значения, подписи и линии;
+  - плитки внутри сцены — светлая бумага и тёмный текст в **обеих** сепиях
+    (в тёмной `--sm-photo-bg` тёмный и не годится);
+  - `html[data-bs-theme="dark"].theme-sepia .home-stage` — стол `#2b2419`,
+    рамка `inset`, бумага снимков и плиток `#f0e9db`;
+  - `.home-showcase` и `.home-shot`: бумага `#fffdf8`, поля, подпись, тень,
+    наклоны; `:hover`/`:focus-visible` — подъём `translateY(-3px)`
+    и усиленная тень **только** внутри `@media (hover: hover)`;
+  - `@media (min-width: 1200px)` — абсолютная раскладка по краям, только
+    для `.home-showcase--3`;
+  - `@media (max-width: 1199.98px)` — полоса в потоке под плитками,
+    кадр ~120 px, ряд с переносом;
+  - `@media (prefers-reduced-motion: reduce)` — без transition, наклоны
+    остаются (это статика, а не анимация);
+  - в `theme-baseball.css` — `.theme-baseball .home-showcase
+    { display: none; }`: в бейсболе остаётся фото стадиона, коллаж скрыт
+    и картинки не скачиваются.
+- Критерий: `make lint` чист; сцена и коллаж описаны в CSS, правила
+  бейсбольной темы не перекрывают сепию.
+
+### 7. [ ] **Тесты главной и полный прогон**
+
+- Навыки: `koda-coder`.
+- Файлы:
+  - `tests/test_home.py`.
+- Содержание:
+  - тесты: коллаж выводится при наличии фото и содержит три ссылки
+    на страницы фото; при пустом архиве блока `home-showcase` в HTML нет;
+    год и подпись печатаются; в бейсболе разметка та же (скрытие — CSS,
+    тестом не проверяется);
+  - проверить, что старые тесты главной не завязаны на отсутствие блока
+    (порядок `home-latest`/`home-recent`, счётчики).
+- Критерий: `make lint && make test` зелёные; один прогон, второй
+  параллельно не запускать.
+
+### 8. [ ] **Проверка на демо-данных и состояния 0–2 снимка**
+
+- Навыки: `koda-coder`.
+- Файлы:
+  - `static/css/sportmemo.css`;
+  - `templates/core/partials/home_showcase.html`.
+- Содержание:
+  - шаг **не ждёт владельца**: он проверяет то, что видно на демо-архиве,
+    и записывает результат; оценка «нравится / не нравится» на настоящих
+    снимках — за владельцем, вне этого прогона;
+  - поднять dev-сервер и снять страницу на 1440, 1024 и 390 px в обеих
+    сепиях (светлой и тёмной) и в бейсболе; проверить: наклоны не режут
+    подписи, текст не перекрыт, кнопка «Найти» читается, плитки не
+    сливаются со столом, в бейсболе ничего не поехало;
+  - проверить три состояния коллажа: 0 снимков (блока нет), 1–2 снимка
+    (полоса в потоке), 3 снимка (раскладка по краям с 1200 px). Состояния
+    делаются фильтром выборки в `showcase_photos()` на демо-данных
+    или временной правкой `limit`, в коммит не попадает;
+  - найденные дефекты правятся в этом же шаге до `[x]`;
+  - если дефект требует решения владельца (например, «стол слишком
+    тёмный») — закоммить сделанное без `[x]`, описать вопрос и выйти.
+- Критерий: скриншоты сняты, дефекты вёрстки исправлены, `make lint` чист,
+  результат записан в отчёте шага.
+
+### 9. [ ] **Документация, версия, коммит**
+
+- Навыки: `koda-coder`, `semver-checker`.
+- Файлы:
+  - `KODA.md`;
+  - `AGENTS.md`;
+  - `pyproject.toml`;
+  - `uv.lock`.
+- Содержание:
+  - в `KODA.md` и `AGENTS.md` (синхронно) в разделе «Публичный интерфейс»:
+    сцена главной в сепии — тёмный стол, коллаж из трёх снимков, правило
+    отбора `showcase_photos()`, инверсия палитры внутри сцены, скрытие
+    в бейсболе; в «Текущее состояние» — новая версия;
+  - `make i18n` — только если появились новые строки (ожидается, что нет:
+    подписи берутся из модели); fuzzy проверить, если каталоги изменились;
+  - `semver-checker`: ожидается **patch** (0.54.0 → 0.54.1) — оформление
+    и UX, схема и поведение не меняются; если навык сочтёт иначе, обсудить
+    с владельцем.
+- Критерий: `make lint && make test` зелёные; версия обновлена,
+  `uv lock` выполнен, `git status` чист. Squash-merge в `master`
+  и удаление ветки выполняет владелец.
 
 ## 6. Что осознанно не делаем
 
@@ -556,7 +580,7 @@
 |---|---|
 | Светлая плашка сольётся с фоном (контраст плашки к фону 1.09–1.11) | Плашку от фона отделяют скругление и тень, а не цвет: `0 1px 2px`; цифры и подписи держат контраст 5.76–13.67 (AA) |
 | Владельцу не понравится светлая плашка в бейсболе | Значения живут в четырёх переменных `--sm-board-*`: откат — одна строка в `theme-baseball.css` |
-| Заголовок и статистика станут невидимыми на тёмном столе | Шаг 3: явная инверсия палитры внутри сцены, проверка контраста по § 3.1 |
+| Заголовок и статистика станут невидимыми на тёмном столе | Шаг 6: явная инверсия палитры внутри сцены, проверка контраста по § 3.1 |
 | В тёмной сепии плитки и снимки сольются со столом | Бумага `#f0e9db` внутри сцены в тёмной теме, рамка `inset` у сцены |
 | Коллаж перекроет текст на средних экранах | Абсолютная раскладка только с 1200 px и только при 3 снимках |
 | Молодой архив: 0–2 фото | Пустой список — блок не выводится; 1–2 — полоса в потоке |
