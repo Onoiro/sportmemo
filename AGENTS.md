@@ -253,8 +253,13 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.54.0; development branch `master`; 2579 tests pass on 3.12
-  and 3.13 (`make test`); linter clean (`make lint`). Version 0.53.0 (sub-stage
+- Version: 0.54.1; development branch `master`; 2582 tests pass on 3.12
+  and 3.13 (`make test`); linter clean (`make lint`). Version 0.54.1 brings the
+  home stage to the sepia theme as well: an old photo of a view from the stands
+  lies behind the hero, the search, the scoreboard and the tiles, the same way
+  the stadium photo does in baseball. The stage mechanics are now shared by both
+  themes, and the collage of separate photos is gone — the owner rejected it as
+  a separate block. Version 0.53.0 (sub-stage
   5.13) gives a moderator one letter a day with a summary: new in the last 24
   hours, waiting longer than a day, and open reports. Instant letters about new
   teams, events and resubmitted photos are off — there is one queue, and a
@@ -518,17 +523,34 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   surfaces and borders. Without this the style switch was almost invisible
   (found by the owner on 2026-12-04). AA contrasts: text 13.1, secondary 5.8,
   link 8.4, button text 5.9.
-- The top of the home page in the baseball theme is a "stage" (`.home-stage`): the
-  stadium photo sits behind the hero and the tiles, not only behind the heading
-  (otherwise the frame showed sky and masts only). Content still sets the height.
-  Day and night are two `<picture>` elements, and visibility is decided by
-  `html[data-bs-theme="light"].theme-baseball` with a **joined** selector:
-  `theme-baseball` sits on the same `<html>`, so the variant with a space matches
-  nothing (day and night showed at once — the bug already happened and a test guards
-  it). In sepia the stage is hidden and the lazy images are not downloaded. Derived
-  files live in `static/img/hero/hero-{day,night}-{640…1576}.{avif,webp}`; the home
-  `og:image` is `static/img/hero-og.jpg` set through `page_meta(image_path=...)`,
-  and an object's own image still wins.
+- The top of the home page is a "stage" (`.home-stage`), and it exists in **both**
+  themes. The mechanics are shared (`sportmemo.css`): `.home-stage__media` is an
+  absolute background layer, everything else sits above it, and the photo covers the
+  hero, the search, the scoreboard and the tiles; content still sets the height. The
+  theme decides which frame to show and how to darken it.
+  **Baseball:** the MSU stadium photo; day and night are two `<picture>` elements, and
+  visibility is decided by `html[data-bs-theme="light"].theme-baseball` with a
+  **joined** selector: `theme-baseball` sits on the same `<html>`, so the variant with
+  a space matches nothing (day and night showed at once — the bug already happened and
+  a test guards it). Derived files live in
+  `static/img/hero/hero-{day,night}-{640…1576}.{avif,webp}`.
+  **Sepia:** the background is an old photo of a view from the stands, one frame for
+  both axes (`static/img/hero/tribune-{640…1576}.{avif,webp}`, 2498×1794 after cutting
+  the scan border). There is no night frame: the dark axis only deepens the overlay.
+  The overlay is warm (`#3a2f24`, `0.74/0.58/0.42/0.55` on the light axis,
+  `0.84/0.72/0.60/0.72` on the dark one): the source sky is lighter than the MSU
+  frame, and with the baseball gradient white text fell below AA. Inside the stage
+  only the heading, the lead and the "Find" button are inverted: the photo is dark on
+  both axes, so the text on it must be light. The search field, the scoreboard and the
+  tiles follow the theme axis, like in baseball: light paper on the dark frame in the
+  light sepia, dark surfaces in the dark one. While the whole palette was inverted,
+  switching the mode inside the stage was not visible (found by the owner
+  2026-12-13). The owner's file is `tribune-view.png`, a 1910s
+  photo; source
+  <https://blogforlife.org/sport/istoricheskie-fotografii-iz-mira-sporta.html>, rights
+  not stated. The home `og:image` is the same for both themes —
+  `static/img/hero-og.jpg` set through `page_meta(image_path=...)`: the theme lives in
+  `localStorage`, so the server does not know it.
 - Progressive enhancement: `static/js/comments.js` adds `aria-busy` and live-region
   messages, and the comment form without JavaScript is a plain POST with a redirect back.
 - The photo grid is one component (`templates/photos/partials/grid.html`): the grid wrapper

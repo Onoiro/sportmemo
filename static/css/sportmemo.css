@@ -165,8 +165,26 @@ html[data-bs-theme="dark"] {
     }
 }
 
-/* --- Футер --- */
+/* Значок переключателя оформления: два рисунка в одной кнопке. Сепия —
+   стопка снимков контуром, бейсбол — схема поля растром. Растр стоит
+   альфа-маской: цвет берётся из `currentColor` кнопки, и отдельных файлов
+   под темы не нужно. */
+.style-toggle__icon {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    vertical-align: middle;
+}
 
+.style-toggle__field {
+    width: 20px;
+    height: 19px;
+    background-color: currentColor;
+    -webkit-mask: url("../img/field-icon.png") center / contain no-repeat;
+    mask: url("../img/field-icon.png") center / contain no-repeat;
+}
+
+/* --- Футер --- */
 .site-footer {
     margin-top: 3rem;
     padding: 2rem 0;
@@ -213,41 +231,126 @@ html[data-bs-theme="dark"] {
     margin: 0 auto;
 }
 
-/* Фото верхней сцены главной — только бейсбольная тема. В сепии блок
- * скрыт, и картинки не скачиваются: у них `loading="lazy"`, а у скрытого
- * элемента нет места в раскладке. */
+/* Фото верхней сцены главной лежит фоном под hero, поиском, табло
+ * и плитками. Механика общая для обеих тем: тема решает только, какой
+ * кадр показать и как его затемнить. По умолчанию блок скрыт, и картинки
+ * не скачиваются: у них `loading="lazy"`, а у скрытого элемента нет места
+ * в раскладке. */
 .home-stage__media {
     display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+}
+
+/* Всё, кроме фона, лежит выше фотографии. */
+.home-stage > :not(.home-stage__media) {
+    position: relative;
+    z-index: 1;
+}
+
+.home-stage__photo {
+    position: absolute;
+    inset: 0;
+}
+
+.home-stage__photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    /* Не центр: кадр выше блока, и центр оставил бы небо и шпиль,
+       срезав поле. 55% опускает окно к газону, но не срезает шпиль.
+       В сепии то же положение даёт трибуну и поле, а небо оставляет
+       под заголовком. */
+    object-position: center 55%;
+}
+
+/* --- Табло архива ---
+ *
+ * Табло — не бейсбольная деталь: плашка с «окнами» цифр подходит любому
+ * виду спорта. Поэтому механика (плашка, окна, nowrap) живёт в общем CSS,
+ * а темы задают только цвета. Пока правило было в бейсболе, в сепии три
+ * числа на телефоне переносились на две строки.
+ *
+ * Светлая тема — «бумажная карточка на столе»: плашка светлее фона
+ * страницы, окна чуть глубже плашки. В тёмной наоборот: плашка на тон
+ * светлее фона, окна глубже — прибор в темноте.
+ */
+
+[data-bs-theme="light"].theme-sepia {
+    --sm-board-bg: #fffdf8;
+    --sm-board-cell: #efe9dc;
+    --sm-board-cell-shadow: inset 0 1px 2px rgba(58, 51, 43, 0.12);
+    --sm-board-text: #2b241c;
+    --sm-board-label: #6b6152;
+    --sm-board-shadow: 0 1px 2px rgba(58, 51, 43, 0.1);
+}
+
+html[data-bs-theme="dark"] {
+    --sm-board-bg: #332d24;
+    --sm-board-cell: #211d17;
+    --sm-board-cell-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5);
+    --sm-board-text: #e8dcc8;
+    --sm-board-label: #b3a795;
+    --sm-board-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .archive-stats {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: center;
-    gap: 1rem 2.5rem;
+    gap: 0.5rem;
     margin-top: 2rem;
-    padding: 1.25rem 1rem;
-    border-top: 1px solid var(--bs-border-color);
-    border-bottom: 1px solid var(--bs-border-color);
+    padding: 0.875rem 1.25rem;
+    border: 0;
+    border-radius: calc(var(--sm-radius) + 2px);
+    background-color: var(--sm-board-bg);
+    box-shadow: var(--sm-board-shadow);
 }
 
 .archive-stats__item {
+    flex: 1 1 0;
+    min-width: 0;
     text-align: center;
-    min-width: 6rem;
 }
 
 .archive-stats__value {
-    font-family: var(--sm-font-serif);
+    display: inline-block;
+    min-width: 2.4em;
+    padding: 0.08em 0.4em 0.12em;
+    border-radius: 4px;
+    background-color: var(--sm-board-cell);
+    box-shadow: var(--sm-board-cell-shadow);
+    color: var(--sm-board-text);
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
     font-size: 1.75rem;
     font-weight: 700;
     line-height: 1.1;
-    color: var(--bs-heading-color);
+    letter-spacing: 0.02em;
     font-variant-numeric: tabular-nums;
 }
 
 .archive-stats__label {
     font-size: 0.875rem;
-    color: var(--bs-secondary-color);
+    color: var(--sm-board-label);
+}
+
+/* На телефоне ужимаем «окна» и промежутки, чтобы три числа встали
+ * в один ряд: иначе табло становится вдвое выше, и плитки уходят
+ * за первый экран. Перенос строки не возвращаем. */
+@media (max-width: 575.98px) {
+    .archive-stats {
+        margin-top: 0.75rem;
+        padding: 0.625rem 0.5rem;
+    }
+
+    .archive-stats__value {
+        font-size: 1.5rem;
+    }
+
+    .archive-stats__label {
+        font-size: 0.8125rem;
+    }
 }
 
 /* --- Плитки-входы --- */
@@ -292,6 +395,107 @@ html[data-bs-theme="dark"] {
     color: var(--bs-secondary-color);
     margin: 0;
     font-size: 0.9375rem;
+}
+
+/* --- Сцена главной в сепии: фото трибуны под hero и плитками ---
+ *
+ * Бейсбол читается законченным, потому что его сцена — тёмная карточка
+ * с фотографией. В сепии сцена была прозрачной, и главная выглядела
+ * чистым листом: фон страницы и карточки отличались на 4% яркости.
+ * Здесь крупную тёмную массу даёт старинное фото трибуны, лежащее фоном
+ * всей сцены, а «архивность» — сам кадр: фотобумага, котелки, деревянные
+ * трибуны. Механика та же, что в бейсболе; отличается кадр и тон
+ * затемнения.
+ *
+ * Внутри сцены инвертируются только заголовок, лид и кнопка «Найти»:
+ * фото тёмное в обеих сепиях, и текст на нём должен быть светлым.
+ * Поле поиска, табло и плитки следуют оси темы, как в бейсболе:
+ * в светлой сепии это светлая бумага на тёмном кадре, в тёмной — тёмные
+ * поверхности. Иначе переключение режима внутри сцены не читалось.
+ */
+
+.theme-sepia .home-stage {
+    --bs-focus-ring-color: rgba(211, 168, 116, 0.45);
+
+    position: relative;
+    overflow: hidden;
+    padding: 2.5rem 1.5rem 1.5rem;
+    border-radius: calc(var(--sm-radius) + 4px);
+    /* Запасной фон под кадром: пока ленивая картинка не пришла, белый
+     * текст не должен оказаться на светлой странице. */
+    background-color: #2b2419;
+    color: #fffdf8;
+    box-shadow: 0 10px 24px rgba(58, 51, 43, 0.18);
+}
+
+.theme-sepia .home-stage__media {
+    display: block;
+}
+
+/* Кадр один на обе оси: ночного варианта нет, тема меняет только
+ * плотность затемнения. */
+.theme-sepia .home-stage__photo--day,
+.theme-sepia .home-stage__photo--night {
+    display: none;
+}
+
+/* Затемнение тёплое и плотнее бейсбольного: небо исходника светлее
+ * кадра МГУ (L≈186), и при бейсбольном градиенте белый текст в зоне
+ * лида и поиска давал 3.6–3.8 — ниже AA. При этих значениях — 5.1–5.9
+ * на худших пикселях и 7.3–10 в среднем. */
+.theme-sepia .home-stage__media::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        180deg,
+        rgba(58, 47, 36, 0.74) 0%,
+        rgba(58, 47, 36, 0.58) 45%,
+        rgba(58, 47, 36, 0.42) 72%,
+        rgba(58, 47, 36, 0.55) 100%
+    );
+}
+
+html[data-bs-theme="dark"].theme-sepia .home-stage {
+    background-color: #1f1b16;
+    /* Без рамки сцена сливается с фоном страницы #1f1b16. */
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+html[data-bs-theme="dark"].theme-sepia .home-stage__media::after {
+    background: linear-gradient(
+        180deg,
+        rgba(31, 27, 22, 0.84) 0%,
+        rgba(31, 27, 22, 0.72) 45%,
+        rgba(31, 27, 22, 0.6) 72%,
+        rgba(31, 27, 22, 0.72) 100%
+    );
+}
+
+.theme-sepia .home-stage .home-hero__title {
+    color: #fffdf8;
+}
+
+.theme-sepia .home-stage .home-hero__lead {
+    color: rgba(255, 253, 248, 0.88);
+}
+
+.theme-sepia .home-stage .btn-primary {
+    --bs-btn-bg: #d3a874;
+    --bs-btn-border-color: #d3a874;
+    --bs-btn-color: #2b241c;
+    --bs-btn-hover-bg: #e6c096;
+    --bs-btn-hover-border-color: #e6c096;
+    --bs-btn-hover-color: #2b241c;
+    --bs-btn-active-bg: #e6c096;
+    --bs-btn-active-border-color: #e6c096;
+    --bs-btn-active-color: #2b241c;
+}
+
+/* Сцена — тёмная карточка: без отступа заголовок «Последние фотографии»
+ * прилипал к её нижнему краю. */
+.theme-sepia .home-latest {
+    margin-top: 1.75rem;
 }
 
 /* --- Недавно просмотренные --- */
@@ -2407,14 +2611,6 @@ body.photo-lightbox-open {
 @media (max-width: 575.98px) {
     .home-hero {
         padding: 2rem 0 1.5rem;
-    }
-
-    .archive-stats {
-        gap: 0.75rem 1.5rem;
-    }
-
-    .archive-stats__value {
-        font-size: 1.5rem;
     }
 
     .photo-grid {

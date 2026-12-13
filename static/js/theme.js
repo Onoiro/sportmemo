@@ -70,12 +70,18 @@
         });
 
         document.querySelectorAll("[data-style-toggle]").forEach(function (button) {
-            var icon = button.querySelector("[data-style-toggle-icon]");
-            if (icon) {
-                icon.className = style === "baseball"
-                    ? "bi bi-diamond-fill"
-                    : "bi bi-diamond";
-            }
+            /* Значков два: у каждого своё имя темы. Показываем тот, что
+               совпал, остальным ставим `hidden`. Классы не переписываем:
+               у сепии инлайн-SVG, у бейсбола маска на `span`. */
+            button.querySelectorAll("[data-style-toggle-icon]").forEach(function (icon) {
+                /* Свойство `hidden` есть только у HTML-элементов, а значок
+                   сепии — SVG: атрибут работает у обоих. */
+                if (icon.getAttribute("data-style-toggle-icon") === style) {
+                    icon.removeAttribute("hidden");
+                } else {
+                    icon.setAttribute("hidden", "");
+                }
+            });
             button.setAttribute("aria-pressed", style === "baseball" ? "true" : "false");
         });
     }

@@ -142,11 +142,13 @@ class TestHome:
 
 
 class TestHomeHero:
-    """Сцена главной: фото стадиона под hero, швом и плитками.
+    """Сцена главной: фото фоном под hero и плитками, у каждой темы своё.
 
+    В бейсболе — стадион МГУ днём и ночью, в сепии — старинная трибуна.
     Тему переключает кнопка (`data-bs-theme`), поэтому день и ночь —
-    два `<picture>`, а не `prefers-color-scheme`. Оба кадра с `srcset`,
-    иначе мобильный получил бы десктопный файл.
+    два `<picture>`, а не `prefers-color-scheme`. Все кадры с `srcset`,
+    иначе мобильный получил бы десктопный файл. Какой кадр виден, решает
+    CSS: сервер тему не знает, она живёт в `localStorage`.
     """
 
     def test_day_and_night_frames_are_present(self, client):
@@ -181,6 +183,27 @@ class TestHomeHero:
 
         assert "Бейсбольный стадион МГУ в Москве" in html
         assert 'width="1576" height="998"' in html
+
+    def test_tribune_frame_is_present(self, client):
+        """В сепии сцену держит фото трибуны: один кадр на обе оси."""
+        html = client.get(reverse("core:home")).content.decode()
+
+        assert "home-stage__photo--tribune" in html
+        assert "tribune-960.webp" in html
+        assert "tribune-640.webp 640w" in html
+        assert "tribune-1576.webp 1576w" in html
+        assert "tribune-1200.avif" in html
+        assert 'width="2498" height="1794"' in html
+        assert "Вид с трибуны старинного бейсбольного стадиона" in html
+
+    def test_theme_choice_lives_only_in_css(self, client):
+        """Сервер тему не знает: в разметке сцены нет выбора под тему."""
+        html = client.get(reverse("core:home")).content.decode()
+        start = html.index("home-stage__media")
+        fragment = html[start : html.index("</div>", start)]
+
+        assert "theme-sepia" not in fragment
+        assert "theme-baseball" not in fragment
 
     def test_images_are_lazy(self, client):
         """Lazy не даёт скачать кадр в сепии, где сцена скрыта.
@@ -245,6 +268,19 @@ class TestBaseTemplate:
 
         assert "js/scoreboard.js" in html
         assert "data-scoreboard" in html
+
+    def test_style_toggle_has_both_icons(self, client):
+        """Два значка в одной кнопке: видимый выбирает `theme.js`.
+
+        Сервер отдаёт сепию по умолчанию, поэтому у поля стоит `hidden`:
+        без него на первой отрисовке рядом со стопкой стояло бы поле.
+        """
+        html = client.get(reverse("core:home")).content.decode()
+
+        assert html.count("data-style-toggle-icon") == 2
+        assert 'data-style-toggle-icon="sepia"' in html
+        assert 'data-style-toggle-icon="baseball"' in html
+        assert 'data-style-toggle-icon="baseball" aria-hidden="true" hidden' in html
 
     def test_navbar_has_links(self, client):
         html = client.get(reverse("core:home")).content.decode()

@@ -10,10 +10,19 @@
     по-прежнему задаёт содержимое, поэтому блок не растягивается
     на весь экран.
 
-    Фото — только бейсбольная тема: в сепии `home-stage__media` скрыт,
-    и `loading="lazy"` не даёт браузеру скачать картинки. День и ночь —
-    два <picture>, потому что тему переключает кнопка (data-bs-theme),
-    а не системная настройка: `prefers-color-scheme` здесь не подходит.
+    Кадр у каждой темы свой: в бейсболе — фото стадиона МГУ, в сепии —
+    старинный вид с трибуны. Показывается ровно один: видимость решает
+    CSS, а `loading="lazy"` не даёт браузеру скачать скрытые картинки.
+    День и ночь в бейсболе — два <picture>, потому что тему переключает
+    кнопка (data-bs-theme), а не системная настройка: `prefers-color-scheme`
+    здесь не подходит. У сепии кадр один на обе оси: ночного варианта нет,
+    плотность затемнения меняет CSS.
+
+    Кадр трибуны — файл владельца `tribune-view.png` (2528×1808),
+    снимок 1910-х годов. Источник:
+    https://blogforlife.org/sport/istoricheskie-fotografii-iz-mira-sporta.html
+    (BLOG FOR LIFE BY NIK). Права не указаны; вероятно, общественное
+    достояние. Решение использовать кадр — за владельцем проекта.
     {% endcomment %}
     <section class="home-stage">
         <div class="home-stage__media">
@@ -53,13 +62,36 @@
                      width="1576" height="998" loading="lazy" decoding="async"
                      alt="{% trans "Бейсбольный стадион МГУ в Москве вечером" %}">
             </picture>
+            {% comment %}
+            Фон сцены сепии: один кадр на обе оси, ширина до 1576 px при
+            контейнере 1320 px. `object-position` в общем CSS — центр:
+            в кадре видны трибуна и поле, сверху остаётся небо под заголовок.
+            {% endcomment %}
+            <picture class="home-stage__photo home-stage__photo--tribune">
+                <source type="image/avif"
+                        sizes="(min-width: 1320px) 1320px, 100vw"
+                        srcset="{% static 'img/hero/tribune-640.avif' %} 640w,
+                                {% static 'img/hero/tribune-960.avif' %} 960w,
+                                {% static 'img/hero/tribune-1200.avif' %} 1200w,
+                                {% static 'img/hero/tribune-1440.avif' %} 1440w,
+                                {% static 'img/hero/tribune-1576.avif' %} 1576w">
+                <img src="{% static 'img/hero/tribune-960.webp' %}"
+                     srcset="{% static 'img/hero/tribune-640.webp' %} 640w,
+                             {% static 'img/hero/tribune-960.webp' %} 960w,
+                             {% static 'img/hero/tribune-1200.webp' %} 1200w,
+                             {% static 'img/hero/tribune-1440.webp' %} 1440w,
+                             {% static 'img/hero/tribune-1576.webp' %} 1576w"
+                     sizes="(min-width: 1320px) 1320px, 100vw"
+                     width="2498" height="1794" loading="lazy" decoding="async"
+                     alt="{% trans "Вид с трибуны старинного бейсбольного стадиона" %}">
+            </picture>
         </div>
 
         <div class="home-hero">
             <div class="home-hero__content">
                 <h1 class="home-hero__title">{{ SPORTMEMO_SITE_NAME }}</h1>
                 <p class="home-hero__lead">
-                    {% trans "Архив спортивных фотографий: команды, турниры и люди. Бейсбол в России — от дворовых секций до ветеранских встреч." %}
+                    {% trans "Архив спортивных фотографий: команды, турниры и люди. Бейсбол в России - от первых команд до ветеранских встреч." %}
                 </p>
 
                 <form class="home-hero__search" role="search" method="get"

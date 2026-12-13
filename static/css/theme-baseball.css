@@ -53,11 +53,15 @@ html[data-bs-theme="light"].theme-baseball {
     --sm-on-primary: #fffdf8;
     --sm-primary-strong: #3d5a41;
     --sm-danger-text: #8e3b22;
-    /* Табло: тёмная плашка живёт и в дневном матче — так оно читается
-       как отдельный прибор, а не как часть страницы. */
-    --sm-board-bg: #2f4a38;
-    --sm-board-text: #f4efe2;
-    --sm-board-label: #d9c6a4;
+    /* Табло: светлая плашка — «бумажная карточка на столе». Тёмная
+       плашка на светлой странице читалась слишком тяжёлой (владелец,
+       2026-12-13). Механика табло живёт в sportmemo.css, здесь цвета. */
+    --sm-board-bg: #f8fbf2;
+    --sm-board-cell: #e4ecd9;
+    --sm-board-cell-shadow: inset 0 1px 2px rgba(31, 42, 28, 0.14);
+    --sm-board-text: #22301f;
+    --sm-board-label: #4d6147;
+    --sm-board-shadow: 0 1px 2px rgba(31, 42, 28, 0.12);
     /* Мяч-спиннер: картинка живёт в переменной, потому что цвет шва
        в url() не подставить. Два режима — два рисунка. */
     --sm-ball: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.4' fill='%23fbf7ec' stroke='%23b3262e' stroke-width='1.4'/%3E%3Cpath d='M4.6 4.4c3 3 3 12.2 0 15.2M19.4 4.4c-3 3-3 12.2 0 15.2' fill='none' stroke='%23b3262e' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
@@ -101,9 +105,14 @@ html[data-bs-theme="dark"].theme-baseball {
     --sm-on-primary: #171a12;
     --sm-primary-strong: #86a17c;
     --sm-danger-text: #e09279;
+    /* Табло: в темноте прежний вид. Окно получает свою переменную тени,
+       а не зашитое значение: светлая и тёмная темы различаются глубиной. */
     --sm-board-bg: #1f2a1b;
+    --sm-board-cell: #151c12;
+    --sm-board-cell-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5);
     --sm-board-text: #e8e4d6;
     --sm-board-label: #d9c6a4;
+    --sm-board-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     --sm-ball: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.4' fill='%23e8e4d6' stroke='%23e4696f' stroke-width='1.4'/%3E%3Cpath d='M4.6 4.4c3 3 3 12.2 0 15.2M19.4 4.4c-3 3-3 12.2 0 15.2' fill='none' stroke='%23e4696f' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
@@ -327,31 +336,15 @@ html[data-bs-theme="dark"].theme-baseball .stitch-divider {
     color: #fffdf8;
 }
 
-/* Всё, кроме фона, лежит выше фотографии. */
-.theme-baseball .home-stage > :not(.home-stage__media) {
-    position: relative;
-    z-index: 1;
-}
-
+/* Позиционирование фона общее и живёт в sportmemo.css: механика сцены
+ * одна на обе темы. Бейсбол только включает блок и скрывает чужой кадр. */
 .theme-baseball .home-stage__media {
     display: block;
-    position: absolute;
-    inset: 0;
-    z-index: 0;
 }
 
-.theme-baseball .home-stage__photo {
-    position: absolute;
-    inset: 0;
-}
-
-.theme-baseball .home-stage__photo img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    /* Не центр: кадр выше блока, и центр оставил бы небо и шпиль,
-       срезав поле. 55% опускает окно к газону, но не срезает шпиль. */
-    object-position: center 55%;
+/* Кадр бейсбола — стадион МГУ; в сепии стоит фото трибуны. */
+.theme-baseball .home-stage__photo--tribune {
+    display: none;
 }
 
 /* День и ночь — два кадра, показывается один. Селектор обязан стоять
@@ -415,50 +408,11 @@ html[data-bs-theme="dark"].theme-baseball .home-stage__media::after {
     margin-top: 1.75rem;
 }
 
-/* --- Табло статистики на главной ---
- *
- * Блок остаётся тем же: три числа и подписи. Меняется только вид —
- * тёмная плашка и «окна» с цифрами, как на механическом табло.
- * `tabular-nums` в базовом правиле уже стоит, поэтому ширина не дёргается.
- */
+/* Табло архива: геометрия и цвета по умолчанию живут в sportmemo.css —
+ * это общая механика, а тема задаёт только переменные --sm-board-*. */
 
-.theme-baseball .archive-stats {
-    gap: 0.75rem 1.5rem;
-    margin-top: 1rem;
-    padding: 0.875rem 1.25rem;
-    border: 0;
-    border-radius: calc(var(--sm-radius) + 2px);
-    background-color: var(--sm-board-bg);
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.1),
-        0 6px 18px rgba(20, 26, 18, 0.22);
-}
-
-.theme-baseball .archive-stats__item {
-    min-width: 5.5rem;
-}
-
-.theme-baseball .archive-stats__value {
-    display: inline-block;
-    min-width: 2.4em;
-    padding: 0.08em 0.4em 0.12em;
-    border-radius: 4px;
-    background-color: rgba(0, 0, 0, 0.32);
-    box-shadow:
-        inset 0 2px 4px rgba(0, 0, 0, 0.5),
-        0 1px 0 rgba(255, 255, 255, 0.08);
-    color: var(--sm-board-text);
-    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-    letter-spacing: 0.02em;
-}
-
-.theme-baseball .archive-stats__label {
-    color: var(--sm-board-label);
-}
-
-/* На телефоне три числа переносились в две строки: табло становилось
- * вдвое выше, и плитки Teams и Years уходили за первый экран. Ужимаем
- * «окна» и промежутки, чтобы все три числа встали в один ряд. */
+/* На телефоне сцена и плитки ужимаются, чтобы плитки Teams и Years
+   не уходили за первый экран. */
 @media (max-width: 575.98px) {
     .theme-baseball .home-stage {
         padding: 0 0.875rem 1rem;
@@ -488,21 +442,6 @@ html[data-bs-theme="dark"].theme-baseball .home-stage__media::after {
 
     .theme-baseball .stitch-divider {
         margin: 0.375rem 0;
-    }
-
-    .theme-baseball .archive-stats {
-        flex-wrap: nowrap;
-        gap: 0.5rem;
-        margin-top: 0.75rem;
-        padding: 0.625rem 0.5rem;
-    }
-
-    .theme-baseball .archive-stats__item {
-        min-width: 0;
-    }
-
-    .theme-baseball .archive-stats__label {
-        font-size: 0.8125rem;
     }
 
     .theme-baseball .entry-tile {
