@@ -210,20 +210,43 @@ html[data-bs-theme="dark"] {
 
 /* --- Главная: заголовок и статистика --- */
 
+/* Геометрия сцены общая для обеих тем. Тема меняет только кадр, тон
+ * затемнения и палитру; отступы остаются одни, иначе переключение
+ * оформления двигало бы заголовок, поиск, табло и плитки. Плотность
+ * взята из бейсбольной темы: она подобрана под первый экран телефона. */
+.home-stage {
+    position: relative;
+    overflow: hidden;
+    padding: 0 1.25rem 1.25rem;
+    border-radius: calc(var(--sm-radius) + 4px);
+    color: #fffdf8;
+}
+
 .home-hero {
-    padding: 3rem 0 2rem;
+    padding: 2.25rem 0 1.5rem;
     text-align: center;
 }
 
 .home-hero__title {
     font-size: clamp(2rem, 6vw, 3.25rem);
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.375rem;
 }
 
 .home-hero__lead {
     color: var(--bs-secondary-color);
     max-width: 38rem;
-    margin: 0 auto 1.5rem;
+    margin: 0 auto 0.875rem;
+}
+
+/* Лид — два абзаца: что за архив и про какой спорт. Второй абзац
+ * отделён небольшим отступом, а не пустой строкой: это одна мысль,
+ * разбитая по смыслу. */
+.home-hero__lead p {
+    margin: 0;
+}
+
+.home-hero__lead p + p {
+    margin-top: 0.35rem;
 }
 
 .home-hero__search {
@@ -353,10 +376,61 @@ html[data-bs-theme="dark"] {
     }
 }
 
+/* Перелистывание цифр. Класс `archive-stats--armed` ставит scoreboard.js
+ * до появления блока во вьюпорте, `--rolled` запускает анимацию. Без
+ * скрипта и при reduced motion классов нет, и цифры видны сразу: скрывать
+ * данные без уверенности, что их покажут, нельзя. Анимация общая: табло
+ * есть в обеих темах, и разной она быть не должна. */
+.archive-stats--armed .archive-stats__value {
+    opacity: 0;
+    transform: translateY(-0.5em);
+}
+
+.archive-stats--rolled .archive-stats__value {
+    animation: scoreboard-roll 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.archive-stats--rolled .archive-stats__item:nth-child(2) .archive-stats__value {
+    animation-delay: 0.1s;
+}
+
+.archive-stats--rolled .archive-stats__item:nth-child(3) .archive-stats__value {
+    animation-delay: 0.2s;
+}
+
+@keyframes scoreboard-roll {
+    from {
+        opacity: 0;
+        transform: translateY(-0.6em);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .archive-stats--armed .archive-stats__value {
+        opacity: 1;
+        transform: none;
+    }
+
+    .archive-stats--rolled .archive-stats__value {
+        animation: none;
+    }
+}
+
 /* --- Плитки-входы --- */
 
 .entry-tiles {
     margin: 2.5rem 0;
+}
+
+/* Плитки стоят на фото, а не на странице: отступ снизу держит сцена,
+ * иначе между последней плиткой и краем карточки была бы пустая полоса. */
+.home-stage .entry-tiles {
+    margin: 0.75rem 0 0.25rem;
 }
 
 .entry-tile {
@@ -417,14 +491,9 @@ html[data-bs-theme="dark"] {
 .theme-sepia .home-stage {
     --bs-focus-ring-color: rgba(211, 168, 116, 0.45);
 
-    position: relative;
-    overflow: hidden;
-    padding: 2.5rem 1.5rem 1.5rem;
-    border-radius: calc(var(--sm-radius) + 4px);
     /* Запасной фон под кадром: пока ленивая картинка не пришла, белый
      * текст не должен оказаться на светлой странице. */
     background-color: #2b2419;
-    color: #fffdf8;
     box-shadow: 0 10px 24px rgba(58, 51, 43, 0.18);
 }
 
@@ -2609,8 +2678,31 @@ body.photo-lightbox-open {
 /* --- Мобильное разрешение --- */
 
 @media (max-width: 575.98px) {
+    /* Плотность главной на телефоне общая для обеих тем: иначе при
+       переключении оформления плитки уезжали за первый экран в одной
+       теме и оставались в другой. */
+    .home-stage {
+        padding: 0 0.875rem 1rem;
+    }
+
     .home-hero {
-        padding: 2rem 0 1.5rem;
+        padding: 1.5rem 0 1rem;
+    }
+
+    .home-hero__title {
+        margin-bottom: 0.25rem;
+    }
+
+    .home-hero__lead {
+        margin-bottom: 0.75rem;
+    }
+
+    .home-stage .entry-tiles {
+        margin-top: 0.5rem;
+    }
+
+    .entry-tile {
+        padding: 1.125rem 1.25rem;
     }
 
     .photo-grid {

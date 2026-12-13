@@ -1,6 +1,6 @@
 [project]
 name = "sportmemo"
-version = "0.54.1"
+version = "0.54.2"
 description = "SportMemo — публичный архив спортивных фотографий"
 readme = "README.md"
 requires-python = ">=3.12"

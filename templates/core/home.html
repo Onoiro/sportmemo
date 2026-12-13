@@ -90,9 +90,10 @@
         <div class="home-hero">
             <div class="home-hero__content">
                 <h1 class="home-hero__title">{{ SPORTMEMO_SITE_NAME }}</h1>
-                <p class="home-hero__lead">
-                    {% trans "Архив спортивных фотографий: команды, турниры и люди. Бейсбол в России - от первых команд до ветеранских встреч." %}
-                </p>
+                <div class="home-hero__lead">
+                    <p>{% trans "Архив спортивных фотографий: команды, турниры и люди." %}</p>
+                    <p>{% trans "Бейсбол в России - от первых команд до ветеранских встреч." %}</p>
+                </div>
 
                 <form class="home-hero__search" role="search" method="get"
                       action="{% url 'search:index' %}">

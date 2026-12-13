@@ -515,9 +515,14 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   `--sm-seam-height: 14px` and the width is recalculated. Drawn masks were rejected by
   the owner. **Since 2026-12-04 the seam is not rendered in markup:** on the stadium
   photo it read as a foreign stripe. The rule and tiles stay in the code for another
-  place. The home page is denser in the baseball theme
-  (`home-hero`, `archive-stats`, `entry-tiles`): otherwise the scoreboard and the
-  spacing pushed the Teams and Years tiles below the first phone screen.
+  place. **Home page density and the scoreboard animation are shared by both themes**
+  (`sportmemo.css`: `.home-stage`, `.home-hero`, `.entry-tiles`,
+  `.archive-stats--armed/--rolled`): switching the style no longer moves elements, and
+  the scoreboard digits "roll into place" in any theme. Earlier the density and
+  `@keyframes scoreboard-roll` lived only in baseball — the owner saw the layout shift
+  on a style switch and no effect in sepia. The home lead is two paragraphs (`<p>`
+  inside `.home-hero__lead`): "An archive of sports photos…" and, in a separate
+  paragraph, "Baseball in Russia…".
 - The light baseball theme differs from sepia by its background, not only by accents:
   sepia has warm paper `#f6f1e7`, baseball has cool grass `#eef2e6` with green
   surfaces and borders. Without this the style switch was almost invisible

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 16:14+0300\n"
+"POT-Creation-Date: 2026-12-13 17:14+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -860,7 +860,7 @@ msgstr "The “to” year cannot be earlier than the “from” year."
 #: apps/catalog/views.py:259 apps/catalog/views.py:362
 #: apps/catalog/views.py:925 apps/catalog/views.py:970
 #: apps/photos/models.py:431 apps/search/services.py:108
-#: templates/catalog/team_list.html:11 templates/core/home.html:147
+#: templates/catalog/team_list.html:11 templates/core/home.html:148
 #: templates/partials/footer.html:12 templates/partials/navbar.html:15
 msgid "Команды"
 msgstr "Teams"
@@ -1484,7 +1484,7 @@ msgstr ""
 "or a name to be removed."
 
 #: apps/core/views.py:254 apps/core/views.py:261 apps/core/views.py:307
-#: apps/photos/views.py:1112 templates/core/home.html:156
+#: apps/photos/views.py:1112 templates/core/home.html:157
 #: templates/core/year_list.html:11 templates/partials/footer.html:14
 #: templates/partials/navbar.html:21
 msgid "Годы"
@@ -3803,7 +3803,7 @@ msgstr ""
 "write about it. Help with moderation: you can check drafts and answer error "
 "reports from a phone."
 
-#: templates/core/about.html:43 templates/core/home.html:166
+#: templates/core/about.html:43 templates/core/home.html:167
 #: templates/partials/navbar.html:30 templates/photos/my_photos.html:162
 msgid "Загрузить фото"
 msgstr "Upload a photo"
@@ -3859,63 +3859,63 @@ msgid "Вид с трибуны старинного бейсбольного с
 msgstr "View from the stands of an old baseball stadium"
 
 #: templates/core/home.html:96
-msgid ""
-"Архив спортивных фотографий: команды, турниры и люди. Бейсбол в России - от "
-"первых команд до ветеранских встреч."
-msgstr ""
-"An archive of sports photos: teams, tournaments and people. Baseball in "
-"Russia - from the first teams to veteran games."
+msgid "Архив спортивных фотографий: команды, турниры и люди."
+msgstr "An archive of sports photos: teams, tournaments and people."
 
-#: templates/core/home.html:101 templates/partials/navbar.html:38
+#: templates/core/home.html:97
+msgid "Бейсбол в России - от первых команд до ветеранских встреч."
+msgstr "Baseball in Russia - from the first teams to veteran games."
+
+#: templates/core/home.html:102 templates/partials/navbar.html:38
 #: templates/search/index.html:24
 msgid "Поиск по архиву"
 msgstr "Search the archive"
 
-#: templates/core/home.html:104 templates/search/index.html:27
+#: templates/core/home.html:105 templates/search/index.html:27
 msgid "Фамилия, команда, турнир"
 msgstr "Last name, team, tournament"
 
-#: templates/core/home.html:107 templates/search/index.html:31
+#: templates/core/home.html:108 templates/search/index.html:31
 msgid "Найти"
 msgstr "Find"
 
-#: templates/core/home.html:115
+#: templates/core/home.html:116
 msgid "команд"
 msgstr "teams"
 
-#: templates/core/home.html:119
+#: templates/core/home.html:120
 msgid "фотографий"
 msgstr "photos"
 
-#: templates/core/home.html:123
+#: templates/core/home.html:124
 msgid "лет в архиве"
 msgstr "years in the archive"
 
-#: templates/core/home.html:149
+#: templates/core/home.html:150
 msgid "Состав по годам, города и история клубов."
 msgstr "Rosters by year, cities and club history."
 
-#: templates/core/home.html:158
+#: templates/core/home.html:159
 msgid "Хронология архива: что происходило в каждом году."
 msgstr "Archive timeline: what happened in each year."
 
-#: templates/core/home.html:168
+#: templates/core/home.html:169
 msgid "Оцифруйте снимок из бумажного альбома — архив пополнится."
 msgstr "Digitize a photo from a paper album and the archive will grow."
 
-#: templates/core/home.html:178
+#: templates/core/home.html:179
 msgid "Последние фотографии"
 msgstr "Latest photos"
 
-#: templates/core/home.html:185
+#: templates/core/home.html:186
 msgid "Архив пока пуст"
 msgstr "The archive is empty for now"
 
-#: templates/core/home.html:187
+#: templates/core/home.html:188
 msgid "Фотографии появятся здесь, когда их добавят и опубликуют."
 msgstr "Photos will appear here once they are added and published."
 
-#: templates/core/home.html:201
+#: templates/core/home.html:202
 msgid "Вы недавно смотрели"
 msgstr "You have viewed recently"
 

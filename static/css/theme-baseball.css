@@ -328,12 +328,7 @@ html[data-bs-theme="dark"].theme-baseball .stitch-divider {
  */
 
 .theme-baseball .home-stage {
-    position: relative;
-    overflow: hidden;
-    padding: 0 1.25rem 1.25rem;
-    border-radius: calc(var(--sm-radius) + 4px);
     background-color: #171a12;
-    color: #fffdf8;
 }
 
 /* Позиционирование фона общее и живёт в sportmemo.css: механика сцены
@@ -381,25 +376,16 @@ html[data-bs-theme="dark"].theme-baseball .home-stage__media::after {
     );
 }
 
-.theme-baseball .home-hero {
-    padding: 2.25rem 0 1.5rem;
-}
-
+/* Геометрия hero и плиток общая и живёт в sportmemo.css: отступы одни
+ * на обе темы, иначе переключение оформления двигало бы содержимое.
+ * Бейсбол задаёт только цвет и тень заголовка. */
 .theme-baseball .home-hero__title {
-    margin-bottom: 0.375rem;
     color: #fffdf8;
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
 .theme-baseball .home-hero__lead {
-    margin-bottom: 0.875rem;
     color: rgba(255, 253, 248, 0.92);
-}
-
-/* Плитки стоят на фото, а не на странице: отступ снизу держит сцена,
- * иначе между последней плиткой и краем карточки была бы пустая полоса. */
-.theme-baseball .home-stage .entry-tiles {
-    margin: 0.75rem 0 0.25rem;
 }
 
 /* Сцена — тёмная карточка: без отступа заголовок «Последние фотографии»
@@ -412,75 +398,22 @@ html[data-bs-theme="dark"].theme-baseball .home-stage__media::after {
  * это общая механика, а тема задаёт только переменные --sm-board-*. */
 
 /* На телефоне сцена и плитки ужимаются, чтобы плитки Teams и Years
-   не уходили за первый экран. */
+   не уходили за первый экран. Отступы общие — sportmemo.css; здесь
+   остаётся только кадр. */
 @media (max-width: 575.98px) {
-    .theme-baseball .home-stage {
-        padding: 0 0.875rem 1rem;
-    }
-
     /* На узком кадре центр оставляет только газон: здание стоит слева,
        а кадр режется по ширине сильнее, чем по высоте. */
     .theme-baseball .home-stage__photo img {
         object-position: 28% 55%;
     }
 
-    .theme-baseball .home-hero {
-        padding: 1.5rem 0 1rem;
-    }
-
-    .theme-baseball .home-hero__title {
-        margin-bottom: 0.25rem;
-    }
-
-    .theme-baseball .home-hero__lead {
-        margin-bottom: 0.75rem;
-    }
-
-    .theme-baseball .home-stage .entry-tiles {
-        margin-top: 0.5rem;
-    }
-
     .theme-baseball .stitch-divider {
         margin: 0.375rem 0;
     }
-
-    .theme-baseball .entry-tile {
-        padding: 1.125rem 1.25rem;
-    }
 }
 
-/* Перелистывание. Класс `archive-stats--armed` ставит scoreboard.js
- * до появления блока во вьюпорте, `--rolled` запускает анимацию.
- * Без скрипта и при reduced motion классов нет, и цифры видны сразу:
- * скрывать данные без уверенности, что их покажут, нельзя. */
-.theme-baseball .archive-stats--armed .archive-stats__value {
-    opacity: 0;
-    transform: translateY(-0.5em);
-}
-
-.theme-baseball .archive-stats--rolled .archive-stats__value {
-    animation: scoreboard-roll 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.theme-baseball .archive-stats--rolled .archive-stats__item:nth-child(2) .archive-stats__value {
-    animation-delay: 0.1s;
-}
-
-.theme-baseball .archive-stats--rolled .archive-stats__item:nth-child(3) .archive-stats__value {
-    animation-delay: 0.2s;
-}
-
-@keyframes scoreboard-roll {
-    from {
-        opacity: 0;
-        transform: translateY(-0.6em);
-    }
-
-    to {
-        opacity: 1;
-        transform: none;
-    }
-}
+/* Перелистывание цифр живёт в sportmemo.css: анимация общая для обеих
+ * тем, табло есть и в сепии. */
 
 /* --- Страница человека как коллекционная карточка ---
  *
@@ -560,16 +493,5 @@ html[data-bs-theme="dark"].theme-baseball .home-stage__media::after {
         background: none;
         box-shadow: none;
         color: #000;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .theme-baseball .archive-stats--armed .archive-stats__value {
-        opacity: 1;
-        transform: none;
-    }
-
-    .theme-baseball .archive-stats--rolled .archive-stats__value {
-        animation: none;
     }
 }
