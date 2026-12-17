@@ -12,12 +12,15 @@ from django.urls import reverse
 from apps.catalog.models import Role, TeamMembership
 from apps.catalog.person_teams import (
     MAX_PERSON_MEMBERSHIPS,
+    POSITION_CHOICES,
+    POSITION_OTHER,
     add_membership,
     can_add_membership,
     can_remove_membership,
     membership_role_from_photo_role,
     photo_team_choices,
     remove_membership,
+    update_membership,
 )
 from apps.core.models import Status
 from apps.photos.models import PhotoPersonRole
@@ -96,6 +99,144 @@ class TestAddMembership:
         membership = add_membership(person, TeamFactory(), user=user)
 
         assert membership.created_by == user
+
+    def test_position_is_saved(self):
+        person = PersonFactory()
+
+        membership = add_membership(
+            person, TeamFactory(), year_from=1994, position="питчер"
+        )
+
+        membership.refresh_from_db()
+        assert membership.position == "питчер"
+
+    def test_position_defaults_to_empty(self):
+        person = PersonFactory()
+
+        membership = add_membership(person, TeamFactory(), year_from=1994)
+
+        assert membership.position == ""
+
+
+class TestPositionChoices:
+    def test_other_option_is_present(self):
+        values = [value for value, _label in POSITION_CHOICES]
+        assert POSITION_OTHER in values
+
+    def test_values_are_unique(self):
+        values = [value for value, _label in POSITION_CHOICES]
+        assert len(values) == len(set(values))
+
+    def test_every_choice_has_a_label(self):
+        for _value, label in POSITION_CHOICES:
+            assert str(label).strip()
+
+
+class TestUpdateMembership:
+    def test_changes_team_years_role_and_position(self):
+        person = PersonFactory()
+        membership = TeamMembershipFactory(person=person, year_from=1994)
+        team = TeamFactory()
+
+        result = update_membership(
+            person,
+            membership,
+            team=team,
+            year_from=1998,
+            year_to=2000,
+            role=Role.COACH,
+            position="кэтчер",
+        )
+
+        assert result is True
+        membership.refresh_from_db()
+        assert membership.team == team
+        assert membership.year_from == 1998
+        assert membership.year_to == 2000
+        assert membership.role == Role.COACH
+        assert membership.position == "кэтчер"
+
+    def test_keeps_number_and_note(self):
+        person = PersonFactory()
+        membership = TeamMembershipFactory(person=person, number="17", note="капитан")
+
+        update_membership(
+            person,
+            membership,
+            team=TeamFactory(),
+            year_from=1994,
+            year_to=1995,
+            role=Role.PLAYER,
+            position="",
+        )
+
+        membership.refresh_from_db()
+        assert membership.number == "17"
+        assert membership.note == "капитан"
+
+    def test_foreign_membership_is_not_changed(self):
+        person = PersonFactory()
+        membership = TeamMembershipFactory()
+        old_team = membership.team
+
+        result = update_membership(
+            person,
+            membership,
+            team=TeamFactory(),
+            year_from=1994,
+            year_to=1994,
+            role=Role.PLAYER,
+            position="",
+        )
+
+        assert result is False
+        membership.refresh_from_db()
+        assert membership.team == old_team
+
+    def test_duplicate_is_rejected(self):
+        person = PersonFactory()
+        team = TeamFactory()
+        TeamMembershipFactory(
+            person=person, team=team, year_from=1994, role=Role.PLAYER
+        )
+        membership = TeamMembershipFactory(
+            person=person, team=team, year_from=1995, role=Role.PLAYER
+        )
+
+        result = update_membership(
+            person,
+            membership,
+            team=team,
+            year_from=1994,
+            year_to=1994,
+            role=Role.PLAYER,
+            position="",
+        )
+
+        assert result is False
+        membership.refresh_from_db()
+        assert membership.year_from == 1995
+
+    def test_same_row_is_not_its_own_duplicate(self):
+        person = PersonFactory()
+        team = TeamFactory()
+        membership = TeamMembershipFactory(
+            person=person, team=team, year_from=1994, role=Role.PLAYER
+        )
+
+        result = update_membership(
+            person,
+            membership,
+            team=team,
+            year_from=1994,
+            year_to=1994,
+            role=Role.PLAYER,
+            position="питчер",
+        )
+
+        assert result is True
+        membership.refresh_from_db()
+        assert membership.position == "питчер"
 
 
 class TestPhotoRole:

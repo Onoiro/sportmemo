@@ -36,6 +36,28 @@ PHOTO_ROLE_TO_MEMBERSHIP_ROLE = {
     PhotoPersonRole.COACH: Role.COACH,
 }
 
+# Значение позиции «другое»: сама позиция при этом вводится текстом.
+POSITION_OTHER = "other"
+
+# Список амплуа для формы и подсказок. Бейсбольная специфика остаётся
+# текстом в `TeamMembership.position` (инвариант № 2): колонки под неё
+# нет, и значения хранятся так, как их видит человек. Последний пункт —
+# «другое» с текстовым полем рядом: позиций в бейсболе больше, чем
+# в списке, и запрещать свободный текст нельзя.
+POSITION_CHOICES = (
+    ("питчер", _("питчер")),
+    ("кэтчер", _("кэтчер")),
+    ("игрок первой базы", _("игрок первой базы")),
+    ("игрок второй базы", _("игрок второй базы")),
+    ("игрок третьей базы", _("игрок третьей базы")),
+    ("шортстоп", _("шортстоп")),
+    ("левый аутфилдер", _("левый аутфилдер")),
+    ("центральный аутфилдер", _("центральный аутфилдер")),
+    ("правый аутфилдер", _("правый аутфилдер")),
+    ("дизайн-хиттер", _("дизайн-хиттер")),
+    (POSITION_OTHER, _("другое")),
+)
+
 
 def membership_role_from_photo_role(role):
     """Роль отметки на фото в роль команды, или `None`.
@@ -303,7 +325,14 @@ def membership_limit_reached(person) -> bool:
 
 
 def add_membership(
-    person, team, *, year_from=None, year_to=None, role=Role.PLAYER, user=None
+    person,
+    team,
+    *,
+    year_from=None,
+    year_to=None,
+    role=Role.PLAYER,
+    position="",
+    user=None,
 ):
     """Добавить членство; `None` — такое уже есть или предел исчерпан.
 
@@ -329,12 +358,59 @@ def add_membership(
             year_from=year_from,
             year_to=year_to,
             role=role,
+            position=position or "",
             created_by=author,
         )
     except IntegrityError:
         # Два одновременных клика: `UniqueConstraint` поймал второй,
         # и это не ошибка человека.
         return None
+
+
+def update_membership(
+    person, membership, *, team, year_from, year_to, role, position
+) -> bool:
+    """Изменить членство; `False` — чужая строка, дубль или сбой базы.
+
+    Строка проверяется по человеку: номер угадывается по порядку, и
+    чужое членство менять нельзя. `number` и `note` не входят в правку
+    и остаются прежними — их ведёт админка. Дубль (та же команда, роль
+    и год) не создаётся и не перезаписывает соседнюю строку.
+    """
+    if team is None or membership.person_id != person.pk:
+        return False
+    duplicate = (
+        person.memberships.filter(team=team, role=role, year_from=year_from)
+        .exclude(pk=membership.pk)
+        .exists()
+    )
+    if duplicate:
+        return False
+    previous = (
+        membership.team_id,
+        membership.year_from,
+        membership.year_to,
+        membership.role,
+        membership.position,
+    )
+    membership.team = team
+    membership.year_from = year_from
+    membership.year_to = year_to
+    membership.role = role
+    membership.position = position or ""
+    try:
+        membership.save()
+    except IntegrityError:
+        # Гонка двух правок: `UniqueConstraint` поймал вторую.
+        (
+            membership.team_id,
+            membership.year_from,
+            membership.year_to,
+            membership.role,
+            membership.position,
+        ) = previous
+        return False
+    return True
 
 
 def remove_membership(person, membership) -> bool:
