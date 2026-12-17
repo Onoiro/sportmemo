@@ -15,6 +15,14 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.models import Person, PersonName, Role
+from apps.catalog.person_names import (
+    MAX_PERSON_NAMES,
+    add_person_names,
+    can_remove_name,
+    new_name_values,
+    remove_person_name,
+    split_other_names,
+)
 from apps.catalog.person_rules import contribute_fields
 from apps.catalog.person_teams import (
     MAX_PERSON_MEMBERSHIPS,
@@ -258,6 +266,75 @@ class PersonNameForm(BootstrapFormMixin, forms.ModelForm):
         if commit:
             name.save()
         return name
+
+
+class PersonNamesForm(BootstrapFormMixin, forms.Form):
+    """Другие имена одним полем: новые добавляются, старые снимаются.
+
+    Не `ModelForm`: одно поле «через запятую» не совпадает с моделью,
+    а существующие варианты с их видом и примечанием не перетираются.
+    Чекбоксы снятия строятся только по вариантам этого человека и только
+    при праве на снятие — подделанный POST с чужим pk поля не найдёт.
+
+    Предел считается по общему числу вариантов: существующие плюс новые
+    не больше `MAX_PERSON_NAMES`, и сообщение стоит у поля, а не у формы.
+    """
+
+    other_names = forms.CharField(
+        label=_("Другие имена или прозвища через запятую"),
+        required=False,
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+        help_text=_("Несколько имён разделяйте запятой. Повторы не создаются."),
+    )
+
+    has_changes = False
+
+    def __init__(self, *args, person, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.person = person
+        self.user = user
+        self.can_remove = can_remove_name(user, person)
+        self.existing = list(person.names.all())
+        if self.can_remove:
+            for name in self.existing:
+                # Имя поля по pk: шаблон печатает чекбоксы циклом и
+                # не решает, какое право у человека.
+                self.fields[self.remove_field_name(name.pk)] = forms.BooleanField(
+                    label=name.value, required=False
+                )
+
+    @staticmethod
+    def remove_field_name(pk) -> str:
+        return f"remove_{pk}"
+
+    def clean_other_names(self):
+        value = self.cleaned_data.get("other_names") or ""
+        values = split_other_names(value)
+        new_values = new_name_values(self.person, values)
+        if len(self.existing) + len(new_values) > MAX_PERSON_NAMES:
+            raise forms.ValidationError(
+                _("У человека может быть не больше %(limit)s вариантов имени.")
+                % {"limit": MAX_PERSON_NAMES}
+            )
+        self._name_values = values
+        return value
+
+    def save(self):
+        """Добавить новые и снять отмеченные; вернуть созданные варианты.
+
+        Снятие проверяет право ещё раз: форма могла быть создана давно,
+        а право зависит от статуса человека и доверия.
+        """
+        created = add_person_names(self.person, getattr(self, "_name_values", []))
+        removed = 0
+        if can_remove_name(self.user, self.person):
+            for name in self.existing:
+                field_name = self.remove_field_name(name.pk)
+                if self.cleaned_data.get(field_name):
+                    if remove_person_name(self.person, name):
+                        removed += 1
+        self.has_changes = bool(created or removed)
+        return created
 
 
 class PersonMembershipForm(BootstrapFormMixin, forms.Form):
