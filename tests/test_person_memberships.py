@@ -143,8 +143,13 @@ class TestCanAddMembership:
         person = published_person(created_by=author)
         assert can_add_membership(author, person, published_team())
 
-    def test_trusted_is_not_privileged_without_photo(self):
+    def test_trusted_adds_any_team_on_published(self):
         person = published_person()
+        trusted = UserFactory(is_trusted=True)
+        assert can_add_membership(trusted, person, published_team())
+
+    def test_trusted_cannot_add_team_to_draft(self):
+        person = PersonFactory()
         trusted = UserFactory(is_trusted=True)
         assert not can_add_membership(trusted, person, published_team())
 

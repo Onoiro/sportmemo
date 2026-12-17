@@ -283,16 +283,14 @@ def can_remove_membership(user, person, membership) -> bool:
     """Может ли пользователь снять членство.
 
     Ошибочную команду исправляет тот, кто её добавил: он знал, что делал.
-    Автор карточки, модератор и доверенный — как при правке, а доверенный
-    только на опубликованном человеке, как и у отметки на фото.
+    Автор карточки, модератор, владелец и доверенный на опубликованном —
+    через `can_edit_person`.
     """
     if user is None or not user.is_authenticated:
         return False
     if can_edit_person(user, person):
         return True
-    if membership.created_by_id == user.pk:
-        return True
-    return user.is_trusted and person.is_published
+    return membership.created_by_id == user.pk
 
 
 def membership_limit_reached(person) -> bool:

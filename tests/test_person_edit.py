@@ -21,8 +21,11 @@ from apps.catalog.person_rules import (
     can_edit_person,
     can_set_avatar,
     contribute_fields,
+    filled_items,
+    get_contributable_person_or_404,
     get_editable_person_or_404,
     is_person_incomplete,
+    is_person_owner,
     person_missing_items,
 )
 from apps.comments.models import Comment
@@ -58,6 +61,35 @@ def full_person(**overrides):
     return PersonFactory(**data)
 
 
+def make_owner(person):
+    """Пользователь, связанный с человеком связью «это я»."""
+    owner = UserFactory()
+    owner.person = person
+    owner.save(update_fields=["person"])
+    return owner
+
+
+class TestIsPersonOwner:
+    def test_anonymous_is_not_owner(self):
+        person = full_person()
+        assert not is_person_owner(None, person)
+
+    def test_user_without_person_is_not_owner(self):
+        person = full_person()
+        assert not is_person_owner(UserFactory(), person)
+
+    def test_linked_user_is_owner(self):
+        person = full_person()
+        owner = make_owner(person)
+        assert is_person_owner(owner, person)
+
+    def test_owner_of_other_person_is_not_owner(self):
+        person = full_person()
+        other = full_person()
+        owner = make_owner(other)
+        assert not is_person_owner(owner, person)
+
+
 class TestCanEditPerson:
     def test_anonymous_cannot_edit(self):
         person = full_person()
@@ -75,6 +107,28 @@ class TestCanEditPerson:
     def test_moderator_can_edit_any_person(self):
         person = full_person()
         assert can_edit_person(ModeratorFactory(), person)
+
+    def test_owner_can_edit_draft_and_published(self):
+        draft = full_person()
+        published = full_person(status=Status.PUBLISHED)
+        assert can_edit_person(make_owner(draft), draft)
+        assert can_edit_person(make_owner(published), published)
+
+    def test_owner_cannot_edit_other_person(self):
+        own = full_person()
+        other = full_person(status=Status.PUBLISHED)
+        assert not can_edit_person(make_owner(own), other)
+
+    def test_trusted_can_edit_only_published(self):
+        trusted = UserFactory(is_trusted=True)
+        assert not can_edit_person(trusted, full_person())
+        assert can_edit_person(trusted, full_person(status=Status.PUBLISHED))
+
+    def test_owner_is_not_moderator(self):
+        person = full_person()
+        owner = make_owner(person)
+        assert not can_change_visibility(owner, person)
+        assert not can_edit_person(owner, full_person(status=Status.PUBLISHED))
 
 
 class TestCanContributePerson:
@@ -96,6 +150,10 @@ class TestCanContributePerson:
         assert can_contribute_person(author, person)
         assert can_contribute_person(ModeratorFactory(), person)
 
+    def test_owner_contributes_own_draft(self):
+        person = full_person()
+        assert can_contribute_person(make_owner(person), person)
+
 
 class TestCanChangeVisibility:
     def test_only_moderator_changes_visibility(self):
@@ -103,6 +161,7 @@ class TestCanChangeVisibility:
         person = full_person(created_by=author)
         assert not can_change_visibility(author, person)
         assert not can_change_visibility(UserFactory(is_trusted=True), person)
+        assert not can_change_visibility(make_owner(person), person)
         assert can_change_visibility(ModeratorFactory(), person)
 
 
@@ -119,6 +178,10 @@ class TestCanSetAvatar:
         published = full_person(status=Status.PUBLISHED)
         assert not can_set_avatar(trusted, draft)
         assert can_set_avatar(trusted, published)
+
+    def test_owner_can_set_avatar(self):
+        person = full_person()
+        assert can_set_avatar(make_owner(person), person)
 
     def test_stranger_cannot_set_avatar(self):
         person = full_person(status=Status.PUBLISHED)
@@ -212,12 +275,55 @@ class TestContributeFields:
         assert contribute_fields(person) == []
 
 
+class TestFilledItems:
+    def test_filled_fields_are_listed_with_labels(self):
+        person = full_person(last_name="Петров", birth_year=1971)
+        items = filled_items(person)
+        assert [(item.key, item.label, item.value) for item in items] == [
+            ("last_name", "Фамилия", "Петров"),
+            ("birth_year", "Год рождения", "1971"),
+        ]
+
+    def test_empty_person_has_no_filled_items(self):
+        assert filled_items(full_person()) == []
+
+    def test_first_name_only_hides_private_fields(self):
+        person = full_person(
+            last_name="Петров",
+            middle_name="Петрович",
+            birth_year=1971,
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+        )
+        assert filled_items(person) == []
+
+    def test_hidden_name_hides_private_fields(self):
+        person = full_person(
+            last_name="Петров", birth_year=1971, name_visibility=NameVisibility.HIDDEN
+        )
+        assert filled_items(person) == []
+
+
 class TestGetEditablePersonOr404:
     def test_author_gets_person(self):
         author = UserFactory()
         person = full_person(created_by=author)
         found = get_editable_person_or_404(make_request(author), person.slug)
         assert found.pk == person.pk
+
+    def test_owner_gets_person(self):
+        person = full_person()
+        owner = make_owner(person)
+        found = get_editable_person_or_404(make_request(owner), person.slug)
+        assert found.pk == person.pk
+
+    def test_trusted_gets_only_published(self):
+        trusted = UserFactory(is_trusted=True)
+        draft = full_person()
+        published = full_person(status=Status.PUBLISHED)
+        with pytest.raises(Http404):
+            get_editable_person_or_404(make_request(trusted), draft.slug)
+        found = get_editable_person_or_404(make_request(trusted), published.slug)
+        assert found.pk == published.pk
 
     def test_stranger_gets_404(self):
         person = full_person(status=Status.PUBLISHED)
@@ -233,6 +339,39 @@ class TestGetEditablePersonOr404:
     def test_missing_slug_is_404(self):
         with pytest.raises(Http404):
             get_editable_person_or_404(make_request(UserFactory()), "no-such-person")
+
+
+class TestGetContributablePersonOr404:
+    def test_owner_gets_own_draft(self):
+        person = full_person()
+        owner = make_owner(person)
+        found = get_contributable_person_or_404(make_request(owner), person.slug)
+        assert found.pk == person.pk
+
+    def test_trusted_does_not_open_draft(self):
+        trusted = UserFactory(is_trusted=True)
+        person = full_person()
+        with pytest.raises(Http404):
+            get_contributable_person_or_404(make_request(trusted), person.slug)
+
+    def test_stranger_gets_published_person(self):
+        person = full_person(status=Status.PUBLISHED)
+        found = get_contributable_person_or_404(
+            make_request(UserFactory()), person.slug
+        )
+        assert found.pk == person.pk
+
+    def test_deleted_person_is_404(self):
+        person = full_person(status=Status.PUBLISHED, deleted_at=timezone.now())
+        with pytest.raises(Http404):
+            get_contributable_person_or_404(make_request(UserFactory()), person.slug)
+
+    def test_merged_person_is_404(self):
+        target = full_person(status=Status.PUBLISHED)
+        person = full_person(status=Status.PUBLISHED)
+        person.merge_into(target)
+        with pytest.raises(Http404):
+            get_contributable_person_or_404(make_request(UserFactory()), person.slug)
 
 
 class TestDisplayNameRefresh:

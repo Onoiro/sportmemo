@@ -43,20 +43,57 @@ MISSING_KEYS = tuple(MISSING_LABELS)
 # имён сюда не входят: у них свои блоки, и правило добавления у них своё.
 CONTRIBUTE_FIELD_ORDER = ("last_name", "middle_name", "birth_year")
 
+FILLED_LABELS = {
+    "last_name": _("Фамилия"),
+    "middle_name": _("Отчество"),
+    "birth_year": _("Год рождения"),
+}
+
+
+@dataclass(frozen=True)
+class FilledItem:
+    """Одно уже заполненное сведение: ключ, подпись и значение."""
+
+    key: str
+    label: str
+    value: str
+
+
+def is_person_owner(user, person) -> bool:
+    """Владелец ли пользователь карточки человека.
+
+    Связь «это я» — `User.person`, отдельная от роли модератора и
+    доверия: владелец правит свою карточку, но не видит чужого
+    черновика и не открывает фамилию несовершеннолетнего.
+    """
+    if user is None or not user.is_authenticated:
+        return False
+    if person is None:
+        return False
+    return user.person_id == person.pk
+
 
 def can_edit_person(user, person) -> bool:
     """Может ли пользователь править сведения о человеке.
 
-    Правит автор (`created_by`) и модератор. `Person` не привязан к виду
-    спорта, поэтому `can_moderate()` отвечает «можно» любому модератору —
-    инвариант № 1. Правило одно с правкой команды и события: своя копия
-    здесь разошлась бы с `can_edit` при первом изменении.
+    Правит автор (`created_by`), модератор и владелец карточки. Доверенный
+    правит только опубликованного человека: на чужом черновике его нет
+    в публичной выдаче, и представление отдаёт 404, а не 403.
+    `Person` не привязан к виду спорта, поэтому `can_moderate()` отвечает
+    «можно» любому модератору — инвариант № 1. Правило одно с правкой
+    команды и события: своя копия здесь разошлась бы с `can_edit`.
     """
+    if user is None or not user.is_authenticated:
+        return False
+    if is_person_owner(user, person):
+        return True
     # Импорт внутри функции: `catalog.views` сам импортирует этот модуль,
     # и импорт на уровне модуля дал бы цикл.
     from apps.catalog.views import can_edit
 
-    return can_edit(user, person)
+    if can_edit(user, person):
+        return True
+    return bool(user.is_trusted) and person.is_published
 
 
 def can_contribute_person(user, person) -> bool:
@@ -64,8 +101,8 @@ def can_contribute_person(user, person) -> bool:
 
     Опубликованного человека дополняет любой вошедший: знание «это Петров,
     1971 год» чаще есть у другого человека, а не у заведшего карточку.
-    Черновик — только автор и модератор, как и правка: посторонним
-    представление отдаёт 404.
+    Черновик — только автор, модератор и владелец, как и правка:
+    посторонним представление отдаёт 404.
 
     Объект для проверки берётся из `Person.public`: удалённого и слитого
     человека не дополняет никто. Заполненное поле вкладчик не меняет —
@@ -92,15 +129,11 @@ def can_change_visibility(user, person) -> bool:
 def can_set_avatar(user, person) -> bool:
     """Может ли пользователь поставить главное фото человеку.
 
-    Автор и модератор — как при правке. Доверенный — только на
-    опубликованном человеке: на чужом черновике его нет в публичной выдаче,
-    и представление отдаёт 404, а не 403.
+    Автор, модератор и владелец — как при правке. Доверенный — только на
+    опубликованном человеке: это правило уже в `can_edit_person`, и своя
+    копия здесь разошлась бы с ним при изменении.
     """
-    if can_edit_person(user, person):
-        return True
-    return bool(user and user.is_authenticated and user.is_trusted) and (
-        person.is_published
-    )
+    return can_edit_person(user, person)
 
 
 def person_missing_items(person) -> list[MissingItem]:
@@ -149,6 +182,27 @@ def contribute_fields(person) -> list[str]:
         "birth_year": person.birth_year,
     }
     return [key for key in CONTRIBUTE_FIELD_ORDER if values[key] in (None, "")]
+
+
+def filled_items(person) -> list[FilledItem]:
+    """Что уже указано в карточке — для блока «Уже указано».
+
+    Вкладчик видит заполненное сведениями, а не полями формы: изменить
+    их он не вправе. При «только имя» список пуст — фамилия, отчество
+    и год рождения участвуют в правиле видимости (инвариант № 8).
+    """
+    if not person.is_full_name_public:
+        return []
+    values = {
+        "last_name": person.last_name,
+        "middle_name": person.middle_name,
+        "birth_year": (str(person.birth_year) if person.birth_year is not None else ""),
+    }
+    return [
+        FilledItem(key, FILLED_LABELS[key], values[key])
+        for key in CONTRIBUTE_FIELD_ORDER
+        if values[key]
+    ]
 
 
 def get_editable_person_or_404(request, slug) -> Person:

@@ -700,15 +700,25 @@ class TestPersonActions:
         assert reverse("catalog:person_contribute", args=[person.slug]) in html
         assert reverse("catalog:person_update", args=[person.slug]) not in html
 
-    def test_trusted_stranger_does_not_get_full_edit(
-        self, client, person, trusted_user
-    ):
-        """Доверие даёт узкие действия, а не чужую форму метаданных."""
+    def test_trusted_sees_full_edit_on_published(self, client, person, trusted_user):
+        """Доверенный правит опубликованную карточку полностью."""
         client.force_login(trusted_user)
 
         html = client.get(person.get_absolute_url()).content.decode()
 
-        assert reverse("catalog:person_update", args=[person.slug]) not in html
+        assert reverse("catalog:person_update", args=[person.slug]) in html
+
+    def test_trusted_does_not_see_edit_on_draft(
+        self, client, draft_person, trusted_user
+    ):
+        """Чужой черновик доверенному не открывается."""
+        client.force_login(trusted_user)
+
+        response = client.get(
+            reverse("catalog:person_update", args=[draft_person.slug])
+        )
+
+        assert response.status_code == 404
 
     def test_missing_block_lists_empty_fields(self, client, person):
         html = client.get(person.get_absolute_url()).content.decode()
