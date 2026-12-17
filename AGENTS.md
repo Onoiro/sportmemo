@@ -253,8 +253,16 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.54.1; development branch `master`; 2582 tests pass on 3.12
-  and 3.13 (`make test`); linter clean (`make lint`). Version 0.54.1 brings the
+- Version: 0.54.3; development branch `master`; 2592 tests pass on 3.12
+  and 3.13 (`make test`); linter clean (`make lint`). Since 2026-12-14 the
+  person card is being reworked: see
+  [`plans/person-card-unified.md`](.koda/plans/person-card-unified.md).
+  Decisions: one edit page with one Save button instead of `/edit/` and
+  `/contribute/`, a public "Career" block from memberships and photo data,
+  a position in the career row, one field for name variants, the card owner
+  (`is_person_owner`) and the "It is me" claim (P2-7b). The
+  `feature/person-card-polish` branch is merged into `master` (0.54.3) but
+  is not deployed until the single form is ready. Version 0.54.1 brings the
   home stage to the sepia theme as well: an old photo of a view from the stands
   lies behind the hero, the search, the scoreboard and the tiles, the same way
   the stadium photo does in baseball. The stage mechanics are now shared by both
