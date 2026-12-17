@@ -367,18 +367,19 @@ class TestPersonMemberships:
 
         assert expected in html
 
-    def test_no_team_section_when_empty(self, client, person):
+    def test_no_career_section_when_empty(self, client, person):
         html = client.get(person.get_absolute_url()).content.decode()
 
-        assert "Команды и роли" not in html
+        assert "Карьера" not in html
 
 
-class TestPersonPhotoTeams:
-    """Блок «По снимкам архива» внутри биографии.
+class TestPersonCareer:
+    """Блок «Карьера»: членства и факты со снимков в одной строке команды.
 
     Снимок уже рассказывает «СКВ, 2010», и факт не должен теряться, пока
-    команду не подтвердили членством. Собирается в представлении, а не
-    пишется в `bio`: производное пересчитывается после каждого нового фото.
+    команду не подтвердили членством. В `bio` это не пишется: свободное
+    слово принадлежит человеку, а производное пересчитывается после каждого
+    нового фото.
     """
 
     def test_photo_team_and_year_are_shown(self, client, person, baseball, user):
@@ -388,19 +389,20 @@ class TestPersonPhotoTeams:
 
         html = client.get(person.get_absolute_url()).content.decode()
 
-        assert "По снимкам архива" in html
+        assert "Карьера" in html
+        assert "По снимкам архива" not in html
         assert "СКВ" in html
         assert "2010" in html
 
-    def test_block_is_shown_without_memberships(self, client, person, baseball, user):
+    def test_career_is_shown_without_memberships(self, client, person, baseball, user):
         team = make_team(baseball, user, "СКВ")
         photo = PhotoFactory(team=team, year=2010)
         PhotoPersonFactory(photo=photo, person=person)
 
         html = client.get(person.get_absolute_url()).content.decode()
 
-        assert "Биография" in html
-        assert "Команды и роли" not in html
+        assert "Карьера" in html
+        assert "Биография" not in html
 
     def test_role_is_shown_except_player(self, client, person, baseball, user):
         team = make_team(baseball, user, "СКВ")
@@ -432,20 +434,117 @@ class TestPersonPhotoTeams:
         assert team.get_absolute_url() not in html
 
     def test_confirmed_team_is_not_repeated(self, client, person, baseball, user):
-        """Команда из членств живёт в своём блоке, а не дублируется здесь."""
+        """Команда из членства и снимков показывается один раз."""
         team = make_team(baseball, user, "СКВ")
         TeamMembership.objects.create(team=team, person=person, year_from=2009)
         photo = PhotoFactory(team=team, year=2010)
         PhotoPersonFactory(photo=photo, person=person)
 
+        response = client.get(person.get_absolute_url())
+        html = response.content.decode()
+
+        entries = response.context["career_entries"]
+        assert len(entries) == 1
+        assert entries[0].team == team
+        assert "По снимкам архива" not in html
+        assert html.count(">СКВ</a>") + html.count(">СКВ</span>") == 1
+
+    def test_confirmed_team_keeps_photo_years(self, client, person, baseball, user):
+        """Снимок вне диапазона членства показывается отдельно."""
+        team = make_team(baseball, user, "СКВ")
+        TeamMembership.objects.create(
+            team=team, person=person, year_from=2009, year_to=2010
+        )
+        for year in (2010, 2015):
+            photo = PhotoFactory(team=team, year=year)
+            PhotoPersonFactory(photo=photo, person=person)
+
+        response = client.get(person.get_absolute_url())
+        html = response.content.decode()
+
+        entry = response.context["career_entries"][0]
+        assert entry.photo_years_label == "2015"
+        assert "2009 — 2010" in html
+        assert "2015" in html
+        assert "2009 — 2015" not in html
+
+    def test_confirmed_team_keeps_photo_roles(self, client, person, baseball, user):
+        """Роль со снимка не теряется, если команда уже в членстве."""
+        team = make_team(baseball, user, "СКВ")
+        TeamMembership.objects.create(
+            team=team, person=person, year_from=2009, year_to=2010
+        )
+        photo = PhotoFactory(team=team, year=2010)
+        PhotoPersonFactory(photo=photo, person=person, role="coach")
+
+        response = client.get(person.get_absolute_url())
+        entry = response.context["career_entries"][0]
+
+        assert entry.photo_roles_label == "тренер"
+        assert "тренер" in response.content.decode()
+
+    @pytest.mark.parametrize(
+        "years,expected",
+        [
+            ([2010], "2010"),
+            ([2009, 2010], "2009 — 2010"),
+            ([2009, 2015], "2009, 2015"),
+            ([2009, 2010, 2015], "2009 — 2010, 2015"),
+        ],
+    )
+    def test_photo_years_are_merged(
+        self, client, person, baseball, user, years, expected
+    ):
+        team = make_team(baseball, user, "СКВ")
+        for year in years:
+            photo = PhotoFactory(team=team, year=year)
+            PhotoPersonFactory(photo=photo, person=person)
+
+        response = client.get(person.get_absolute_url())
+        entry = response.context["career_entries"][0]
+
+        assert entry.photo_years_label == expected
+        assert expected in response.content.decode()
+
+    def test_no_career_without_photos(self, client, person):
         html = client.get(person.get_absolute_url()).content.decode()
 
-        assert "По снимкам архива" not in html
+        assert "Карьера" not in html
 
-    def test_no_block_without_photos(self, client, person):
-        html = client.get(person.get_absolute_url()).content.decode()
 
-        assert "По снимкам архива" not in html
+class TestPersonPositions:
+    """Позиции в шапке — уникальные непустые значения из членств."""
+
+    def test_unique_positions_are_shown(self, client, person, baseball, user):
+        team = make_team(baseball, user, "Соколы")
+        other = make_team(baseball, user, "Динамо")
+        TeamMembership.objects.create(
+            team=team, person=person, year_from=2000, position="питчер"
+        )
+        TeamMembership.objects.create(
+            team=team,
+            person=person,
+            year_from=2001,
+            role="coach",
+            position="питчер",
+        )
+        TeamMembership.objects.create(
+            team=other, person=person, year_from=2002, position="тренер"
+        )
+        TeamMembership.objects.create(
+            team=other, person=person, year_from=2003, position="  "
+        )
+
+        response = client.get(person.get_absolute_url())
+
+        assert set(response.context["positions"]) == {"питчер", "тренер"}
+        assert len(response.context["positions"]) == 2
+        assert "питчер" in response.content.decode()
+
+    def test_no_positions_without_memberships(self, client, person):
+        response = client.get(person.get_absolute_url())
+
+        assert response.context["positions"] == []
 
 
 class TestPersonBioAndAttributes:
@@ -521,7 +620,7 @@ class TestPersonPageLayout:
 
         for heading in (
             "Биография",
-            "Команды и роли",
+            "Карьера",
             "Фотографии",
             "Также известен как",
             "Дополнительно",

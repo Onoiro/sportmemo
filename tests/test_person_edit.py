@@ -37,6 +37,7 @@ from tests.factories import (
     PhotoFactory,
     PhotoPersonFactory,
     ReportFactory,
+    TeamFactory,
     TeamMembershipFactory,
     UserFactory,
 )
@@ -170,6 +171,27 @@ class TestPersonMissingItems:
         PhotoPersonFactory(person=person, photo=PhotoFactory(status=Status.PUBLISHED))
         assert person_missing_items(person) == []
         assert not is_person_incomplete(person)
+
+    def test_team_on_photo_closes_teams_item(self):
+        """Команда со снимка уже есть в карточке: просить её не надо."""
+        person = full_person(birth_year=1971, last_name="Петров")
+        PersonNameFactory(person=person)
+        photo = PhotoFactory(status=Status.PUBLISHED, team=TeamFactory())
+        PhotoPersonFactory(person=person, photo=photo)
+
+        keys = [item.key for item in person_missing_items(person)]
+
+        assert "teams" not in keys
+
+    def test_draft_photo_does_not_close_teams_item(self):
+        person = full_person(birth_year=1971, last_name="Петров")
+        PersonNameFactory(person=person)
+        photo = PhotoFactory(status=Status.DRAFT, team=TeamFactory())
+        PhotoPersonFactory(person=person, photo=photo)
+
+        keys = [item.key for item in person_missing_items(person)]
+
+        assert "teams" in keys
 
 
 class TestContributeFields:

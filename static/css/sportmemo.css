@@ -1360,6 +1360,12 @@ body.photo-lightbox-open {
     font-size: 1rem;
 }
 
+.person-header__positions {
+    margin: 0.25rem 0 0;
+    color: var(--bs-heading-color);
+    font-size: 0.9375rem;
+}
+
 .name-variants {
     list-style: none;
     margin: 0;

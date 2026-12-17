@@ -83,50 +83,80 @@ def person_photo_teams(person, photo=None):
     return Team.objects.filter(pk__in=ids, deleted_at__isnull=True).order_by("name")
 
 
-@dataclass(frozen=True)
-class PhotoTeamYears:
-    """Команда на снимках человека: годы и роли по подписям архива.
+def years_summary(years) -> str:
+    """Годы одной строкой: подряд идущие — диапазоном, с разрывом — списком.
 
-    Это не членство, а то, что видно на опубликованных фотографиях: блок
-    «По снимкам архива» показывает факт, а подтверждённое членство человек
-    добавляет сам, и тогда команда попадает в состав по годам.
+    «2009, 2010, 2015» превращается в «2009 — 2010, 2015». Правило одно
+    для годов со снимков и для проверки склейки, поэтому живёт здесь,
+    а не в шаблоне.
+    """
+    values = sorted({year for year in years if year is not None})
+    if not values:
+        return str(_("год не указан"))
+    segments = []
+    start = prev = values[0]
+    for year in values[1:]:
+        if year == prev + 1:
+            prev = year
+            continue
+        segments.append((start, prev))
+        start = prev = year
+    segments.append((start, prev))
+    parts = []
+    for start, end in segments:
+        parts.append(str(start) if start == end else f"{start} — {end}")
+    return ", ".join(parts)
+
+
+def _role_sort_key(role):
+    order = {PhotoPersonRole.PLAYER: 0, PhotoPersonRole.COACH: 1}
+    return (order.get(role, 9), role)
+
+
+def roles_summary(roles) -> str:
+    """Роли без «игрока»: он на снимках человека обычен и шумит."""
+    if not roles or set(roles) == {PhotoPersonRole.PLAYER}:
+        return ""
+    labels = dict(PhotoPersonRole.choices)
+    return ", ".join(
+        str(labels.get(role, role)) for role in sorted(roles, key=_role_sort_key)
+    )
+
+
+@dataclass(frozen=True)
+class CareerEntry:
+    """Одна команда в блоке «Карьера»: членства и факты со снимков.
+
+    Членство и снимки описывают одну и ту же команду и показываются
+    в одной строке, а не двумя блоками. Годы снимков, которые уже входят
+    в диапазон членства, не повторяются; год вне диапазона остаётся
+    отдельной подписью и не растягивает членство.
     """
 
     team: Team
-    years: tuple = field(default_factory=tuple)
-    roles: tuple = field(default_factory=tuple)
+    memberships: tuple = field(default_factory=tuple)
+    photo_years: tuple = field(default_factory=tuple)
+    photo_roles: tuple = field(default_factory=tuple)
 
     @property
-    def years_label(self) -> str:
-        """Годы одной строкой: «2010», «2010 — 2015», «год не указан»."""
-        if not self.years:
-            return str(_("год не указан"))
-        if len(self.years) == 1:
-            return str(self.years[0])
-        return f"{self.years[0]} — {self.years[-1]}"
-
-    @property
-    def roles_label(self) -> str:
-        """Роли без «игрока»: он на снимках человека обычен и шумит."""
-        if not self.roles or set(self.roles) == {PhotoPersonRole.PLAYER}:
+    def photo_years_label(self) -> str:
+        """Годы со снимков вне диапазона членства."""
+        if not self.photo_years:
             return ""
-        labels = dict(PhotoPersonRole.choices)
-        return ", ".join(str(labels.get(role, role)) for role in self.roles)
+        return years_summary(self.photo_years)
+
+    @property
+    def photo_roles_label(self) -> str:
+        """Роли со снимков, которых нет в членствах."""
+        return roles_summary(self.photo_roles)
+
+    @property
+    def has_photo_facts(self) -> bool:
+        return bool(self.photo_years_label or self.photo_roles_label)
 
 
-def photo_team_years(person):
-    """Команды, годы и роли, которые подтверждают снимки человека.
-
-    Собирается из публичной выдачи и печатается на странице человека:
-    снимок уже рассказывает «СКВ, 2010», и человеку не нужно вводить это
-    заново, чтобы увидеть факт в карточке. В `bio` это не пишется:
-    свободный текст принадлежит человеку, а производное пересчитывается
-    после каждого нового фото — иначе оно разошлось бы с данными.
-
-    Команда, которая уже есть в членствах, не повторяется: её показывает
-    блок «Команды и роли», а здесь остаётся то, что ещё не подтвердили.
-    """
-    confirmed_ids = set(person.memberships.values_list("team_id", flat=True))
+def _photo_team_data(person):
+    """Команды, годы и роли со всех опубликованных снимков человека."""
     photos = (
         visible_photos()
         .filter(photo_persons__person=person)
@@ -141,32 +171,95 @@ def photo_team_years(person):
     )
     collected = {}
     for photo in photos:
-        teams = []
+        teams = {}
         if photo.team_id:
-            teams.append(photo.team)
-        teams.extend(link.team for link in photo.extra_teams.all())
+            teams[photo.team_id] = photo.team
+        for link in photo.extra_teams.all():
+            teams[link.team_id] = link.team
         roles = {link.role for link in photo.photo_persons.all()}
-        for team in teams:
-            if team.pk in confirmed_ids:
-                continue
+        for team in teams.values():
             entry = collected.setdefault(
                 team.pk, {"team": team, "years": set(), "roles": set()}
             )
             if photo.year:
                 entry["years"].add(photo.year)
             entry["roles"].update(roles)
+    return collected
 
-    order = {PhotoPersonRole.PLAYER: 0, PhotoPersonRole.COACH: 1}
-    return [
-        PhotoTeamYears(
-            team=entry["team"],
-            years=tuple(sorted(entry["years"])),
-            roles=tuple(
-                sorted(entry["roles"], key=lambda role: (order.get(role, 9), role))
-            ),
+
+def _year_covered_by_memberships(year, memberships) -> bool:
+    """Входит ли год в диапазон хотя бы одного членства команды.
+
+    Открытый диапазон («с 2009», «до 1998») считается покрывающим
+    соответствующие годы: членство уже утверждает этот период. Членство
+    без годов не покрывает ничего, и годы снимков остаются отдельно.
+    """
+    for membership in memberships:
+        if membership.year_from and membership.year_to:
+            if membership.year_from <= year <= membership.year_to:
+                return True
+        elif membership.year_from:
+            if year >= membership.year_from:
+                return True
+        elif membership.year_to:
+            if year <= membership.year_to:
+                return True
+    return False
+
+
+def career_entries(person):
+    """Карьера человека: членства и снимки по одной строке на команду.
+
+    Снимок уже рассказывает «СКВ, 2010», и человеку не нужно вводить это
+    заново. В `bio` это не пишется: свободный текст принадлежит человеку,
+    а производное пересчитывается после каждого нового фото.
+
+    Команда из членства не теряет факты со снимков: годы вне диапазона
+    членства и роли, которых нет в членствах, дописываются к той же строке.
+    Дублей нет: команда встречается один раз, а годы внутри диапазона
+    членства не печатаются второй раз.
+    """
+    memberships = list(person.memberships.all())
+    by_team = {}
+    for membership in memberships:
+        group = by_team.setdefault(
+            membership.team_id,
+            {"team": membership.team, "memberships": []},
         )
-        for entry in sorted(collected.values(), key=lambda item: item["team"].name)
-    ]
+        group["memberships"].append(membership)
+
+    photo_data = _photo_team_data(person)
+    team_ids = set(by_team) | set(photo_data)
+    entries = []
+    for team_id in team_ids:
+        group = by_team.get(team_id)
+        facts = photo_data.get(team_id, {"years": set(), "roles": set()})
+        team = group["team"] if group else facts["team"]
+        team_memberships = tuple(group["memberships"]) if group else ()
+        extra_years = tuple(
+            sorted(
+                year
+                for year in facts["years"]
+                if not _year_covered_by_memberships(year, team_memberships)
+            )
+        )
+        membership_roles = {membership.role for membership in team_memberships}
+        extra_roles = tuple(
+            sorted(
+                (role for role in facts["roles"] if role not in membership_roles),
+                key=_role_sort_key,
+            )
+        )
+        entries.append(
+            CareerEntry(
+                team=team,
+                memberships=team_memberships,
+                photo_years=extra_years,
+                photo_roles=extra_roles,
+            )
+        )
+    entries.sort(key=lambda entry: entry.team.name)
+    return entries
 
 
 def can_add_membership(user, person, team, photo=None) -> bool:

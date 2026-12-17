@@ -37,6 +37,9 @@
                     {% blocktranslate with year=person.death_year %}ум. {{ year }}{% endblocktranslate %}
                 </p>
             {% endif %}
+            {% if positions %}
+                <p class="person-header__positions">{{ positions|join:", " }}</p>
+            {% endif %}
         </div>
     </header>
 
@@ -74,41 +77,14 @@
     {% endif %}
 
     {% comment %}
-    Биография — свободный текст человека плюс строка со снимков: архив уже
-    рассказывает «СКВ, 2010», и факт не должен теряться, пока команду
-    не подтвердили членством. Строка собирается в представлении
-    (`photo_team_years`), а не пишется в `bio`: производное пересчитывается
-    после каждого нового фото, а свободный текст принадлежит человеку.
+    Биография — только свободный текст человека. Факты со снимков и
+    подтверждённые членства живут в одном блоке «Карьера»: производное
+    пересчитывается после каждого нового фото, а `bio` принадлежит человеку.
     {% endcomment %}
-    {% if person.bio or photo_teams %}
+    {% if person.bio %}
         <section class="detail-section">
             <h2 class="section-title h5">{% trans "Биография" %}</h2>
-            {% if person.bio %}
-                <p class="detail-section__text">{{ person.bio }}</p>
-            {% endif %}
-            {% if photo_teams %}
-                <p class="detail-section__text form-text">
-                    {% trans "По снимкам архива" %}
-                </p>
-                <ul class="entity-list">
-                    {% for item in photo_teams %}
-                        <li class="entity-list__item">
-                            {% comment %}
-                            Ссылка — только на опубликованную команду: черновик
-                            подтверждает снимок, но страницы у него ещё нет.
-                            {% endcomment %}
-                            {% if item.team.is_published %}
-                                <a class="entity-list__name" href="{{ item.team.get_absolute_url }}">{{ item.team.full_name }}</a>
-                            {% else %}
-                                <span class="entity-list__name">{{ item.team.full_name }}</span>
-                            {% endif %}
-                            <span class="entity-list__note">
-                                {{ item.years_label }}{% if item.roles_label %} · {{ item.roles_label }}{% endif %}
-                            </span>
-                        </li>
-                    {% endfor %}
-                </ul>
-            {% endif %}
+            <p class="detail-section__text">{{ person.bio }}</p>
         </section>
     {% endif %}
 
@@ -119,31 +95,45 @@
         </section>
     {% endif %}
 
-    {% if memberships %}
+    {% if career_entries %}
         <section class="detail-section">
-            <h2 class="section-title h5">{% trans "Команды и роли" %}</h2>
+            <h2 class="section-title h5">{% trans "Карьера" %}</h2>
             <ul class="entity-list">
-                {% for membership in memberships %}
+                {% for entry in career_entries %}
                     <li class="entity-list__item">
                         {% comment %}
                         Ссылка ведёт на команду, только если та опубликована:
-                        неопубликованная выводится текстом.
+                        неопубликованная выводится текстом. Команда встречается
+                        один раз: членства и факты со снимков стоят рядом.
                         {% endcomment %}
-                        {% if membership.team.is_published %}
-                            <a class="entity-list__name" href="{{ membership.team.get_absolute_url }}">{{ membership.team.name }}</a>
+                        {% if entry.team.is_published %}
+                            <a class="entity-list__name" href="{{ entry.team.get_absolute_url }}">{{ entry.team.name }}</a>
                         {% else %}
-                            <span class="entity-list__name">{{ membership.team.name }}</span>
+                            <span class="entity-list__name">{{ entry.team.name }}</span>
                         {% endif %}
-                        <span class="entity-list__note">
-                            {{ membership.get_role_display }}
-                            · {{ membership.years_label }}
-                            {% if membership.position %}
-                                · {{ membership.position }}
-                            {% endif %}
-                            {% if membership.number %}
-                                · № {{ membership.number }}
-                            {% endif %}
-                        </span>
+                        {% for membership in entry.memberships %}
+                            <span class="entity-list__note">
+                                {{ membership.get_role_display }}
+                                · {{ membership.years_label }}
+                                {% if membership.position %}
+                                    · {{ membership.position }}
+                                {% endif %}
+                                {% if membership.number %}
+                                    · № {{ membership.number }}
+                                {% endif %}
+                            </span>
+                        {% endfor %}
+                        {% if entry.has_photo_facts %}
+                            <span class="entity-list__note">
+                                {% trans "по снимкам" %}
+                                {% if entry.photo_years_label %}
+                                    · {{ entry.photo_years_label }}
+                                {% endif %}
+                                {% if entry.photo_roles_label %}
+                                    · {{ entry.photo_roles_label }}
+                                {% endif %}
+                            </span>
+                        {% endif %}
                     </li>
                 {% endfor %}
             </ul>

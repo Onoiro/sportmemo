@@ -116,7 +116,10 @@ def person_missing_items(person) -> list[MissingItem]:
         items.append(MissingItem("last_name", MISSING_LABELS["last_name"]))
     if person.is_full_name_public and person.birth_year is None:
         items.append(MissingItem("birth_year", MISSING_LABELS["birth_year"]))
-    if not person.memberships.exists():
+    # Импорт внутри функции: `person_teams` сам импортирует этот модуль.
+    from apps.catalog.person_teams import person_photo_teams
+
+    if not person.memberships.exists() and not person_photo_teams(person).exists():
         items.append(MissingItem("teams", MISSING_LABELS["teams"]))
     if not person.names.exists():
         items.append(MissingItem("names", MISSING_LABELS["names"]))

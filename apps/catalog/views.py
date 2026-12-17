@@ -38,8 +38,8 @@ from apps.catalog.person_rules import (
 from apps.catalog.person_teams import (
     can_add_membership,
     can_remove_membership,
+    career_entries,
     membership_limit_reached,
-    photo_team_years,
     remove_membership,
 )
 from apps.catalog.roster import memberships_in_year, roster_years
@@ -451,21 +451,29 @@ def person_detail(request, slug):
 
     # Команда-черновик остаётся в списке: её название выводится текстом.
     memberships = person.memberships.all()
+    # Позиции для шапки: уникальные непустые значения из членств.
+    positions = list(
+        dict.fromkeys(
+            membership.position.strip()
+            for membership in memberships
+            if membership.position.strip()
+        )
+    )
 
     context = {
         "person": person,
         "hero_photo": hero_photo,
-        "memberships": memberships,
+        "positions": positions,
         # Права и пропуски считаются здесь: вторая проверка в разметке
         # разошлась бы с сервисом, а гость увидел бы кнопку, которая
         # отвечает 404.
         "can_edit": can_edit_person(request.user, person),
         "can_contribute": can_contribute_person(request.user, person),
         "missing": person_missing_items(person),
-        # Что рассказывают снимки: команды, годы и роли. В `bio` это
-        # не пишется — свободный текст принадлежит человеку, а производное
-        # пересчитывается после каждого нового фото.
-        "photo_teams": photo_team_years(person),
+        # Карьера: членства и факты со снимков в одной строке на команду.
+        # В `bio` это не пишется — свободный текст принадлежит человеку,
+        # а производное пересчитывается после каждого нового фото.
+        "career_entries": career_entries(person),
         # Варианты имён скрываются здесь, а не в шаблоне: прозвище раскрыло бы
         # скрытую фамилию, и правило не должно зависеть от разметки.
         "name_variants": person.names.all() if person.is_full_name_public else [],

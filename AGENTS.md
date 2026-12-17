@@ -253,9 +253,15 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.54.3; development branch `master`; 2592 tests pass on 3.12
-  and 3.13 (`make test`); linter clean (`make lint`). Since 2026-12-14 the
-  person card is being reworked: see
+- Version: 0.55.0; development branch `feature/person-card-unified`; 2602
+  tests pass on 3.12 and 3.13 (`make test`); linter clean (`make lint`).
+  In 0.55.0 (step 1 of the person card rework) the person page has one
+  "Career" block: confirmed memberships and photo facts without duplicates.
+  Photo years are merged into ranges or lists, and a photo outside a
+  membership range is shown separately. The header shows unique positions
+  from memberships, and "What is missing" does not ask for teams when a photo
+  already has a team. The "From archive photos" block is removed from the
+  biography. Since 2026-12-14 the person card is being reworked: see
   [`plans/person-card-unified.md`](.koda/plans/person-card-unified.md).
   Decisions: one edit page with one Save button instead of `/edit/` and
   `/contribute/`, a public "Career" block from memberships and photo data,
@@ -490,11 +496,16 @@ constructor". Legal pages and SMTP are stage 5.
   A block error is rendered next to the field (400 on the same page), not as a
   message at the top: the block sits at the bottom, and the message was off
   screen. After an action the redirect goes to `#person-teams` or
-  `#person-names` and keeps `?photo=`. The person page shows "From archive
-  photos" (`photo_team_years`) inside the biography: teams, years and roles
-  from published photos, except those already confirmed by a membership. It is
-  not written into `bio`: a derived line is recalculated after every new photo,
-  while free text belongs to the person.
+  `#person-names` and keeps `?photo=`. The person page has one "Career" block
+  (`career_entries`): confirmed memberships and published photo facts in one
+  row per team, without duplicates. Photo years are merged (`years_summary`):
+  consecutive years become a range, gaps become a list. A photo outside a
+  membership range does not stretch it and is shown separately; a team from a
+  membership keeps photo years and roles. Header positions are unique non-empty
+  `TeamMembership.position` values from memberships. It is not written into
+  `bio`: a derived line is recalculated after every new photo, while free text
+  belongs to the person. `person_missing_items()` does not ask for teams when
+  a photo already has a team.
 - Baseball theme, step 4A (0.38.0): the seam divider is cut from a real photo of
   a baseball (14 px) and the home page is denser, so the tiles stay on the first
   screen. The seam was later removed from markup (2026-12-04), see below.
@@ -617,7 +628,7 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   (24 photos) are by year, plus a "Events of the year" block; `/photos/<pk>/` is a photo;
   `/teams/<slug>/` and `/events/<slug>/` are "visiting cards" (facts header, description,
   attributes, gallery, links); `/people/<slug>/` is a person (main photo, public name, life
-  years, biography, attributes, "Teams and roles", "Photos", "Also known as"). There is
+  years, biography, attributes, "Career", "Photos", "Also known as"). There is
   deliberately no `/people/` list: you can only reach a person page from a photo or from a team
   roster. The page holds the "Edit" and "Add details" actions (6.10), the "What is missing"
   block, comments and both feedback links.

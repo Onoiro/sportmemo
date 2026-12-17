@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 22:34+0300\n"
+"POT-Creation-Date: 2026-12-17 18:48+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -220,11 +220,11 @@ msgstr "Profile updated"
 #: apps/accounts/views.py:45 apps/accounts/views.py:104
 #: apps/catalog/views.py:259 apps/catalog/views.py:284
 #: apps/catalog/views.py:362 apps/catalog/views.py:403
-#: apps/catalog/views.py:500 apps/catalog/views.py:657
-#: apps/catalog/views.py:731 apps/catalog/views.py:986
-#: apps/catalog/views.py:1031 apps/catalog/views.py:1062
-#: apps/catalog/views.py:1125 apps/catalog/views.py:1168
-#: apps/catalog/views.py:1195 apps/core/views.py:136 apps/core/views.py:164
+#: apps/catalog/views.py:508 apps/catalog/views.py:665
+#: apps/catalog/views.py:739 apps/catalog/views.py:994
+#: apps/catalog/views.py:1039 apps/catalog/views.py:1070
+#: apps/catalog/views.py:1133 apps/catalog/views.py:1176
+#: apps/catalog/views.py:1203 apps/core/views.py:136 apps/core/views.py:164
 #: apps/core/views.py:187 apps/core/views.py:260 apps/core/views.py:306
 #: apps/moderation/views.py:192 apps/moderation/views.py:239
 #: apps/moderation/views.py:396 apps/moderation/views.py:542
@@ -273,7 +273,7 @@ msgid "Приватность"
 msgstr "Privacy"
 
 #: apps/catalog/admin.py:127 apps/catalog/person_forms.py:72
-#: templates/catalog/person_detail.html:88
+#: templates/catalog/person_detail.html:89
 msgid "Биография"
 msgstr "Biography"
 
@@ -551,7 +551,7 @@ msgstr "from %(year)s"
 msgid "до %(year)s"
 msgstr "until %(year)s"
 
-#: apps/catalog/models.py:250 apps/catalog/person_teams.py:103
+#: apps/catalog/models.py:250 apps/catalog/person_teams.py:95
 #: templates/photos/partials/card.html:20
 msgid "год не указан"
 msgstr "year not set"
@@ -864,7 +864,7 @@ msgstr "The “to” year cannot be earlier than the “from” year."
 
 #: apps/catalog/person_rules.py:33 apps/catalog/views.py:252
 #: apps/catalog/views.py:260 apps/catalog/views.py:363
-#: apps/catalog/views.py:987 apps/catalog/views.py:1032
+#: apps/catalog/views.py:995 apps/catalog/views.py:1040
 #: apps/photos/models.py:431 apps/search/services.py:108
 #: templates/catalog/team_list.html:11 templates/core/home.html:148
 #: templates/partials/footer.html:12 templates/partials/navbar.html:15
@@ -877,7 +877,7 @@ msgid "Варианты имени"
 msgstr "Name variants"
 
 #: apps/catalog/person_rules.py:35 apps/search/services.py:126
-#: templates/catalog/person_detail.html:151
+#: templates/catalog/person_detail.html:149
 msgid "Фотографии"
 msgstr "Photos"
 
@@ -906,8 +906,8 @@ msgid "Команды архива SportMemo: города, годы основ�
 msgstr "Teams in the SportMemo archive: cities, founding years and photos."
 
 #: apps/catalog/views.py:279 apps/catalog/views.py:285
-#: apps/catalog/views.py:404 apps/catalog/views.py:1126
-#: apps/catalog/views.py:1169 apps/search/services.py:114
+#: apps/catalog/views.py:404 apps/catalog/views.py:1134
+#: apps/catalog/views.py:1177 apps/search/services.py:114
 #: templates/catalog/event_list.html:11 templates/partials/footer.html:13
 #: templates/partials/navbar.html:18
 msgid "События"
@@ -927,117 +927,117 @@ msgstr "Team \"%(name)s\" in the SportMemo archive."
 msgid "Событие «%(name)s» в архиве SportMemo."
 msgstr "Event \"%(name)s\" in the SportMemo archive."
 
-#: apps/catalog/views.py:486
+#: apps/catalog/views.py:494
 #, python-format
 msgid "Человек %(name)s в архиве SportMemo."
 msgstr "Person %(name)s in the SportMemo archive."
 
-#: apps/catalog/views.py:652 templates/catalog/person_edit.html:11
+#: apps/catalog/views.py:660 templates/catalog/person_edit.html:11
 msgid "Редактирование сведений"
 msgstr "Edit details"
 
-#: apps/catalog/views.py:659 apps/catalog/views.py:1034
-#: apps/catalog/views.py:1171
+#: apps/catalog/views.py:667 apps/catalog/views.py:1042
+#: apps/catalog/views.py:1179
 msgid "Редактирование"
 msgstr "Edit"
 
-#: apps/catalog/views.py:693 apps/catalog/views.py:1012
-#: apps/catalog/views.py:1149 apps/photos/views.py:466
+#: apps/catalog/views.py:701 apps/catalog/views.py:1020
+#: apps/catalog/views.py:1157 apps/photos/views.py:466
 msgid "Изменения сохранены."
 msgstr "Changes saved."
 
-#: apps/catalog/views.py:726 apps/catalog/views.py:733
+#: apps/catalog/views.py:734 apps/catalog/views.py:741
 msgid "Дополнение сведений"
 msgstr "Add details"
 
-#: apps/catalog/views.py:765 apps/photos/views.py:653
+#: apps/catalog/views.py:773 apps/photos/views.py:653
 msgid "Спасибо! Сведения дополнены."
 msgstr "Thank you! The details were added."
 
-#: apps/catalog/views.py:767
+#: apps/catalog/views.py:775
 msgid "Сведения уже дополнили. Спасибо!"
 msgstr "The details were already added. Thank you!"
 
-#: apps/catalog/views.py:799
+#: apps/catalog/views.py:807
 msgid "Вариант имени добавлен."
 msgstr "Name variant added."
 
-#: apps/catalog/views.py:801
+#: apps/catalog/views.py:809
 msgid "Такой вариант имени уже есть."
 msgstr "This name variant already exists."
 
-#: apps/catalog/views.py:821
+#: apps/catalog/views.py:829
 msgid "Вариант имени снят."
 msgstr "Name variant removed."
 
-#: apps/catalog/views.py:823
+#: apps/catalog/views.py:831
 msgid "Варианта имени уже нет."
 msgstr "The name variant is already gone."
 
-#: apps/catalog/views.py:855
+#: apps/catalog/views.py:863
 msgid "Эту команду может указать только автор карточки или модератор."
 msgstr "Only the author of the card or a moderator can add this team."
 
-#: apps/catalog/views.py:861
+#: apps/catalog/views.py:869
 msgid "Такая команда уже указана."
 msgstr "This team is already listed."
 
-#: apps/catalog/views.py:863
+#: apps/catalog/views.py:871
 msgid "Команда добавлена."
 msgstr "Team added."
 
-#: apps/catalog/views.py:880
+#: apps/catalog/views.py:888
 msgid "Такой команды уже нет."
 msgstr "The team is already gone."
 
-#: apps/catalog/views.py:885
+#: apps/catalog/views.py:893
 msgid "Снять команду может автор карточки, модератор или тот, кто её указал."
 msgstr ""
 "Only the author of the card, a moderator or the person who added the team "
 "can remove it."
 
-#: apps/catalog/views.py:890
+#: apps/catalog/views.py:898
 msgid "Команда снята."
 msgstr "Team removed."
 
-#: apps/catalog/views.py:913
+#: apps/catalog/views.py:921
 msgid "Фотография не найдена."
 msgstr "Photo not found."
 
-#: apps/catalog/views.py:917
+#: apps/catalog/views.py:925
 msgid "Человек не отмечен на этой фотографии."
 msgstr "The person is not marked on this photo."
 
-#: apps/catalog/views.py:921
+#: apps/catalog/views.py:929
 msgid "Это фото уже главное."
 msgstr "This photo is already the main one."
 
-#: apps/catalog/views.py:926
+#: apps/catalog/views.py:934
 msgid "Фото стало главным."
 msgstr "The photo is now the main one."
 
-#: apps/catalog/views.py:957
+#: apps/catalog/views.py:965
 msgid "Команда создана и опубликована."
 msgstr "The team is created and published."
 
-#: apps/catalog/views.py:961
+#: apps/catalog/views.py:969
 msgid "Команда создана и отправлена на проверку модератору."
 msgstr "The team is created and sent to a moderator for review."
 
-#: apps/catalog/views.py:976 apps/catalog/views.py:981
-#: apps/catalog/views.py:988
+#: apps/catalog/views.py:984 apps/catalog/views.py:989
+#: apps/catalog/views.py:996
 msgid "Новая команда"
 msgstr "New team"
 
-#: apps/catalog/views.py:977 apps/catalog/views.py:1116
+#: apps/catalog/views.py:985 apps/catalog/views.py:1124
 msgid "Создать"
 msgstr "Create"
 
-#: apps/catalog/views.py:1021 apps/catalog/views.py:1026
+#: apps/catalog/views.py:1029 apps/catalog/views.py:1034
 msgid "Редактирование команды"
 msgstr "Edit team"
 
-#: apps/catalog/views.py:1022 apps/catalog/views.py:1159
+#: apps/catalog/views.py:1030 apps/catalog/views.py:1167
 #: templates/accounts/profile.html:102
 #: templates/catalog/person_contribute.html:45
 #: templates/catalog/person_edit.html:45 templates/photos/contribute.html:47
@@ -1046,30 +1046,30 @@ msgstr "Edit team"
 msgid "Сохранить"
 msgstr "Save"
 
-#: apps/catalog/views.py:1057 apps/catalog/views.py:1063
+#: apps/catalog/views.py:1065 apps/catalog/views.py:1071
 #: templates/accounts/profile.html:59 templates/accounts/profile.html:65
 #: templates/catalog/my_teams.html:11 templates/partials/navbar.html:156
 msgid "Мои команды"
 msgstr "My teams"
 
-#: apps/catalog/views.py:1096
+#: apps/catalog/views.py:1104
 msgid "Событие создано и опубликовано."
 msgstr "The event is created and published."
 
-#: apps/catalog/views.py:1100
+#: apps/catalog/views.py:1108
 msgid "Событие создано и отправлено на проверку модератору."
 msgstr "The event is created and sent to a moderator for review."
 
-#: apps/catalog/views.py:1115 apps/catalog/views.py:1120
-#: apps/catalog/views.py:1127
+#: apps/catalog/views.py:1123 apps/catalog/views.py:1128
+#: apps/catalog/views.py:1135
 msgid "Новое событие"
 msgstr "New event"
 
-#: apps/catalog/views.py:1158 apps/catalog/views.py:1163
+#: apps/catalog/views.py:1166 apps/catalog/views.py:1171
 msgid "Редактирование события"
 msgstr "Edit event"
 
-#: apps/catalog/views.py:1190 apps/catalog/views.py:1196
+#: apps/catalog/views.py:1198 apps/catalog/views.py:1204
 #: templates/accounts/profile.html:70 templates/accounts/profile.html:76
 #: templates/catalog/my_events.html:11 templates/partials/navbar.html:159
 msgid "Мои события"
@@ -3465,7 +3465,6 @@ msgid "ум. %(year)s"
 msgstr "died %(year)s"
 
 #: templates/catalog/partials/person_memberships.html:12
-#: templates/catalog/person_detail.html:119
 msgid "Команды и роли"
 msgstr "Teams and roles"
 
@@ -3522,8 +3521,8 @@ msgid ""
 "Вариант сохраняется сразу. Общая кнопка «Сохранить» выше относится только к "
 "сведениям о человеке."
 msgstr ""
-"The variant is saved at once. The common “Save” button above applies only "
-"to the person details."
+"The variant is saved at once. The common “Save” button above applies only to "
+"the person details."
 
 #: templates/catalog/partials/roster_form.html:18
 msgid "Показать"
@@ -3577,28 +3576,32 @@ msgstr "Back to the person page"
 msgid "Главное фото"
 msgstr "Main photo"
 
-#: templates/catalog/person_detail.html:63
+#: templates/catalog/person_detail.html:66
 #: templates/photos/partials/missing.html:16
 msgid "Чего не хватает"
 msgstr "What is missing"
 
-#: templates/catalog/person_detail.html:65 templates/photos/identify.html:13
+#: templates/catalog/person_detail.html:68 templates/photos/identify.html:13
 #: templates/photos/partials/missing.html:18
 msgid "Архив дополняется сообществом: если вы знаете эти сведения, помогите."
 msgstr ""
 "The archive grows with community help: if you know these details, please add "
 "them."
 
-#: templates/catalog/person_detail.html:94
-msgid "По снимкам архива"
-msgstr "From archive photos"
-
-#: templates/catalog/person_detail.html:112
+#: templates/catalog/person_detail.html:96
 #: templates/catalog/team_detail.html:51
 msgid "Дополнительно"
 msgstr "More details"
 
-#: templates/catalog/person_detail.html:165
+#: templates/catalog/person_detail.html:103
+msgid "Карьера"
+msgstr "Career"
+
+#: templates/catalog/person_detail.html:132
+msgid "по снимкам"
+msgstr "from photos"
+
+#: templates/catalog/person_detail.html:163
 msgid "Также известен как"
 msgstr "Also known as"
 
