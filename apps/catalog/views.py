@@ -39,6 +39,7 @@ from apps.catalog.person_teams import (
     can_add_membership,
     can_remove_membership,
     membership_limit_reached,
+    photo_team_years,
     remove_membership,
 )
 from apps.catalog.roster import memberships_in_year, roster_years
@@ -461,6 +462,10 @@ def person_detail(request, slug):
         "can_edit": can_edit_person(request.user, person),
         "can_contribute": can_contribute_person(request.user, person),
         "missing": person_missing_items(person),
+        # Что рассказывают снимки: команды, годы и роли. В `bio` это
+        # не пишется — свободный текст принадлежит человеку, а производное
+        # пересчитывается после каждого нового фото.
+        "photo_teams": photo_team_years(person),
         # Варианты имён скрываются здесь, а не в шаблоне: прозвище раскрыло бы
         # скрытую фамилию, и правило не должно зависеть от разметки.
         "name_variants": person.names.all() if person.is_full_name_public else [],
@@ -532,6 +537,7 @@ def _memberships_context(request, person, page_url):
             F("year_from").desc(nulls_last=True), "team__name"
         )
     )
+    photo = _person_photo(request, person)
     return {
         "memberships": memberships,
         "removable_membership_ids": {
@@ -540,9 +546,13 @@ def _memberships_context(request, person, page_url):
             if can_remove_membership(request.user, person, membership)
         },
         "membership_form": PersonMembershipForm(
-            person=person, user=request.user, photo=_person_photo(request, person)
+            person=person, user=request.user, photo=photo
         ),
-        "memberships_next_url": page_url,
+        # Возврат ведёт к блоку, а не к началу страницы: блок стоит внизу,
+        # и после добавления человек иначе не видит ни строки, ни сообщения.
+        # `?photo=` сохраняется, чтобы год снимка остался подсказкой.
+        "memberships_next_url": _block_url(page_url, photo, "person-teams"),
+        "membership_photo": photo.pk if photo else "",
         # Подсказка честная: обычный вкладчик добавляет только команды
         # со снимков человека, и поле не должно обещать больше.
         "can_add_any_team": can_edit_person(request.user, person),
@@ -550,17 +560,63 @@ def _memberships_context(request, person, page_url):
     }
 
 
-def _first_error(form) -> str:
-    """Первое сообщение формы одной строкой.
+def _block_url(page_url, photo, anchor):
+    """Адрес возврата к блоку страницы: `?photo=` и якорь.
 
-    Форма членства живёт блоком на странице, а не отдельной страницей:
-    своя разметка ошибок дублировала бы всю страницу правки. Поэтому текст
-    уходит сообщением, а не красной строкой под полем.
+    Якорь прокручивает страницу к блоку, который человек правил: без него
+    добавленная команда появлялась за пределами экрана, и действие
+    выглядело как «ничего не произошло».
     """
-    for errors in form.errors.values():
-        if errors:
-            return str(errors[0])
-    return str(_("Проверьте данные формы."))
+    url = f"{page_url}?photo={photo.pk}" if photo is not None else page_url
+    return f"{url}#{anchor}"
+
+
+def _person_return_page(request, person) -> str:
+    """Какую страницу нарисовать после неудачной формы блока.
+
+    `return_page` из формы — подсказка, а не право: вкладчику чужого
+    опубликованного человека полная правка недоступна, и он получает
+    страницу дополнения. Право проверяется заново, иначе подделанное
+    поле открыло бы чужую форму сведений.
+    """
+    page = request.POST.get("return_page") or request.GET.get("return_page")
+    if page == "edit" and can_edit_person(request.user, person):
+        return "edit"
+    if page == "contribute" and can_contribute_person(request.user, person):
+        return "contribute"
+    if can_edit_person(request.user, person):
+        return "edit"
+    return "contribute"
+
+
+def _person_block_error(request, person, *, membership_form=None, names_form=None):
+    """Страница-источник с ошибкой блока «Команды и роли» или имён, код 400.
+
+    Ошибка показывается рядом с полем, а не сообщением наверху: блок стоит
+    внизу страницы, и сообщение было вне экрана — действие выглядело как
+    «ничего не произошло». Форма сведений собирается заново, чтобы страница
+    осталась целой.
+    """
+    if _person_return_page(request, person) == "edit":
+        context = _person_edit_context(
+            request,
+            person,
+            PersonEditForm(
+                instance=person,
+                can_change_visibility=can_change_visibility(request.user, person),
+            ),
+        )
+        template = "catalog/person_edit.html"
+    else:
+        context = _person_contribute_context(
+            request, person, PersonContributeForm(person=person)
+        )
+        template = "catalog/person_contribute.html"
+    if membership_form is not None:
+        context["membership_form"] = membership_form
+    if names_form is not None:
+        context["names_form"] = names_form
+    return render(request, template, context, status=400)
 
 
 def _person_edit_context(request, person, form):
@@ -570,6 +626,7 @@ def _person_edit_context(request, person, form):
     отдавалась бы сообщением, а форма теряла бы ввод.
     """
     edit_url = reverse("catalog:person_update", args=[person.slug])
+    photo = _person_photo(request, person)
     return {
         "person": person,
         "form": form,
@@ -577,10 +634,14 @@ def _person_edit_context(request, person, form):
         # открывает автор или модератор, а им фамилия известна.
         "names": person.names.all(),
         "names_form": PersonNameForm(person=person),
-        "names_next_url": edit_url,
+        "names_next_url": _block_url(edit_url, photo, "person-names"),
+        "names_photo": photo.pk if photo else "",
         # Кто видит страницу, тот и правит: право проверено до её сборки,
         # и вторая проверка в шаблоне разошлась бы с первой.
         "can_change_names": True,
+        # Подсказка для возврата после неудачной формы блока: страницу
+        # выбирает право, а не поле (`_person_return_page`).
+        "return_page": "edit",
         **_memberships_context(request, person, edit_url),
         # Адрес возврата приходит из ссылки, по которой человек пришёл
         # (очередь модератора, страница человека). Без поля он вернулся бы
@@ -646,16 +707,19 @@ def _person_contribute_context(request, person, form):
     как на полной правке: прозвище чаще знает не тот, кто завёл карточку.
     """
     contribute_url = reverse("catalog:person_contribute", args=[person.slug])
+    photo = _person_photo(request, person)
     return {
         "person": person,
         "form": form,
         "names": person.names.all(),
         "names_form": PersonNameForm(person=person),
-        "names_next_url": contribute_url,
+        "names_next_url": _block_url(contribute_url, photo, "person-names"),
+        "names_photo": photo.pk if photo else "",
         # Право на страницу проверено до её сборки: кто её видит, тот и
         # добавляет вариант имени, и вторая проверка в шаблоне разошлась бы
         # с первой.
         "can_change_names": True,
+        "return_page": "contribute",
         **_memberships_context(request, person, contribute_url),
         "meta": page_meta(
             request,
@@ -728,8 +792,7 @@ def person_name_add(request, slug):
     person = get_contributable_person_or_404(request, slug)
     form = PersonNameForm(request.POST, person=person)
     if not form.is_valid():
-        messages.error(request, _("Введите вариант имени."))
-        return redirect(safe_next(request, person.get_absolute_url()))
+        return _person_block_error(request, person, names_form=form)
 
     name = form.save()
     if name is not None:
@@ -782,8 +845,7 @@ def person_membership_add(request, slug):
     back = safe_next(request, person.get_absolute_url())
 
     if not form.is_valid():
-        messages.error(request, _first_error(form))
-        return redirect(back)
+        return _person_block_error(request, person, membership_form=form)
 
     if not can_add_membership(
         request.user, person, form.cleaned_data.get("team"), photo

@@ -321,11 +321,20 @@ class PersonMembershipForm(BootstrapFormMixin, forms.Form):
             )
         value = cleaned_data.get("team_name")
         if value:
-            team = resolve_team(self.user, value)
+            # Человек и снимок передаются в резолв: команду, которую
+            # подтверждает снимок, блок принимает даже черновиком, иначе
+            # подсказка `<datalist>` предложила бы команду, а сохранение
+            # её не нашло.
+            team = resolve_team(self.user, value, self.person, self.photo)
             if team is None:
                 self.add_error(
                     "team_name",
-                    _("Не удалось найти «%(name)s». Проверьте название.")
+                    _(
+                        "Не удалось найти «%(name)s». Проверьте название. "
+                        "Если команду завели недавно, её ещё не опубликовал "
+                        "модератор — тогда она появится в списке после "
+                        "публикации."
+                    )
                     % {"name": value},
                 )
             else:

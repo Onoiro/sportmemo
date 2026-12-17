@@ -17,7 +17,7 @@ from apps.catalog.models import (
     TeamMembership,
 )
 from apps.core.models import Status
-from tests.factories import PhotoFactory
+from tests.factories import PhotoFactory, PhotoPersonFactory
 from tests.utils import publish_with_attributes
 
 pytestmark = pytest.mark.django_db
@@ -371,6 +371,81 @@ class TestPersonMemberships:
         html = client.get(person.get_absolute_url()).content.decode()
 
         assert "Команды и роли" not in html
+
+
+class TestPersonPhotoTeams:
+    """Блок «По снимкам архива» внутри биографии.
+
+    Снимок уже рассказывает «СКВ, 2010», и факт не должен теряться, пока
+    команду не подтвердили членством. Собирается в представлении, а не
+    пишется в `bio`: производное пересчитывается после каждого нового фото.
+    """
+
+    def test_photo_team_and_year_are_shown(self, client, person, baseball, user):
+        team = make_team(baseball, user, "СКВ")
+        photo = PhotoFactory(team=team, year=2010)
+        PhotoPersonFactory(photo=photo, person=person)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "По снимкам архива" in html
+        assert "СКВ" in html
+        assert "2010" in html
+
+    def test_block_is_shown_without_memberships(self, client, person, baseball, user):
+        team = make_team(baseball, user, "СКВ")
+        photo = PhotoFactory(team=team, year=2010)
+        PhotoPersonFactory(photo=photo, person=person)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "Биография" in html
+        assert "Команды и роли" not in html
+
+    def test_role_is_shown_except_player(self, client, person, baseball, user):
+        team = make_team(baseball, user, "СКВ")
+        photo = PhotoFactory(team=team, year=2010)
+        PhotoPersonFactory(photo=photo, person=person, role="coach")
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "тренер" in html
+
+    def test_player_role_is_not_noisy(self, client, person, baseball, user):
+        team = make_team(baseball, user, "СКВ")
+        photo = PhotoFactory(team=team, year=2010)
+        PhotoPersonFactory(photo=photo, person=person, role="player")
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "игрок" not in html
+
+    def test_draft_team_from_photo_has_no_link(self, client, person, baseball, user):
+        """Снимок подтверждает черновик, но страницы у команды ещё нет."""
+        team = make_team(baseball, user, "Москвич", status=Status.DRAFT)
+        photo = PhotoFactory(team=team, year=2015)
+        PhotoPersonFactory(photo=photo, person=person)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "Москвич" in html
+        assert team.get_absolute_url() not in html
+
+    def test_confirmed_team_is_not_repeated(self, client, person, baseball, user):
+        """Команда из членств живёт в своём блоке, а не дублируется здесь."""
+        team = make_team(baseball, user, "СКВ")
+        TeamMembership.objects.create(team=team, person=person, year_from=2009)
+        photo = PhotoFactory(team=team, year=2010)
+        PhotoPersonFactory(photo=photo, person=person)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "По снимкам архива" not in html
+
+    def test_no_block_without_photos(self, client, person):
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "По снимкам архива" not in html
 
 
 class TestPersonBioAndAttributes:

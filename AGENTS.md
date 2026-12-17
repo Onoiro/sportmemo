@@ -474,6 +474,19 @@ constructor". Legal pages and SMTP are stage 5.
   is recalculated when a name changes, and `Person` is in the comment and report
   targets. Details are in
   [`plans/community-contribution-6.10-person-details.md`](.koda/plans/community-contribution-6.10-person-details.md).
+- Teams from photos and biography (0.54.3): the `<datalist>` hint and team
+  resolution use **one** set (`membership_team_queryset`) — published teams,
+  your own drafts, and teams confirmed by the person's photos. Before, the hint
+  offered someone else's draft from a photo while resolution could not find it:
+  a person picked "Москвич (Москва)" from the list and got "could not find".
+  A block error is rendered next to the field (400 on the same page), not as a
+  message at the top: the block sits at the bottom, and the message was off
+  screen. After an action the redirect goes to `#person-teams` or
+  `#person-names` and keeps `?photo=`. The person page shows "From archive
+  photos" (`photo_team_years`) inside the biography: teams, years and roles
+  from published photos, except those already confirmed by a membership. It is
+  not written into `bio`: a derived line is recalculated after every new photo,
+  while free text belongs to the person.
 - Baseball theme, step 4A (0.38.0): the seam divider is cut from a real photo of
   a baseball (14 px) and the home page is denser, so the tiles stay on the first
   screen. The seam was later removed from markup (2026-12-04), see below.

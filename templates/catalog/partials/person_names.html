@@ -43,6 +43,10 @@
               action="{% url 'catalog:person_name_add' person.slug %}" novalidate>
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ names_next_url }}">
+            <input type="hidden" name="return_page" value="{{ return_page }}">
+            {% if names_photo %}
+                <input type="hidden" name="photo" value="{{ names_photo }}">
+            {% endif %}
 
             {% for field in names_form %}
                 <div class="people-form__field">
@@ -58,6 +62,9 @@
             <button class="btn btn-outline-primary" type="submit">
                 {% trans "Добавить вариант" %}
             </button>
+            <p class="form-text">
+                {% trans "Вариант сохраняется сразу. Общая кнопка «Сохранить» выше относится только к сведениям о человеке." %}
+            </p>
         </form>
     {% endif %}
 </section>

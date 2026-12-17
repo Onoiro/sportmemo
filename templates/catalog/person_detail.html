@@ -73,10 +73,42 @@
         </section>
     {% endif %}
 
-    {% if person.bio %}
+    {% comment %}
+    Биография — свободный текст человека плюс строка со снимков: архив уже
+    рассказывает «СКВ, 2010», и факт не должен теряться, пока команду
+    не подтвердили членством. Строка собирается в представлении
+    (`photo_team_years`), а не пишется в `bio`: производное пересчитывается
+    после каждого нового фото, а свободный текст принадлежит человеку.
+    {% endcomment %}
+    {% if person.bio or photo_teams %}
         <section class="detail-section">
             <h2 class="section-title h5">{% trans "Биография" %}</h2>
-            <p class="detail-section__text">{{ person.bio }}</p>
+            {% if person.bio %}
+                <p class="detail-section__text">{{ person.bio }}</p>
+            {% endif %}
+            {% if photo_teams %}
+                <p class="detail-section__text form-text">
+                    {% trans "По снимкам архива" %}
+                </p>
+                <ul class="entity-list">
+                    {% for item in photo_teams %}
+                        <li class="entity-list__item">
+                            {% comment %}
+                            Ссылка — только на опубликованную команду: черновик
+                            подтверждает снимок, но страницы у него ещё нет.
+                            {% endcomment %}
+                            {% if item.team.is_published %}
+                                <a class="entity-list__name" href="{{ item.team.get_absolute_url }}">{{ item.team.full_name }}</a>
+                            {% else %}
+                                <span class="entity-list__name">{{ item.team.full_name }}</span>
+                            {% endif %}
+                            <span class="entity-list__note">
+                                {{ item.years_label }}{% if item.roles_label %} · {{ item.roles_label }}{% endif %}
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
         </section>
     {% endif %}
 

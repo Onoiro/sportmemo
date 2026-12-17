@@ -49,6 +49,10 @@
               action="{% url 'catalog:person_membership_add' person.slug %}" novalidate>
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ memberships_next_url }}">
+            <input type="hidden" name="return_page" value="{{ return_page }}">
+            {% if membership_photo %}
+                <input type="hidden" name="photo" value="{{ membership_photo }}">
+            {% endif %}
 
             {% for field in membership_form %}
                 <div class="people-form__field">
@@ -76,6 +80,9 @@
             <button class="btn btn-outline-primary" type="submit">
                 {% trans "Добавить команду" %}
             </button>
+            <p class="form-text">
+                {% trans "Команда сохраняется сразу. Общая кнопка «Сохранить» выше относится только к сведениям о человеке." %}
+            </p>
         </form>
     {% endif %}
 </section>
