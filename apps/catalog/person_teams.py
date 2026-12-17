@@ -462,6 +462,18 @@ def membership_team_queryset(user, person=None, photo=None):
     )
 
 
+def membership_team_options(user, person, photo=None):
+    """Команды для подсказки и резолва в строке карьеры.
+
+    Полный редактор видит команды с фото человека и обычную выборку
+    (`team_queryset`), вкладчик — только команды с фото: другую ему
+    всё равно не добавить, и подсказка не должна её обещать.
+    """
+    if can_edit_person(user, person):
+        return membership_team_queryset(user, person, photo).order_by("name")
+    return person_photo_teams(person, photo)
+
+
 def resolve_team(user, value, person=None, photo=None):
     """Найти команду по названию тем же правилом, что форма загрузки фото.
 

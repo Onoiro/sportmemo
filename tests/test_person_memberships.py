@@ -6,10 +6,14 @@
 и своя копия в каждой разошлась бы при первом изменении.
 """
 
+from urllib.parse import parse_qs, urlsplit
+
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.catalog.models import Role, TeamMembership
+from apps.catalog.person_forms import TeamMembershipFormSet, TeamMembershipRowForm
 from apps.catalog.person_teams import (
     MAX_PERSON_MEMBERSHIPS,
     POSITION_CHOICES,
@@ -55,6 +59,53 @@ def membership_data(team, **overrides):
         "year_from": 1994,
         "year_to": 1994,
         "role": Role.PLAYER,
+    }
+    data.update(overrides)
+    return data
+
+
+def formset_data(rows, *, initial=0, prefix="memberships"):
+    data = {
+        f"{prefix}-TOTAL_FORMS": str(len(rows)),
+        f"{prefix}-INITIAL_FORMS": str(initial),
+        f"{prefix}-MIN_NUM_FORMS": "0",
+        f"{prefix}-MAX_NUM_FORMS": "1000",
+    }
+    defaults = {
+        "team_name": "",
+        "team_id": "",
+        "year_from": "",
+        "year_to": "",
+        "role": Role.PLAYER,
+        "position_choice": "",
+        "position_other": "",
+        "DELETE": "",
+    }
+    for index, row in enumerate(rows):
+        values = dict(defaults)
+        values.update(row)
+        for name, value in values.items():
+            data[f"{prefix}-{index}-{name}"] = "" if value is None else str(value)
+    return data
+
+
+def row_for(membership, **overrides):
+    """Данные строки существующего членства, как их отрисует форма."""
+    position = membership.position or ""
+    known = {value for value, _label in POSITION_CHOICES}
+    if position and position not in known:
+        position_choice, position_other = POSITION_OTHER, position
+    else:
+        position_choice, position_other = position, ""
+    data = {
+        "id": membership.pk,
+        "team_name": membership.team.full_name,
+        "team_id": membership.team_id,
+        "year_from": membership.year_from,
+        "year_to": membership.year_to,
+        "role": membership.role,
+        "position_choice": position_choice,
+        "position_other": position_other,
     }
     data.update(overrides)
     return data
@@ -544,3 +595,456 @@ class TestMembershipPage:
             response = client.get(reverse(name, args=[person.slug]))
             assert "membership_form" in response.context
             assert "person-teams" in response.content.decode()
+
+
+class TestMembershipFormSet:
+    def test_get_has_two_empty_rows(self):
+        person = published_person()
+        formset = TeamMembershipFormSet(instance=person, user=person.created_by)
+
+        assert len(formset.extra_forms) == 2
+        assert all(not form.is_bound for form in formset.extra_forms)
+
+    def test_empty_rows_are_valid_without_js(self):
+        person = published_person()
+        data = formset_data([{}, {}])
+
+        formset = TeamMembershipFormSet(data, instance=person, user=person.created_by)
+
+        assert formset.is_valid(), formset.errors
+        assert formset.save() == (0, 0, 0)
+        assert not person.memberships.exists()
+
+    def test_author_adds_row(self):
+        person = published_person()
+        team = published_team()
+        data = formset_data(
+            [
+                {
+                    "team_name": team.full_name,
+                    "team_id": team.pk,
+                    "year_from": 1994,
+                    "year_to": 1995,
+                    "role": Role.PLAYER,
+                    "position_choice": "питчер",
+                }
+            ]
+        )
+
+        formset = TeamMembershipFormSet(data, instance=person, user=person.created_by)
+
+        assert formset.is_valid(), formset.errors
+        assert formset.save() == (1, 0, 0)
+        membership = person.memberships.get()
+        assert membership.team == team
+        assert membership.year_from == 1994
+        assert membership.year_to == 1995
+        assert membership.position == "питчер"
+        assert membership.created_by == person.created_by
+
+    def test_author_updates_existing_row(self):
+        person = published_person()
+        old_team = published_team()
+        new_team = published_team()
+        membership = TeamMembershipFactory(
+            person=person,
+            team=old_team,
+            year_from=1994,
+            year_to=1995,
+            role=Role.PLAYER,
+            position="питчер",
+        )
+        data = formset_data(
+            [
+                row_for(
+                    membership,
+                    team_name=new_team.full_name,
+                    team_id=new_team.pk,
+                    year_to=1998,
+                    role=Role.COACH,
+                    position_choice=POSITION_OTHER,
+                    position_other="капитан",
+                )
+            ],
+            initial=1,
+        )
+
+        formset = TeamMembershipFormSet(data, instance=person, user=person.created_by)
+
+        assert formset.is_valid(), formset.errors
+        assert formset.save() == (0, 1, 0)
+        membership.refresh_from_db()
+        assert membership.team == new_team
+        assert membership.year_to == 1998
+        assert membership.role == Role.COACH
+        assert membership.position == "капитан"
+
+    def test_author_removes_existing_row(self):
+        person = published_person()
+        membership = TeamMembershipFactory(person=person)
+        data = formset_data([row_for(membership, DELETE="on")], initial=1)
+
+        formset = TeamMembershipFormSet(data, instance=person, user=person.created_by)
+
+        assert formset.is_valid(), formset.errors
+        assert formset.save() == (0, 0, 1)
+        assert not person.memberships.filter(pk=membership.pk).exists()
+
+    def test_contributor_sees_only_own_removable_rows(self):
+        person = published_person()
+        contributor = UserFactory()
+        own = TeamMembershipFactory(person=person, created_by=contributor)
+        TeamMembershipFactory(person=person)
+
+        formset = TeamMembershipFormSet(instance=person, user=contributor)
+
+        assert len(formset.initial_forms) == 1
+        assert formset.initial_forms[0].instance == own
+        assert set(formset.initial_forms[0].fields) == {"id", "DELETE"}
+
+    def test_contributor_adds_team_from_photo(self):
+        person = published_person()
+        team = published_team()
+        photo = PhotoFactory(team=team, year=1994)
+        PhotoPersonFactory(photo=photo, person=person)
+        contributor = UserFactory()
+        data = formset_data(
+            [
+                {
+                    "team_name": team.full_name,
+                    "year_from": 1994,
+                    "year_to": 1994,
+                }
+            ]
+        )
+
+        formset = TeamMembershipFormSet(data, instance=person, user=contributor)
+
+        assert formset.is_valid(), formset.errors
+        assert formset.save() == (1, 0, 0)
+        membership = person.memberships.get()
+        assert membership.team == team
+        assert membership.created_by == contributor
+
+    def test_contributor_cannot_add_other_team(self):
+        person = published_person()
+        contributor = UserFactory()
+        data = formset_data([{"team_name": published_team().full_name}])
+
+        formset = TeamMembershipFormSet(data, instance=person, user=contributor)
+
+        assert not formset.is_valid()
+        errors = formset.forms[0].errors["team_name"]
+        assert "только автор карточки или модератор" in " ".join(errors)
+        assert not person.memberships.exists()
+
+    def test_contributor_cannot_edit_own_row(self):
+        person = published_person()
+        contributor = UserFactory()
+        own = TeamMembershipFactory(
+            person=person, created_by=contributor, year_from=1994
+        )
+        other_team = published_team()
+        data = formset_data(
+            [
+                row_for(
+                    own,
+                    team_name=other_team.full_name,
+                    year_from=2000,
+                    year_to=2001,
+                )
+            ],
+            initial=1,
+        )
+
+        formset = TeamMembershipFormSet(data, instance=person, user=contributor)
+
+        assert formset.is_valid(), formset.errors
+        assert formset.save() == (0, 0, 0)
+        own.refresh_from_db()
+        assert own.team != other_team
+        assert own.year_from == 1994
+
+    def test_contributor_removes_own_row(self):
+        person = published_person()
+        contributor = UserFactory()
+        own = TeamMembershipFactory(person=person, created_by=contributor)
+        data = formset_data([{"id": own.pk, "DELETE": "on"}], initial=1)
+
+        formset = TeamMembershipFormSet(data, instance=person, user=contributor)
+
+        assert formset.is_valid(), formset.errors
+        assert formset.save() == (0, 0, 1)
+        assert not person.memberships.filter(pk=own.pk).exists()
+
+    def test_contributor_cannot_remove_foreign_row_by_url(self):
+        person = published_person()
+        contributor = UserFactory()
+        foreign = TeamMembershipFactory(person=person)
+        data = formset_data([{"id": foreign.pk, "DELETE": "on"}], initial=1)
+
+        formset = TeamMembershipFormSet(data, instance=person, user=contributor)
+
+        formset.is_valid()
+        formset.save()
+        assert person.memberships.filter(pk=foreign.pk).exists()
+
+    def test_team_id_disambiguates_same_full_name(self):
+        person = published_person()
+        author = person.created_by
+        first = published_team(name="Соколы", city="Москва")
+        second = published_team(name="Соколы", city="Москва")
+        base_row = {"team_name": first.full_name}
+
+        without_id = formset_data([dict(base_row)], initial=0)
+        ambiguous = TeamMembershipFormSet(without_id, instance=person, user=author)
+        assert not ambiguous.is_valid()
+
+        with_id = formset_data([dict(base_row, team_id=first.pk)], initial=0)
+        resolved = TeamMembershipFormSet(with_id, instance=person, user=author)
+        assert resolved.is_valid(), resolved.errors
+        assert resolved.save() == (1, 0, 0)
+        assert person.memberships.get().team == first
+        assert second.pk != first.pk
+
+    def test_team_id_with_other_name_does_not_win(self):
+        person = published_person()
+        author = person.created_by
+        first = published_team(name="Первая")
+        second = published_team(name="Вторая")
+        data = formset_data(
+            [{"team_name": first.full_name, "team_id": second.pk}], initial=0
+        )
+
+        formset = TeamMembershipFormSet(data, instance=person, user=author)
+
+        assert formset.is_valid(), formset.errors
+        assert formset.save() == (1, 0, 0)
+        assert person.memberships.get().team == first
+
+    def test_duplicate_new_row_is_an_error(self):
+        person = published_person()
+        author = person.created_by
+        team = published_team()
+        existing = TeamMembershipFactory(
+            person=person, team=team, year_from=1994, role=Role.PLAYER
+        )
+        data = formset_data(
+            [
+                row_for(existing),
+                {
+                    "team_name": team.full_name,
+                    "year_from": 1994,
+                    "role": Role.PLAYER,
+                },
+            ],
+            initial=1,
+        )
+
+        formset = TeamMembershipFormSet(data, instance=person, user=author)
+
+        assert not formset.is_valid()
+        errors = formset.forms[1].errors["team_name"]
+        assert "уже указана" in " ".join(errors)
+
+    def test_changing_row_into_duplicate_is_an_error(self):
+        person = published_person()
+        author = person.created_by
+        team = published_team()
+        first = TeamMembershipFactory(
+            person=person, team=team, year_from=1994, role=Role.PLAYER
+        )
+        second = TeamMembershipFactory(
+            person=person, team=published_team(), year_from=1995, role=Role.PLAYER
+        )
+        data = formset_data(
+            [
+                row_for(first),
+                row_for(
+                    second,
+                    team_name=team.full_name,
+                    team_id=team.pk,
+                    year_from=1994,
+                    role=Role.PLAYER,
+                ),
+            ],
+            initial=2,
+        )
+
+        formset = TeamMembershipFormSet(data, instance=person, user=author)
+
+        assert not formset.is_valid()
+        errors = formset.forms[1].errors["team_name"]
+        assert "уже указана" in " ".join(errors)
+
+    def test_year_to_before_year_from_is_row_error(self):
+        person = published_person()
+        team = published_team()
+        data = formset_data(
+            [
+                {
+                    "team_name": team.full_name,
+                    "year_from": 1998,
+                    "year_to": 1994,
+                }
+            ]
+        )
+
+        formset = TeamMembershipFormSet(data, instance=person, user=person.created_by)
+
+        assert not formset.is_valid()
+        assert "year_to" in formset.forms[0].errors
+
+    def test_year_out_of_range_is_row_error(self):
+        person = published_person()
+        team = published_team()
+        future = timezone.now().year + 1
+        data = formset_data(
+            [
+                {
+                    "team_name": team.full_name,
+                    "year_from": 1800,
+                    "year_to": future,
+                }
+            ]
+        )
+
+        formset = TeamMembershipFormSet(data, instance=person, user=person.created_by)
+
+        assert not formset.is_valid()
+        assert "year_from" in formset.forms[0].errors
+        assert "year_to" in formset.forms[0].errors
+
+    def test_limit_counts_deleted_and_new_rows(self):
+        person = published_person()
+        author = person.created_by
+        memberships = [
+            TeamMembershipFactory(
+                person=person, team=published_team(), year_from=2000 + index
+            )
+            for index in range(MAX_PERSON_MEMBERSHIPS)
+        ]
+        new_team = published_team()
+
+        over_limit = formset_data(
+            [
+                {
+                    "team_name": new_team.full_name,
+                    "year_from": 1994,
+                }
+            ]
+        )
+        formset = TeamMembershipFormSet(over_limit, instance=person, user=author)
+        assert not formset.is_valid()
+        assert "максимум команд" in str(formset.non_form_errors())
+
+        swapped = formset_data(
+            [
+                row_for(memberships[0], DELETE="on"),
+                {
+                    "team_name": new_team.full_name,
+                    "year_from": 1994,
+                },
+            ],
+            initial=1,
+        )
+        formset = TeamMembershipFormSet(swapped, instance=person, user=author)
+        assert formset.is_valid(), formset.errors
+        assert formset.save() == (1, 0, 1)
+
+    def test_position_outside_list_is_shown_as_other(self):
+        person = published_person()
+        TeamMembershipFactory(person=person, position="неизвестное амплуа")
+
+        formset = TeamMembershipFormSet(instance=person, user=person.created_by)
+        form = formset.initial_forms[0]
+
+        assert form.initial["position_choice"] == POSITION_OTHER
+        assert form.initial["position_other"] == "неизвестное амплуа"
+
+    def test_position_other_is_saved_as_text(self):
+        person = published_person()
+        membership = TeamMembershipFactory(
+            person=person, team=published_team(), position="питчер"
+        )
+        data = formset_data(
+            [
+                row_for(
+                    membership,
+                    position_choice=POSITION_OTHER,
+                    position_other="капитан",
+                )
+            ],
+            initial=1,
+        )
+
+        formset = TeamMembershipFormSet(data, instance=person, user=person.created_by)
+
+        assert formset.is_valid(), formset.errors
+        assert formset.save() == (0, 1, 0)
+        membership.refresh_from_db()
+        assert membership.position == "капитан"
+
+    def test_create_team_link_keeps_next_with_photo(self):
+        author = UserFactory()
+        person = published_person(created_by=author)
+        page_url = reverse("catalog:person_update", args=[person.slug]) + "?photo=5"
+        form = TeamMembershipRowForm(
+            {"team_name": "Неизвестная", "role": Role.PLAYER},
+            person=person,
+            user=author,
+            can_edit=True,
+            page_url=page_url,
+        )
+
+        assert not form.is_valid()
+        assert form.unresolved == "Неизвестная"
+        parts = urlsplit(form.create_team_url)
+        query = parse_qs(parts.query)
+        assert parts.path == reverse("catalog:team_create")
+        assert query["name"] == ["Неизвестная"]
+        assert query["next"] == [page_url]
+
+    def test_contributor_gets_hint_instead_of_link(self):
+        person = published_person()
+        form = TeamMembershipRowForm(
+            {"team_name": "Неизвестная"},
+            person=person,
+            user=UserFactory(),
+            can_edit=False,
+        )
+
+        assert not form.is_valid()
+        assert form.unresolved == "Неизвестная"
+        assert form.create_team_url == ""
+        assert "может указать" in form.contributor_team_hint
+
+    def test_initial_team_fills_first_extra_row(self):
+        person = published_person()
+        team = published_team()
+        formset = TeamMembershipFormSet(
+            instance=person,
+            user=person.created_by,
+            initial=[{"team_name": team.full_name, "team_id": team.pk}],
+        )
+
+        extra = formset.extra_forms[0]
+        assert extra.initial["team_name"] == team.full_name
+        assert extra.initial["team_id"] == team.pk
+
+    def test_contributor_options_only_photo_teams(self):
+        person = published_person()
+        photo_team = published_team(name="С фото")
+        other_team = published_team(name="Без фото")
+        photo = PhotoFactory(team=photo_team, year=1994)
+        PhotoPersonFactory(photo=photo, person=person)
+
+        contributor_formset = TeamMembershipFormSet(instance=person, user=UserFactory())
+        options = contributor_formset.extra_forms[0].team_options
+        assert photo_team.full_name in options
+        assert other_team.full_name not in options
+
+        author_formset = TeamMembershipFormSet(instance=person, user=person.created_by)
+        author_options = author_formset.extra_forms[0].team_options
+        assert photo_team.full_name in author_options
+        assert other_team.full_name in author_options

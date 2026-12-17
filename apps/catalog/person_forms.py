@@ -9,12 +9,17 @@
 не трогает.
 """
 
+from collections import Counter
+
 from django import forms
 from django.core.validators import MaxValueValidator, MinValueValidator
+from django.forms.models import BaseInlineFormSet, inlineformset_factory
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
-from apps.catalog.models import Person, PersonName, Role
+from apps.catalog.models import Person, PersonName, Role, TeamMembership
 from apps.catalog.person_names import (
     MAX_PERSON_NAMES,
     add_person_names,
@@ -23,14 +28,22 @@ from apps.catalog.person_names import (
     remove_person_name,
     split_other_names,
 )
-from apps.catalog.person_rules import contribute_fields
+from apps.catalog.person_rules import can_edit_person, contribute_fields
 from apps.catalog.person_teams import (
     MAX_PERSON_MEMBERSHIPS,
+    POSITION_CHOICES,
+    POSITION_OTHER,
     add_membership,
+    can_add_membership,
+    can_remove_membership,
     membership_limit_reached,
+    membership_team_options,
+    membership_team_queryset,
     person_photo_teams,
+    remove_membership,
     resolve_team,
     team_queryset,
+    update_membership,
 )
 from apps.core.forms import BootstrapFormMixin
 
@@ -335,6 +348,427 @@ class PersonNamesForm(BootstrapFormMixin, forms.Form):
                         removed += 1
         self.has_changes = bool(created or removed)
         return created
+
+
+POSITION_VALUES = {value for value, _label in POSITION_CHOICES}
+
+
+class TeamMembershipRowForm(BootstrapFormMixin, forms.ModelForm):
+    """Одна строка карьеры: команда, годы, роль и позиция.
+
+    Команда вводится названием и резолвится общим `resolve_team()`,
+    а позиция выбирается из списка с вариантом «другое». Скрытый
+    `team_id` уточняет неоднозначное название, но только если команда
+    доступна и название с ней совпадает: подделанный id не подменит
+    выбранную человеком команду.
+
+    Строка — не самостоятельная форма: правила добавления, снятия
+    и лимита проверяет формсет, а запись идёт через сервисы членства.
+    """
+
+    id = forms.IntegerField(required=False, widget=forms.HiddenInput)
+    team_name = forms.CharField(
+        label=_("Команда"),
+        max_length=300,
+        required=False,
+        widget=forms.TextInput(
+            attrs={"list": "membership-team-options", "autocomplete": "off"}
+        ),
+        help_text=_("Начните вводить — появятся команды из архива."),
+    )
+    team_id = forms.IntegerField(required=False, widget=forms.HiddenInput)
+    year_from = forms.IntegerField(label=_("С года"), required=False)
+    year_to = forms.IntegerField(label=_("По год"), required=False)
+    role = forms.ChoiceField(
+        label=_("Роль"), choices=Role.choices, initial=Role.PLAYER, required=False
+    )
+    position_choice = forms.ChoiceField(
+        label=_("Позиция"), choices=POSITION_CHOICES, required=False
+    )
+    position_other = forms.CharField(
+        label=_("Другая позиция"), max_length=100, required=False
+    )
+    DELETE = forms.BooleanField(label=_("Снять"), required=False)
+
+    class Meta:
+        model = TeamMembership
+        fields = []
+
+    def __init__(
+        self,
+        *args,
+        person,
+        user=None,
+        photo=None,
+        can_edit=False,
+        page_url="",
+        **kwargs,
+    ):
+        super().__init__(*args, **kwargs)
+        self.person = person
+        self.user = user
+        self.photo = photo
+        self.can_edit = can_edit
+        self.page_url = page_url
+        # Ненайденное название шаблон выводит ссылкой «Создать команду»:
+        # в текст ошибки ссылку не вставить, он экранируется.
+        self.unresolved = ""
+        self.is_existing = bool(self.instance and self.instance.pk)
+        if self.is_existing and not can_edit:
+            # Вкладчик снимает своё членство, но не переписывает его:
+            # поля убираются до отрисовки, и подделанный POST их не
+            # примет.
+            for name in list(self.fields):
+                if name not in ("id", "DELETE"):
+                    del self.fields[name]
+            self.initial["id"] = self.instance.pk
+            return
+        this_year = timezone.now().year
+        for name in ("year_from", "year_to"):
+            self.fields[name].validators.extend(
+                [MinValueValidator(MIN_BIRTH_YEAR), MaxValueValidator(this_year)]
+            )
+        if not self.is_existing:
+            return
+        self.initial["id"] = self.instance.pk
+        team = self.instance.team
+        self.initial.setdefault("team_name", team.full_name)
+        self.initial.setdefault("team_id", team.pk)
+        self.initial.setdefault("year_from", self.instance.year_from)
+        self.initial.setdefault("year_to", self.instance.year_to)
+        self.initial.setdefault("role", self.instance.role)
+        position = self.instance.position or ""
+        if position in POSITION_VALUES:
+            self.initial.setdefault("position_choice", position)
+        elif position:
+            # Значение вне списка не теряется: оно показывается как
+            # «другое» с текстом рядом.
+            self.initial.setdefault("position_choice", POSITION_OTHER)
+            self.initial.setdefault("position_other", position)
+
+    def _post_clean(self):
+        """Модель проверяют сервисы: поля строки не совпадают с колонками."""
+
+    @property
+    def team_options(self):
+        """Подсказки `<datalist>`: те же команды, что найдёт резолв."""
+        return [
+            team.full_name
+            for team in membership_team_options(self.user, self.person, self.photo)
+        ]
+
+    @property
+    def create_team_url(self):
+        """Ссылка «Создать команду» с возвратом на страницу карточки."""
+        if not (self.can_edit and self.unresolved):
+            return ""
+        params = {"name": self.unresolved}
+        if self.page_url:
+            params["next"] = self.page_url
+        return f"{reverse('catalog:team_create')}?{urlencode(params)}"
+
+    @property
+    def contributor_team_hint(self):
+        """Что делать вкладчику, если команды нет на снимках человека."""
+        if self.can_edit or not self.unresolved:
+            return ""
+        return str(
+            _(
+                "Команду, которой нет на фотографиях человека, может указать "
+                "автор карточки или модератор."
+            )
+        )
+
+    def has_changed(self):
+        if self.is_bound and self.empty_permitted and self._row_is_empty():
+            # Пустая строка добавления не обязана заполнять роль: без
+            # JavaScript браузер шлёт значение по умолчанию, и оно не
+            # должно выглядеть правкой.
+            return False
+        return super().has_changed()
+
+    def _row_is_empty(self):
+        for name in (
+            "team_name",
+            "team_id",
+            "year_from",
+            "year_to",
+            "position_choice",
+            "position_other",
+        ):
+            value = self.data.get(self.add_prefix(name))
+            if value not in (None, ""):
+                return False
+        return True
+
+    def clean(self):
+        cleaned = super().clean()
+        if "team_name" not in self.fields:
+            return cleaned
+        team_name = (cleaned.get("team_name") or "").strip()
+        team_id = cleaned.get("team_id")
+        year_from = cleaned.get("year_from")
+        year_to = cleaned.get("year_to")
+        position_choice = cleaned.get("position_choice") or ""
+        position_other = (cleaned.get("position_other") or "").strip()
+        has_content = any(
+            [
+                team_name,
+                team_id,
+                year_from,
+                year_to,
+                position_choice,
+                position_other,
+            ]
+        )
+        if self.is_existing or has_content:
+            team = self._resolve_team(team_id, team_name)
+            if team is not None:
+                cleaned["team"] = team
+            elif "team_name" not in self.errors:
+                if not team_name:
+                    self.add_error("team_name", _("Укажите команду."))
+                else:
+                    self.unresolved = team_name
+                    self.add_error(
+                        "team_name",
+                        _(
+                            "Не удалось найти «%(name)s». Проверьте название. "
+                            "Если команду завели недавно, её ещё не опубликовал "
+                            "модератор — тогда она появится в списке после "
+                            "публикации."
+                        )
+                        % {"name": team_name},
+                    )
+        if year_from and year_to and year_to < year_from:
+            self.add_error("year_to", _("Год «по» не может быть раньше года «с»."))
+        cleaned["role"] = cleaned.get("role") or Role.PLAYER
+        if position_choice == POSITION_OTHER:
+            position = position_other
+        elif position_choice:
+            position = position_choice
+        else:
+            position = position_other
+        cleaned["position"] = position
+        return cleaned
+
+    def _resolve_team(self, team_id, team_name):
+        """Команда строки: скрытый id, если название с ним совпало."""
+        if team_id:
+            candidate = (
+                membership_team_queryset(self.user, self.person, self.photo)
+                .filter(pk=team_id)
+                .first()
+            )
+            if (
+                candidate is not None
+                and team_name
+                and team_name.casefold() == candidate.full_name.casefold()
+            ):
+                return candidate
+        if not team_name:
+            return None
+        return resolve_team(self.user, team_name, self.person, self.photo)
+
+
+class BaseTeamMembershipFormSet(BaseInlineFormSet):
+    """Формсет карьеры: строки членств и две пустые на добавление.
+
+    Полный редактор правит и снимает любые строки, вкладчик — только
+    снимает свои и добавляет новые команды с фотографий человека.
+    Поэтому выборка существующих строк для вкладчика сужается до тех,
+    что он вправе снять, а поля такой строки убирает форма.
+    """
+
+    def __init__(self, *args, user=None, photo=None, page_url="", **kwargs):
+        kwargs.setdefault("prefix", "memberships")
+        self.user = user
+        self.photo = photo
+        self.page_url = page_url
+        self.can_edit = False
+        super().__init__(*args, **kwargs)
+        self.can_edit = can_edit_person(user, self.instance)
+
+    def get_queryset(self):
+        if not hasattr(self, "_queryset"):
+            qs = super().get_queryset().select_related("team")
+            if not self.can_edit:
+                ids = [
+                    membership.pk
+                    for membership in qs
+                    if can_remove_membership(self.user, self.instance, membership)
+                ]
+                qs = qs.filter(pk__in=ids)
+            self._queryset = qs
+        return self._queryset
+
+    def add_fields(self, form, index):
+        super().add_fields(form, index)
+        if self.can_edit or not (form.instance and form.instance.pk):
+            return
+        # `BaseInlineFormSet` добавляет поле связи после `__init__` формы:
+        # вкладчику строка доступна только чекбоксом снятия, и связь ему
+        # тоже не поле для правки.
+        for name in list(form.fields):
+            if name not in ("id", "DELETE"):
+                del form.fields[name]
+
+    def get_form_kwargs(self, index):
+        kwargs = super().get_form_kwargs(index)
+        kwargs.update(
+            {
+                "person": self.instance,
+                "user": self.user,
+                "photo": self.photo,
+                "can_edit": self.can_edit,
+                "page_url": self.page_url,
+            }
+        )
+        return kwargs
+
+    def clean(self):
+        super().clean()
+        person = self.instance
+        user = self.user
+        deleted = set(self.deleted_forms)
+        seen = Counter()
+        for form in self.initial_forms:
+            if form in deleted or form.has_changed():
+                continue
+            instance = form.instance
+            if instance is None or not instance.pk:
+                continue
+            seen[(instance.team_id, instance.role, instance.year_from)] += 1
+
+        new_count = 0
+        for form in self.forms:
+            if form in deleted:
+                instance = form.instance
+                if (
+                    instance is not None
+                    and instance.pk
+                    and not can_remove_membership(user, person, instance)
+                ):
+                    form.add_error(
+                        "DELETE",
+                        _(
+                            "Снять команду может автор карточки, модератор "
+                            "или тот, кто её указал."
+                        ),
+                    )
+                continue
+            if form.errors or not form.has_changed():
+                continue
+            cleaned = form.cleaned_data
+            team = cleaned.get("team")
+            if team is None:
+                continue
+            instance = form.instance
+            is_existing = bool(instance and instance.pk)
+            if is_existing:
+                if not can_edit_person(user, person):
+                    form.add_error(
+                        None,
+                        _(
+                            "Эту команду может изменить только автор карточки "
+                            "или модератор."
+                        ),
+                    )
+                    continue
+            elif not can_add_membership(user, person, team, self.photo):
+                form.add_error(
+                    "team_name",
+                    _("Эту команду может указать только автор карточки или модератор."),
+                )
+                continue
+            key = (team.pk, cleaned.get("role"), cleaned.get("year_from"))
+            if seen[key]:
+                form.add_error("team_name", _("Такая команда уже указана."))
+                continue
+            seen[key] += 1
+            if not is_existing:
+                new_count += 1
+
+        if any(form.errors for form in self.forms if form not in deleted):
+            return
+        deleted_existing = sum(
+            1
+            for form in self.forms
+            if form in deleted
+            and form.instance is not None
+            and form.instance.pk
+            and form.instance.person_id == person.pk
+        )
+        remaining = person.memberships.count() - deleted_existing + new_count
+        if remaining > MAX_PERSON_MEMBERSHIPS:
+            raise forms.ValidationError(
+                _("У человека уже максимум команд (%(limit)s).")
+                % {"limit": MAX_PERSON_MEMBERSHIPS}
+            )
+
+    def save(self):
+        """Применить строки через сервисы членства.
+
+        Возвращает счётчики (добавлено, изменено, снято): представление
+        по ним решает, что сообщить человеку. Права и дубли проверяет
+        `clean()`, а сервисы защищают от гонки и чужой строки.
+        """
+        person = self.instance
+        user = self.user
+        added = updated = removed = 0
+        deleted = set(self.deleted_forms)
+        for form in self.forms:
+            if form not in deleted:
+                continue
+            instance = form.instance
+            if instance is None or not instance.pk:
+                continue
+            if can_remove_membership(user, person, instance):
+                if remove_membership(person, instance):
+                    removed += 1
+        for form in self.forms:
+            if form in deleted or form.errors or not form.has_changed():
+                continue
+            cleaned = form.cleaned_data
+            team = cleaned.get("team")
+            if team is None:
+                continue
+            instance = form.instance
+            if instance is not None and instance.pk:
+                if update_membership(
+                    person,
+                    instance,
+                    team=team,
+                    year_from=cleaned.get("year_from"),
+                    year_to=cleaned.get("year_to"),
+                    role=cleaned.get("role"),
+                    position=cleaned.get("position", ""),
+                ):
+                    updated += 1
+            elif can_add_membership(user, person, team, self.photo):
+                membership = add_membership(
+                    person,
+                    team,
+                    year_from=cleaned.get("year_from"),
+                    year_to=cleaned.get("year_to"),
+                    role=cleaned.get("role"),
+                    position=cleaned.get("position", ""),
+                    user=user,
+                )
+                if membership is not None:
+                    added += 1
+        return added, updated, removed
+
+
+TeamMembershipFormSet = inlineformset_factory(
+    Person,
+    TeamMembership,
+    form=TeamMembershipRowForm,
+    formset=BaseTeamMembershipFormSet,
+    extra=2,
+    can_delete=True,
+    fields=[],
+)
 
 
 class PersonMembershipForm(BootstrapFormMixin, forms.Form):
