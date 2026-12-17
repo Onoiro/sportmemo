@@ -139,3 +139,22 @@ def publish_with_attributes(obj, attributes):
     obj.save(update_fields=["attributes", "updated_at"])
     obj.publish()
     return obj
+
+
+def membership_formset_data(rows=None, *, initial=0, prefix="memberships"):
+    """Данные формсета карьеры: management form плюс строки.
+
+    Единая форма человека отправляет карьеру, имена и основное одним
+    POST, поэтому тестам нужен один сборщик данных формсета.
+    """
+    rows = rows or []
+    data = {
+        f"{prefix}-TOTAL_FORMS": str(len(rows)),
+        f"{prefix}-INITIAL_FORMS": str(initial),
+        f"{prefix}-MIN_NUM_FORMS": "0",
+        f"{prefix}-MAX_NUM_FORMS": "1000",
+    }
+    for index, row in enumerate(rows):
+        for name, value in row.items():
+            data[f"{prefix}-{index}-{name}"] = value
+    return data

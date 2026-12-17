@@ -5,6 +5,8 @@
 вправе» и «что пусто» должно значить одно и то же во всех точках.
 """
 
+from urllib.parse import parse_qs, urlsplit
+
 import pytest
 from django.contrib.contenttypes.models import ContentType
 from django.core import mail
@@ -13,7 +15,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.catalog.models import NameKind, NameVisibility
+from apps.catalog.models import NameVisibility, Role
 from apps.catalog.person_rules import (
     MISSING_KEYS,
     can_change_visibility,
@@ -44,6 +46,7 @@ from tests.factories import (
     TeamMembershipFactory,
     UserFactory,
 )
+from tests.utils import membership_formset_data
 
 pytestmark = pytest.mark.django_db
 
@@ -584,8 +587,16 @@ def edit_data(person, **overrides):
     return data
 
 
+def edit_post_data(person, *, other_names="", memberships=None, **overrides):
+    """Данные единой формы: основное, имена и формсет карьеры."""
+    data = edit_data(person, **overrides)
+    data["other_names"] = other_names
+    data.update(membership_formset_data(memberships))
+    return data
+
+
 class TestPersonEditPage:
-    """Полная правка `/people/<slug>/edit/`: права, поля, пересчёт имени."""
+    """Единая страница `/people/<slug>/edit/`: права, поля, одна кнопка."""
 
     def test_author_opens_edit_page(self, client):
         author = UserFactory()
@@ -596,6 +607,8 @@ class TestPersonEditPage:
 
         assert response.status_code == 200
         assert "first_name" in response.context["form"].fields
+        assert "formset" in response.context
+        assert "names_form" in response.context
 
     def test_moderator_opens_edit_page(self, client):
         person = full_person()
@@ -606,7 +619,7 @@ class TestPersonEditPage:
         assert response.status_code == 200
 
     def test_stranger_gets_404(self, client):
-        person = full_person(status=Status.PUBLISHED)
+        person = full_person(status=Status.DRAFT)
         client.force_login(UserFactory())
 
         response = client.get(reverse("catalog:person_update", args=[person.slug]))
@@ -637,7 +650,7 @@ class TestPersonEditPage:
 
         response = client.post(
             reverse("catalog:person_update", args=[person.slug]),
-            edit_data(person, last_name="Смирнов", bio="Играл за «Соколов»."),
+            edit_post_data(person, last_name="Смирнов", bio="Играл за «Соколов»."),
         )
 
         assert response.status_code == 302
@@ -648,6 +661,66 @@ class TestPersonEditPage:
         # админки: `display_name` пересчитывает сама модель.
         assert person.public_name.endswith("Смирнов")
 
+    def test_one_post_saves_main_career_names_and_bio(self, client):
+        author = UserFactory()
+        person = full_person(created_by=author, bio="")
+        team = TeamFactory(status=Status.PUBLISHED)
+        client.force_login(author)
+
+        data = edit_post_data(
+            person,
+            bio="Играл за «Соколов».",
+            other_names="Ваня, Петя",
+            memberships=[
+                {
+                    "team_name": team.full_name,
+                    "team_id": team.pk,
+                    "year_from": 1994,
+                    "year_to": 1995,
+                    "role": Role.PLAYER,
+                    "position_choice": "питчер",
+                }
+            ],
+        )
+        response = client.post(
+            reverse("catalog:person_update", args=[person.slug]), data
+        )
+
+        assert response.status_code == 302
+        person.refresh_from_db()
+        assert person.bio == "Играл за «Соколов»."
+        assert sorted(person.names.values_list("value", flat=True)) == ["Ваня", "Петя"]
+        membership = person.memberships.get()
+        assert membership.team == team
+        assert membership.year_from == 1994
+        assert membership.position == "питчер"
+
+    def test_error_in_one_part_saves_nothing(self, client):
+        author = UserFactory()
+        person = full_person(created_by=author, last_name="Смирнов", bio="")
+        client.force_login(author)
+
+        data = edit_post_data(
+            person,
+            last_name="Петров",
+            bio="Новый текст.",
+            other_names="Ваня",
+            memberships=[{"team_name": "Неизвестные", "role": Role.PLAYER}],
+        )
+        response = client.post(
+            reverse("catalog:person_update", args=[person.slug]), data
+        )
+
+        assert response.status_code == 400
+        person.refresh_from_db()
+        assert person.last_name == "Смирнов"
+        assert person.bio == ""
+        assert not person.names.exists()
+        assert not person.memberships.exists()
+        page = response.content.decode()
+        assert "Проверьте ошибки в форме" in page
+        assert "Не удалось найти" in page
+
     def test_next_field_returns_to_source(self, client):
         author = UserFactory()
         person = full_person(created_by=author)
@@ -655,7 +728,7 @@ class TestPersonEditPage:
 
         response = client.post(
             reverse("catalog:person_update", args=[person.slug]),
-            edit_data(person, next="/moderation/people/"),
+            edit_post_data(person, next="/moderation/people/"),
         )
 
         assert response.status_code == 302
@@ -671,7 +744,7 @@ class TestPersonEditPage:
 
         client.post(
             reverse("catalog:person_update", args=[person.slug]),
-            edit_data(person, name_visibility=NameVisibility.FIRST_NAME_ONLY),
+            edit_post_data(person, name_visibility=NameVisibility.FIRST_NAME_ONLY),
         )
 
         person.refresh_from_db()
@@ -686,7 +759,7 @@ class TestPersonEditPage:
 
         client.post(
             reverse("catalog:person_update", args=[person.slug]),
-            edit_data(person, name_visibility=NameVisibility.FIRST_NAME_ONLY),
+            edit_post_data(person, name_visibility=NameVisibility.FIRST_NAME_ONLY),
         )
 
         person.refresh_from_db()
@@ -699,12 +772,13 @@ class TestPersonEditPage:
 
         response = client.post(
             reverse("catalog:person_update", args=[person.slug]),
-            edit_data(person, death_year=1960),
+            edit_post_data(person, death_year=1960),
         )
 
-        assert response.status_code == 200
+        assert response.status_code == 400
         person.refresh_from_db()
         assert person.death_year is None
+        assert "Год смерти" in response.content.decode()
 
     def test_save_closes_author_correction(self, client):
         author = UserFactory()
@@ -718,11 +792,96 @@ class TestPersonEditPage:
 
         client.post(
             reverse("catalog:person_update", args=[person.slug]),
-            edit_data(person, birth_year=1971),
+            edit_post_data(person, birth_year=1971),
         )
 
         report.refresh_from_db()
         assert report.status == ReportStatus.RESOLVED
+
+    def test_template_has_one_save_button_and_no_nested_forms(self, client):
+        author = UserFactory()
+        person = full_person(created_by=author)
+        client.force_login(author)
+
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
+        page = response.content.decode()
+
+        assert page.count('<button class="btn btn-primary" type="submit">') == 1
+        assert page.count('<form class="person-form"') == 1
+        # У секций нет своих форм: старых адресов действий в разметке нет.
+        assert "/names/add/" not in page
+        assert "/teams/add/" not in page
+
+    def test_owner_gets_first_person_bio_labels(self, client):
+        person = full_person()
+        owner = make_owner(person)
+        client.force_login(owner)
+
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
+
+        assert response.status_code == 200
+        form = response.context["form"]
+        assert response.context["is_owner"] is True
+        assert response.context["can_edit"] is True
+        assert form.fields["bio"].label == "О себе"
+        assert "Расскажите о себе" in str(form.fields["bio"].help_text)
+        assert "name_visibility" not in form.fields
+        assert "О себе" in response.content.decode()
+
+    def test_owner_saves_full_card(self, client):
+        person = full_person(bio="")
+        owner = make_owner(person)
+        client.force_login(owner)
+
+        response = client.post(
+            reverse("catalog:person_update", args=[person.slug]),
+            edit_post_data(person, bio="Играл за «Соколов»."),
+        )
+
+        assert response.status_code == 302
+        person.refresh_from_db()
+        assert person.bio == "Играл за «Соколов»."
+
+    def test_owner_does_not_change_visibility(self, client):
+        person = full_person()
+        owner = make_owner(person)
+        client.force_login(owner)
+
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
+        assert "name_visibility" not in response.context["form"].fields
+
+        client.post(
+            reverse("catalog:person_update", args=[person.slug]),
+            edit_post_data(person, name_visibility=NameVisibility.FIRST_NAME_ONLY),
+        )
+
+        person.refresh_from_db()
+        assert person.name_visibility == NameVisibility.FULL
+
+    def test_trusted_edits_published_person(self, client):
+        person = published_person(bio="")
+        trusted = UserFactory(is_trusted=True)
+        client.force_login(trusted)
+
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
+        assert response.status_code == 200
+        assert response.context["can_edit"] is True
+
+        client.post(
+            reverse("catalog:person_update", args=[person.slug]),
+            edit_post_data(person, bio="Уточнил биографию."),
+        )
+
+        person.refresh_from_db()
+        assert person.bio == "Уточнил биографию."
+
+    def test_trusted_gets_404_on_draft(self, client):
+        person = full_person(status=Status.DRAFT)
+        client.force_login(UserFactory(is_trusted=True))
+
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
+
+        assert response.status_code == 404
 
 
 def contribute_data(person, **overrides):
@@ -736,14 +895,22 @@ def contribute_data(person, **overrides):
     return data
 
 
+def contribute_post_data(person, **overrides):
+    """Данные единой формы для вкладчика: только пустые поля."""
+    data = contribute_data(person, **overrides)
+    data["other_names"] = data.pop("other_names", "")
+    data.update(membership_formset_data())
+    return data
+
+
 class TestPersonContributePage:
-    """Дополнение `/people/<slug>/contribute/`: права, поля, чужой вклад."""
+    """Вкладчик на единой странице: только пустые поля и «Уже указано»."""
 
     def test_stranger_opens_page_for_published_person(self, client):
         person = published_person(last_name="", birth_year=None)
         client.force_login(UserFactory())
 
-        response = client.get(reverse("catalog:person_contribute", args=[person.slug]))
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
 
         assert response.status_code == 200
         assert list(response.context["form"].fields) == [
@@ -751,20 +918,38 @@ class TestPersonContributePage:
             "middle_name",
             "birth_year",
         ]
+        assert response.context["can_edit"] is False
 
     def test_anonymous_is_redirected_to_login(self, client):
         person = published_person()
 
-        response = client.get(reverse("catalog:person_contribute", args=[person.slug]))
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
 
         assert response.status_code == 302
         assert "/accounts/login/" in response["Location"]
+
+    def test_contribute_redirects_to_edit_with_query(self, client):
+        person = published_person()
+        client.force_login(UserFactory())
+
+        response = client.get(
+            reverse("catalog:person_contribute", args=[person.slug])
+            + "?photo=5&next=/moderation/people/"
+        )
+
+        assert response.status_code == 302
+        parts = urlsplit(response["Location"])
+        assert parts.path == reverse("catalog:person_update", args=[person.slug])
+        assert parse_qs(parts.query) == {
+            "photo": ["5"],
+            "next": ["/moderation/people/"],
+        }
 
     def test_stranger_gets_404_on_draft(self, client):
         person = PersonFactory(status=Status.DRAFT)
         client.force_login(UserFactory())
 
-        response = client.get(reverse("catalog:person_contribute", args=[person.slug]))
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
 
         assert response.status_code == 404
 
@@ -773,7 +958,7 @@ class TestPersonContributePage:
         person = PersonFactory(status=Status.DRAFT, created_by=author, last_name="")
         client.force_login(author)
 
-        response = client.get(reverse("catalog:person_contribute", args=[person.slug]))
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
 
         assert response.status_code == 200
 
@@ -781,7 +966,7 @@ class TestPersonContributePage:
         person = published_person()
         client.force_login(UserFactory())
 
-        response = client.get(reverse("catalog:person_contribute", args=[person.slug]))
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
 
         assert 'content="noindex, nofollow"' in response.content.decode()
         assert "no-cache" in response["Cache-Control"]
@@ -791,8 +976,8 @@ class TestPersonContributePage:
         client.force_login(UserFactory())
 
         response = client.post(
-            reverse("catalog:person_contribute", args=[person.slug]),
-            contribute_data(person, last_name="Смирнов", birth_year=1971),
+            reverse("catalog:person_update", args=[person.slug]),
+            contribute_post_data(person, last_name="Смирнов", birth_year=1971),
         )
 
         assert response.status_code == 302
@@ -803,26 +988,48 @@ class TestPersonContributePage:
         # Добавленная фамилия должна появиться на сайте без правки админки.
         assert person.public_name.endswith("Смирнов")
 
-    def test_filled_field_is_not_shown(self, client):
-        person = published_person(last_name="Смирнов", birth_year=1971)
+    def test_filled_field_is_not_shown_and_listed_as_already_known(self, client):
+        person = published_person(last_name="Смирнов", birth_year=1971, middle_name="")
         client.force_login(UserFactory())
 
-        response = client.get(reverse("catalog:person_contribute", args=[person.slug]))
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
+        page = response.content.decode()
 
         assert list(response.context["form"].fields) == ["middle_name"]
+        assert "Уже указано" in page
+        assert "Смирнов" in page
+        assert 'name="last_name"' not in page
 
-    def test_forged_post_does_not_overwrite_filled_field(self, client):
-        person = published_person(last_name="Смирнов", birth_year=1971)
+    def test_contributor_has_no_bio_and_no_visibility(self, client):
+        person = published_person(last_name="")
+        client.force_login(UserFactory())
+
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
+        page = response.content.decode()
+
+        assert "bio" not in response.context["form"].fields
+        assert "name_visibility" not in response.context["form"].fields
+        assert 'name="bio"' not in page
+        assert 'name="name_visibility"' not in page
+
+    def test_forged_post_does_not_overwrite_filled_field_or_bio(self, client):
+        person = published_person(last_name="Смирнов", birth_year=1971, bio="Текст.")
         client.force_login(UserFactory())
 
         client.post(
-            reverse("catalog:person_contribute", args=[person.slug]),
-            contribute_data(person, last_name="Петров", birth_year=1980),
+            reverse("catalog:person_update", args=[person.slug]),
+            contribute_post_data(
+                person,
+                last_name="Петров",
+                birth_year=1980,
+                bio="Подделка.",
+            ),
         )
 
         person.refresh_from_db()
         assert person.last_name == "Смирнов"
         assert person.birth_year == 1971
+        assert person.bio == "Текст."
 
     def test_first_name_only_gets_no_fields(self, client):
         person = published_person(
@@ -832,14 +1039,14 @@ class TestPersonContributePage:
         )
         client.force_login(UserFactory())
 
-        response = client.get(reverse("catalog:person_contribute", args=[person.slug]))
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
         assert response.context["form"].fields == {}
 
         # Подделанный POST не открывает фамилию: поля нет в форме, значит
         # значения в базу не попадают.
         client.post(
-            reverse("catalog:person_contribute", args=[person.slug]),
-            contribute_data(person, last_name="Смирнов", birth_year=1971),
+            reverse("catalog:person_update", args=[person.slug]),
+            contribute_post_data(person, last_name="Смирнов", birth_year=1971),
         )
 
         person.refresh_from_db()
@@ -852,8 +1059,8 @@ class TestPersonContributePage:
         client.force_login(UserFactory())
 
         client.post(
-            reverse("catalog:person_contribute", args=[person.slug]),
-            contribute_data(person, last_name="Смирнов"),
+            reverse("catalog:person_update", args=[person.slug]),
+            contribute_post_data(person, last_name="Смирнов"),
         )
 
         person.refresh_from_db()
@@ -871,8 +1078,8 @@ class TestPersonContributePage:
         client.force_login(author)
 
         client.post(
-            reverse("catalog:person_contribute", args=[person.slug]),
-            contribute_data(person, birth_year=1971),
+            reverse("catalog:person_update", args=[person.slug]),
+            edit_post_data(person, birth_year=1971),
         )
 
         report.refresh_from_db()
@@ -887,23 +1094,58 @@ class TestPersonContributePage:
         )
         client.force_login(UserFactory())
 
-        response = client.get(reverse("catalog:person_contribute", args=[person.slug]))
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
 
         assert response.status_code == 200
         assert response.context["form"].fields == {}
 
-    def test_names_block_is_shown(self, client):
+    def test_names_block_is_shown_without_remove_checkboxes(self, client):
         person = published_person(last_name="")
+        PersonNameFactory(person=person, value="Ваня")
         client.force_login(UserFactory())
 
-        response = client.get(reverse("catalog:person_contribute", args=[person.slug]))
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
+        page = response.content.decode()
 
-        assert response.context["can_change_names"] is True
-        assert "person-names" in response.content.decode()
+        assert response.context["can_remove_names"] is False
+        assert "person-names" in page
+        assert 'name="other_names"' in page
+        assert 'name="remove_' not in page
+
+    def test_contributor_adds_name_and_team_from_photo(self, client):
+        person = published_person()
+        team = TeamFactory(status=Status.PUBLISHED)
+        photo = PhotoFactory(team=team, year=1994)
+        PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(UserFactory())
+
+        data = contribute_post_data(person, other_names="Ваня")
+        data.update(
+            membership_formset_data(
+                [
+                    {
+                        "team_name": team.full_name,
+                        "team_id": team.pk,
+                        "year_from": 1994,
+                        "year_to": 1994,
+                    }
+                ]
+            )
+        )
+        response = client.post(
+            reverse("catalog:person_update", args=[person.slug]) + f"?photo={photo.pk}",
+            data,
+        )
+
+        assert response.status_code == 302
+        assert person.names.filter(value="Ваня").exists()
+        membership = person.memberships.get()
+        assert membership.team == team
+        assert membership.year_from == 1994
 
 
 class TestPersonNameVariants:
-    """Варианты имён: добавление и снятие с правами дополнения."""
+    """Варианты имён: добавление и снятие через единую форму."""
 
     def test_author_adds_variant(self, client):
         author = UserFactory()
@@ -911,8 +1153,8 @@ class TestPersonNameVariants:
         client.force_login(author)
 
         response = client.post(
-            reverse("catalog:person_name_add", args=[person.slug]),
-            {"value": "Алеша Петров", "kind": NameKind.ALT_SPELLING, "note": ""},
+            reverse("catalog:person_update", args=[person.slug]),
+            edit_post_data(person, other_names="Алеша Петров"),
         )
 
         assert response.status_code == 302
@@ -923,8 +1165,8 @@ class TestPersonNameVariants:
         client.force_login(UserFactory())
 
         client.post(
-            reverse("catalog:person_name_add", args=[person.slug]),
-            {"value": "Ваня", "kind": NameKind.NICKNAME},
+            reverse("catalog:person_update", args=[person.slug]),
+            contribute_post_data(person, other_names="Ваня"),
         )
 
         assert person.names.filter(value="Ваня").exists()
@@ -934,8 +1176,8 @@ class TestPersonNameVariants:
         client.force_login(UserFactory())
 
         response = client.post(
-            reverse("catalog:person_name_add", args=[person.slug]),
-            {"value": "Ваня", "kind": NameKind.NICKNAME},
+            reverse("catalog:person_update", args=[person.slug]),
+            contribute_post_data(person, other_names="Ваня"),
         )
 
         assert response.status_code == 404
@@ -947,8 +1189,8 @@ class TestPersonNameVariants:
         client.force_login(author)
 
         client.post(
-            reverse("catalog:person_name_add", args=[person.slug]),
-            {"value": "   ", "kind": NameKind.NICKNAME},
+            reverse("catalog:person_update", args=[person.slug]),
+            edit_post_data(person, other_names="   "),
         )
 
         assert not person.names.exists()
@@ -960,8 +1202,8 @@ class TestPersonNameVariants:
         client.force_login(author)
 
         client.post(
-            reverse("catalog:person_name_add", args=[person.slug]),
-            {"value": "ВАНЯ", "kind": NameKind.NICKNAME},
+            reverse("catalog:person_update", args=[person.slug]),
+            edit_post_data(person, other_names="ВАНЯ"),
         )
 
         assert person.names.count() == 1
@@ -972,8 +1214,8 @@ class TestPersonNameVariants:
         client.force_login(author)
 
         client.post(
-            reverse("catalog:person_name_add", args=[person.slug]),
-            {"value": person.full_name, "kind": NameKind.ALT_SPELLING},
+            reverse("catalog:person_update", args=[person.slug]),
+            edit_post_data(person, other_names=person.full_name),
         )
 
         assert not person.names.exists()
@@ -982,8 +1224,8 @@ class TestPersonNameVariants:
         person = published_person()
 
         response = client.post(
-            reverse("catalog:person_name_add", args=[person.slug]),
-            {"value": "Ваня", "kind": NameKind.NICKNAME},
+            reverse("catalog:person_update", args=[person.slug]),
+            contribute_post_data(person, other_names="Ваня"),
         )
 
         assert response.status_code == 302
@@ -996,8 +1238,10 @@ class TestPersonNameVariants:
         variant = PersonNameFactory(person=person)
         client.force_login(author)
 
+        data = edit_post_data(person)
+        data[f"remove_{variant.pk}"] = "on"
         response = client.post(
-            reverse("catalog:person_name_remove", args=[person.slug, variant.pk])
+            reverse("catalog:person_update", args=[person.slug]), data
         )
 
         assert response.status_code == 302
@@ -1009,12 +1253,25 @@ class TestPersonNameVariants:
         other = PersonNameFactory()
         client.force_login(author)
 
+        data = edit_post_data(person)
+        data[f"remove_{other.pk}"] = "on"
         response = client.post(
-            reverse("catalog:person_name_remove", args=[person.slug, other.pk])
+            reverse("catalog:person_update", args=[person.slug]), data
         )
 
         assert response.status_code == 302
         assert other.__class__.objects.filter(pk=other.pk).exists()
+
+    def test_contributor_cannot_remove_variant(self, client):
+        person = published_person()
+        variant = PersonNameFactory(person=person, value="Ваня")
+        client.force_login(UserFactory())
+
+        data = contribute_post_data(person)
+        data[f"remove_{variant.pk}"] = "on"
+        client.post(reverse("catalog:person_update", args=[person.slug]), data)
+
+        assert person.names.filter(pk=variant.pk).exists()
 
 
 class TestPersonMergeRelations:

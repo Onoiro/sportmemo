@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block breadcrumbs %}
     {% include "partials/breadcrumbs.html" %}
@@ -8,16 +8,43 @@
 {% block content %}
 <div class="container">
     <header class="page-header">
-        <h1 class="page-header__title">{% trans "Редактирование сведений" %}</h1>
+        <h1 class="page-header__title">
+            {% if can_edit %}
+                {% trans "Редактирование сведений" %}
+            {% else %}
+                {% trans "Дополнить сведения" %}
+            {% endif %}
+        </h1>
         <p class="page-header__lead">
-            {% blocktranslate with name=person.public_name %}Правка карточки {{ name }}. Изменения появятся на сайте сразу.{% endblocktranslate %}
+            {% if can_edit %}
+                {% blocktranslate with name=person.public_name %}Правка карточки {{ name }}. Изменения появятся на сайте сразу.{% endblocktranslate %}
+            {% else %}
+                {% blocktranslate with name=person.public_name %}Дополнение карточки {{ name }}. Заполненные поля здесь не показываются: изменить их может автор или модератор.{% endblocktranslate %}
+            {% endif %}
         </p>
-        <p class="form-text">
-            {% trans "Пустые сведения о человеке дополняет сообщество. Видимость имени меняет только модератор: фамилия несовершеннолетнего не публикуется без его решения." %}
-        </p>
+        {% if can_edit %}
+            <p class="form-text">
+                {% trans "Пустые сведения о человеке дополняет сообщество. Видимость имени меняет только модератор: фамилия несовершеннолетнего не публикуется без его решения." %}
+            </p>
+        {% elif not person.is_full_name_public %}
+            <p class="form-text">
+                {% trans "Карточку дополняет сообщество. Пока имя скрыто, фамилии, отчества и года рождения в форме нет: открыть их может только модератор." %}
+            </p>
+        {% endif %}
     </header>
 
     {% include "partials/moderation_notice.html" with obj=person %}
+
+    {% if error_summary %}
+        <div class="alert alert-danger person-form__errors" role="alert">
+            <p class="mb-1">{% trans "Проверьте ошибки в форме" %}</p>
+            <ul class="mb-0">
+                {% for error in error_summary %}
+                    <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
 
     <form class="person-form" method="post"
           action="{% url 'catalog:person_update' person.slug %}" novalidate>
@@ -25,21 +52,78 @@
         {% if next_url %}
             <input type="hidden" name="next" value="{{ next_url }}">
         {% endif %}
-
-        {% if form.non_field_errors %}
-            <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+        {% if photo %}
+            <input type="hidden" name="photo" value="{{ photo }}">
         {% endif %}
 
-        {% for field in form %}
-            <div class="person-form__field">
-                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-                {{ field }}
-                {% if field.help_text %}
-                    <div class="form-text">{{ field.help_text }}</div>
+        <section class="person-form__section" id="person-main">
+            <h2 class="section-title h5">{% trans "Основное" %}</h2>
+
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            {% if not can_edit %}
+                {% if filled_items %}
+                    <div class="filled-info">
+                        <h3 class="h6">{% trans "Уже указано" %}</h3>
+                        <dl class="filled-info__list">
+                            {% for item in filled_items %}
+                                <div class="filled-info__item">
+                                    <dt>{{ item.label }}</dt>
+                                    <dd>{{ item.value }}</dd>
+                                </div>
+                            {% endfor %}
+                        </dl>
+                    </div>
                 {% endif %}
-                {{ field.errors }}
-            </div>
-        {% endfor %}
+                {% if not form.fields %}
+                    {% if person.is_full_name_public %}
+                        <p>{% trans "Все основные сведения уже заполнены." %}</p>
+                    {% else %}
+                        <p>{% trans "Фамилия, отчество и год рождения скрыты: открыть их может только модератор. Команды и варианты имени ниже можно дополнить." %}</p>
+                    {% endif %}
+                {% endif %}
+            {% endif %}
+
+            {% for field in form %}
+                {% if field.name != "bio" %}
+                    <div class="person-form__field">
+                        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}
+                            <div class="form-text">{{ field.help_text }}</div>
+                        {% endif %}
+                        {{ field.errors }}
+                    </div>
+                {% endif %}
+            {% endfor %}
+        </section>
+
+        {% include "catalog/partials/person_memberships.html" %}
+        {% include "catalog/partials/person_names.html" %}
+
+        {% if can_edit %}
+            <section class="person-form__section" id="person-bio">
+                <h2 class="section-title h5">
+                    {% if is_owner %}
+                        {% trans "О себе" %}
+                    {% else %}
+                        {% trans "Биография" %}
+                    {% endif %}
+                </h2>
+                {% with field=form.bio %}
+                    <div class="person-form__field">
+                        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}
+                            <div class="form-text">{{ field.help_text }}</div>
+                        {% endif %}
+                        {{ field.errors }}
+                    </div>
+                {% endwith %}
+            </section>
+        {% endif %}
 
         <div class="person-form__actions">
             <button class="btn btn-primary" type="submit">{% trans "Сохранить" %}</button>
@@ -48,8 +132,9 @@
             </a>
         </div>
     </form>
-
-    {% include "catalog/partials/person_memberships.html" %}
-    {% include "catalog/partials/person_names.html" %}
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/person-form.js' %}" defer></script>
 {% endblock %}

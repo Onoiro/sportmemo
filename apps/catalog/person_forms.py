@@ -19,7 +19,7 @@ from django.utils import timezone
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
-from apps.catalog.models import Person, PersonName, Role, TeamMembership
+from apps.catalog.models import Person, Role, TeamMembership
 from apps.catalog.person_names import (
     MAX_PERSON_NAMES,
     add_person_names,
@@ -36,13 +36,10 @@ from apps.catalog.person_teams import (
     add_membership,
     can_add_membership,
     can_remove_membership,
-    membership_limit_reached,
     membership_team_options,
     membership_team_queryset,
-    person_photo_teams,
     remove_membership,
     resolve_team,
-    team_queryset,
     update_membership,
 )
 from apps.core.forms import BootstrapFormMixin
@@ -56,9 +53,10 @@ BIO_HELP_TEXT = _(
     "Пишите только то, что знаете наверняка."
 )
 
-NAME_VARIANT_HELP_TEXT = _(
-    "Вариант имени помогает найти человека поиском и слить дубликаты: "
-    "прозвище, фамилия при рождении, другое написание."
+OWNER_BIO_LABEL = _("О себе")
+OWNER_BIO_HELP_TEXT = _(
+    "Расскажите о себе: где играли и за кого? Чем известны в бейсболе? "
+    "Что важно знать о вас читателю?"
 )
 
 
@@ -109,9 +107,15 @@ class PersonEditForm(BootstrapFormMixin, forms.ModelForm):
             "bio": forms.Textarea(attrs={"rows": 5}),
         }
 
-    def __init__(self, *args, can_change_visibility=False, **kwargs):
+    def __init__(self, *args, can_change_visibility=False, is_owner=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.can_change_visibility = can_change_visibility
+        self.is_owner = is_owner
+        if is_owner:
+            # Владелец пишет о себе, а не о чужом человеке: подпись
+            # и вопросы-подсказки должны говорить от первого лица.
+            self.fields["bio"].label = OWNER_BIO_LABEL
+            self.fields["bio"].help_text = OWNER_BIO_HELP_TEXT
         if not can_change_visibility:
             # Поле убирается до отрисовки: шаблон печатает поля циклом
             # и не решает, кому что положено.
@@ -233,54 +237,6 @@ class PersonContributeForm(BootstrapFormMixin, forms.ModelForm):
         return person
 
 
-class PersonNameForm(BootstrapFormMixin, forms.ModelForm):
-    """Добавление варианта имени.
-
-    Пустое значение и повтор не пишутся: вариант — материал для поиска
-    и слияния, и дубль полного имени только мешал бы. Повтор не считается
-    ошибкой формы: человек мог не знать, что вариант уже есть, и сообщение
-    «уже указан» честнее красной строки под полем.
-    """
-
-    duplicate = False
-
-    class Meta:
-        model = PersonName
-        fields = ["value", "kind", "note"]
-        labels = {
-            "value": _("Вариант имени"),
-            "kind": _("Вид варианта"),
-            "note": _("Примечание"),
-        }
-        help_texts = {
-            "value": NAME_VARIANT_HELP_TEXT,
-            "note": _("Например: «в альбоме записан как Алёша». Необязательно."),
-        }
-        widgets = {"value": forms.TextInput(attrs={"autocomplete": "off"})}
-
-    def __init__(self, *args, person, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.person = person
-
-    def clean_value(self):
-        value = (self.cleaned_data.get("value") or "").strip()
-        if not value:
-            raise forms.ValidationError(_("Введите вариант имени."))
-        existing = self.person.names.filter(value__iexact=value).exists()
-        if existing or value.casefold() == self.person.full_name.casefold():
-            self.duplicate = True
-        return value
-
-    def save(self, commit=True):
-        if self.duplicate:
-            return None
-        name = super().save(commit=False)
-        name.person = self.person
-        if commit:
-            name.save()
-        return name
-
-
 class PersonNamesForm(BootstrapFormMixin, forms.Form):
     """Другие имена одним полем: новые добавляются, старые снимаются.
 
@@ -319,6 +275,17 @@ class PersonNamesForm(BootstrapFormMixin, forms.Form):
     @staticmethod
     def remove_field_name(pk) -> str:
         return f"remove_{pk}"
+
+    @property
+    def remove_rows(self):
+        """Пары «вариант, чекбокс снятия» для шаблона.
+
+        Шаблон не знает, какое право у человека и как строится имя поля:
+        он печатает готовые пары.
+        """
+        if not self.can_remove:
+            return []
+        return [(name, self[self.remove_field_name(name.pk)]) for name in self.existing]
 
     def clean_other_names(self):
         value = self.cleaned_data.get("other_names") or ""
@@ -769,104 +736,3 @@ TeamMembershipFormSet = inlineformset_factory(
     can_delete=True,
     fields=[],
 )
-
-
-class PersonMembershipForm(BootstrapFormMixin, forms.Form):
-    """Добавление команды и роли в карточку человека.
-
-    Не `ModelForm`: команда вводится названием и резолвится общим
-    `resolve_by_name()`, а неоднозначное название не угадывается — команда
-    не у того человека хуже пустого поля. Год по умолчанию берётся со
-    снимка, если страницу открыли из него: снимок знает год, и человеку
-    не нужно вспоминать его отдельно.
-    """
-
-    team_name = forms.CharField(
-        label=_("Команда"),
-        max_length=300,
-        widget=forms.TextInput(
-            attrs={"list": "membership-team-options", "autocomplete": "off"}
-        ),
-        help_text=_("Начните вводить — появятся команды из архива."),
-    )
-    year_from = forms.IntegerField(label=_("С года"), required=False)
-    year_to = forms.IntegerField(label=_("По год"), required=False)
-    role = forms.ChoiceField(label=_("Роль"), choices=Role.choices)
-
-    def __init__(self, *args, person, user=None, photo=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.person = person
-        self.user = user
-        self.photo = photo
-        if photo is not None and photo.year and not self.is_bound:
-            # «С» и «по» одного года дают подпись «в 1994», а не
-            # «1994 — 1994»: снимок подтверждает один год.
-            self.initial.setdefault("year_from", photo.year)
-            self.initial.setdefault("year_to", photo.year)
-        this_year = timezone.now().year
-        for name in ("year_from", "year_to"):
-            self.fields[name].validators.extend(
-                [MinValueValidator(MIN_BIRTH_YEAR), MaxValueValidator(this_year)]
-            )
-
-    @property
-    def team_options(self):
-        """Подсказки `<datalist>`: сначала команды с фото человека.
-
-        Список строится из тех же выборок, что резолв и право добавления:
-        подсказка чужого черновика привела бы к ошибке «не удалось найти»,
-        а команда не с фото — к отказу «другая команда».
-        """
-        names = [team.full_name for team in person_photo_teams(self.person, self.photo)]
-        for team in team_queryset(self.user):
-            if team.full_name not in names:
-                names.append(team.full_name)
-        return names
-
-    def clean(self):
-        cleaned_data = super().clean()
-        if membership_limit_reached(self.person):
-            raise forms.ValidationError(
-                _("У человека уже максимум команд (%(limit)s).")
-                % {"limit": MAX_PERSON_MEMBERSHIPS}
-            )
-        value = cleaned_data.get("team_name")
-        if value:
-            # Человек и снимок передаются в резолв: команду, которую
-            # подтверждает снимок, блок принимает даже черновиком, иначе
-            # подсказка `<datalist>` предложила бы команду, а сохранение
-            # её не нашло.
-            team = resolve_team(self.user, value, self.person, self.photo)
-            if team is None:
-                self.add_error(
-                    "team_name",
-                    _(
-                        "Не удалось найти «%(name)s». Проверьте название. "
-                        "Если команду завели недавно, её ещё не опубликовал "
-                        "модератор — тогда она появится в списке после "
-                        "публикации."
-                    )
-                    % {"name": value},
-                )
-            else:
-                cleaned_data["team"] = team
-        year_from = cleaned_data.get("year_from")
-        year_to = cleaned_data.get("year_to")
-        if year_from and year_to and year_to < year_from:
-            self.add_error("year_to", _("Год «по» не может быть раньше года «с»."))
-        return cleaned_data
-
-    def save(self):
-        """Создать членство; `None` — такое уже есть.
-
-        Предел проверяет `clean()`: человеку нужно сообщение, а сервис
-        на исчерпанном пределе молча возвращает `None`, как и на дубле.
-        """
-        return add_membership(
-            self.person,
-            self.cleaned_data.get("team"),
-            year_from=self.cleaned_data.get("year_from"),
-            year_to=self.cleaned_data.get("year_to"),
-            role=self.cleaned_data.get("role"),
-            user=self.user,
-        )

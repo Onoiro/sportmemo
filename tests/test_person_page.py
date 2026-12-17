@@ -675,15 +675,16 @@ class TestPersonActions:
         html = client.get(person.get_absolute_url()).content.decode()
 
         assert reverse("catalog:person_update", args=[person.slug]) not in html
-        assert reverse("catalog:person_contribute", args=[person.slug]) not in html
+        assert "Дополнить сведения" not in html
 
-    def test_author_sees_edit_and_contribute(self, client, person, user):
+    def test_author_sees_edit_button(self, client, person, user):
         client.force_login(user)
 
         html = client.get(person.get_absolute_url()).content.decode()
 
         assert reverse("catalog:person_update", args=[person.slug]) in html
-        assert reverse("catalog:person_contribute", args=[person.slug]) in html
+        assert "Редактировать" in html
+        assert reverse("catalog:person_contribute", args=[person.slug]) not in html
 
     def test_moderator_sees_edit(self, client, person, moderator):
         client.force_login(moderator)
@@ -691,14 +692,18 @@ class TestPersonActions:
         html = client.get(person.get_absolute_url()).content.decode()
 
         assert reverse("catalog:person_update", args=[person.slug]) in html
+        assert "Редактировать" in html
 
-    def test_stranger_sees_only_contribute(self, client, person, other_user):
+    def test_stranger_sees_contribute_label_on_edit_url(
+        self, client, person, other_user
+    ):
         client.force_login(other_user)
 
         html = client.get(person.get_absolute_url()).content.decode()
 
-        assert reverse("catalog:person_contribute", args=[person.slug]) in html
-        assert reverse("catalog:person_update", args=[person.slug]) not in html
+        assert reverse("catalog:person_update", args=[person.slug]) in html
+        assert "Дополнить сведения" in html
+        assert reverse("catalog:person_contribute", args=[person.slug]) not in html
 
     def test_trusted_sees_full_edit_on_published(self, client, person, trusted_user):
         """Доверенный правит опубликованную карточку полностью."""

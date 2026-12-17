@@ -8,6 +8,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import F, Prefetch, Q
 from django.http import Http404
 from django.shortcuts import redirect, render
@@ -23,24 +24,24 @@ from apps.catalog.models import Event, Person, Team, TeamMembership
 from apps.catalog.person_forms import (
     PersonContributeForm,
     PersonEditForm,
-    PersonMembershipForm,
-    PersonNameForm,
+    PersonNamesForm,
+    TeamMembershipFormSet,
 )
 from apps.catalog.person_rules import (
     can_change_visibility,
     can_contribute_person,
     can_edit_person,
+    filled_items,
     get_avatar_person_or_404,
     get_contributable_person_or_404,
-    get_editable_person_or_404,
+    is_person_owner,
     person_missing_items,
 )
 from apps.catalog.person_teams import (
-    can_add_membership,
-    can_remove_membership,
     career_entries,
     membership_limit_reached,
-    remove_membership,
+    membership_team_options,
+    membership_team_queryset,
 )
 from apps.catalog.roster import memberships_in_year, roster_years
 from apps.comments.services import comments_context
@@ -533,138 +534,101 @@ def _person_photo(request, person):
     )
 
 
-def _memberships_context(request, person, page_url):
-    """Блок «Команды и роли»: список, форма и права на снятие.
+def _person_team(request, person, photo):
+    """Команда из `?team=<pk>`: возврат после её создания.
 
-    Один сборщик на обе страницы: правка и дополнение показывают один
-    блок, и своя копия в каждой разошлась бы в правах. Шаблон печатает
-    готовый набор номеров, а не решает, кому что положено.
+    Ссылка «Создать команду» возвращает на правку с номером новой команды,
+    и первая пустая строка карьеры сразу её подставляет. Недоступная
+    команда игнорируется: id в адресе — подсказка, а не право.
     """
-    memberships = list(
-        person.memberships.select_related("team").order_by(
-            F("year_from").desc(nulls_last=True), "team__name"
-        )
+    value = request.GET.get("team") or ""
+    if not value.isdigit():
+        return None
+    return (
+        membership_team_queryset(request.user, person, photo).filter(pk=value).first()
     )
-    photo = _person_photo(request, person)
-    return {
-        "memberships": memberships,
-        "removable_membership_ids": {
-            membership.pk
-            for membership in memberships
-            if can_remove_membership(request.user, person, membership)
-        },
-        "membership_form": PersonMembershipForm(
-            person=person, user=request.user, photo=photo
-        ),
-        # Возврат ведёт к блоку, а не к началу страницы: блок стоит внизу,
-        # и после добавления человек иначе не видит ни строки, ни сообщения.
-        # `?photo=` сохраняется, чтобы год снимка остался подсказкой.
-        "memberships_next_url": _block_url(page_url, photo, "person-teams"),
-        "membership_photo": photo.pk if photo else "",
-        # Подсказка честная: обычный вкладчик добавляет только команды
-        # со снимков человека, и поле не должно обещать больше.
-        "can_add_any_team": can_edit_person(request.user, person),
-        "membership_limit_reached": membership_limit_reached(person),
-    }
 
 
-def _block_url(page_url, photo, anchor):
-    """Адрес возврата к блоку страницы: `?photo=` и якорь.
+def _error_summary(form, formset, names_form):
+    """Короткая сводка ошибок для верха страницы.
 
-    Якорь прокручивает страницу к блоку, который человек правил: без него
-    добавленная команда появлялась за пределами экрана, и действие
-    выглядело как «ничего не произошло».
+    Подписи полей и строк собирает представление: шаблон не знает,
+    какое поле у какой формы и что строка формсета — карьера.
     """
-    url = f"{page_url}?photo={photo.pk}" if photo is not None else page_url
-    return f"{url}#{anchor}"
+    items = []
+    for error in form.non_field_errors():
+        items.append(str(error))
+    for name, field in form.fields.items():
+        for error in form.errors.get(name, []):
+            items.append(f"{field.label}: {error}")
+    for error in names_form.non_field_errors():
+        items.append(str(error))
+    for name, field in names_form.fields.items():
+        for error in names_form.errors.get(name, []):
+            items.append(f"{field.label}: {error}")
+    for error in formset.non_form_errors():
+        items.append(str(error))
+    for index, row in enumerate(formset.forms, start=1):
+        prefix = _("Карьера, строка %(row)s") % {"row": index}
+        for error in row.non_field_errors():
+            items.append(f"{prefix}: {error}")
+        for name, field in row.fields.items():
+            for error in row.errors.get(name, []):
+                items.append(f"{prefix}: {field.label}: {error}")
+    return items
 
 
-def _person_return_page(request, person) -> str:
-    """Какую страницу нарисовать после неудачной формы блока.
-
-    `return_page` из формы — подсказка, а не право: вкладчику чужого
-    опубликованного человека полная правка недоступна, и он получает
-    страницу дополнения. Право проверяется заново, иначе подделанное
-    поле открыло бы чужую форму сведений.
-    """
-    page = request.POST.get("return_page") or request.GET.get("return_page")
-    if page == "edit" and can_edit_person(request.user, person):
-        return "edit"
-    if page == "contribute" and can_contribute_person(request.user, person):
-        return "contribute"
-    if can_edit_person(request.user, person):
-        return "edit"
-    return "contribute"
-
-
-def _person_block_error(request, person, *, membership_form=None, names_form=None):
-    """Страница-источник с ошибкой блока «Команды и роли» или имён, код 400.
-
-    Ошибка показывается рядом с полем, а не сообщением наверху: блок стоит
-    внизу страницы, и сообщение было вне экрана — действие выглядело как
-    «ничего не произошло». Форма сведений собирается заново, чтобы страница
-    осталась целой.
-    """
-    if _person_return_page(request, person) == "edit":
-        context = _person_edit_context(
-            request,
-            person,
-            PersonEditForm(
-                instance=person,
-                can_change_visibility=can_change_visibility(request.user, person),
-            ),
-        )
-        template = "catalog/person_edit.html"
-    else:
-        context = _person_contribute_context(
-            request, person, PersonContributeForm(person=person)
-        )
-        template = "catalog/person_contribute.html"
-    if membership_form is not None:
-        context["membership_form"] = membership_form
-    if names_form is not None:
-        context["names_form"] = names_form
-    return render(request, template, context, status=400)
-
-
-def _person_edit_context(request, person, form):
-    """Контекст страницы правки человека.
+def _person_edit_context(request, person, *, form, formset, names_form, photo):
+    """Контекст единой страницы правки и дополнения человека.
 
     Одна сборка на GET и на неудачный POST: разойдись они, ошибка поля
     отдавалась бы сообщением, а форма теряла бы ввод.
     """
-    edit_url = reverse("catalog:person_update", args=[person.slug])
-    photo = _person_photo(request, person)
+    can_edit = can_edit_person(request.user, person)
+    if can_edit:
+        readonly_memberships = []
+    else:
+        removable_ids = set(formset.get_queryset().values_list("pk", flat=True))
+        readonly_memberships = [
+            membership
+            for membership in person.memberships.select_related("team").order_by(
+                F("year_from").desc(nulls_last=True), "team__name"
+            )
+            if membership.pk not in removable_ids
+        ]
     return {
         "person": person,
         "form": form,
-        # Варианты имён видны на правке и при скрытом имени: страницу
-        # открывает автор или модератор, а им фамилия известна.
-        "names": person.names.all(),
-        "names_form": PersonNameForm(person=person),
-        "names_next_url": _block_url(edit_url, photo, "person-names"),
-        "names_photo": photo.pk if photo else "",
-        # Кто видит страницу, тот и правит: право проверено до её сборки,
-        # и вторая проверка в шаблоне разошлась бы с первой.
-        "can_change_names": True,
-        # Подсказка для возврата после неудачной формы блока: страницу
-        # выбирает право, а не поле (`_person_return_page`).
-        "return_page": "edit",
-        **_memberships_context(request, person, edit_url),
-        # Адрес возврата приходит из ссылки, по которой человек пришёл
-        # (очередь модератора, страница человека). Без поля он вернулся бы
-        # на карточку — это запасной вариант, а не единственный.
+        "formset": formset,
+        "names_form": names_form,
+        "can_edit": can_edit,
+        "can_change_visibility": can_change_visibility(request.user, person),
+        "is_owner": is_person_owner(request.user, person),
+        "can_remove_names": names_form.can_remove,
+        # Заполненное вкладчик видит списком, а не полями: изменить его
+        # он не вправе.
+        "filled_items": [] if can_edit else filled_items(person),
+        "readonly_memberships": readonly_memberships,
+        "team_options": [
+            team.full_name
+            for team in membership_team_options(request.user, person, photo)
+        ],
+        "membership_limit_reached": membership_limit_reached(person),
+        "photo": photo.pk if photo else "",
         "next_url": safe_next_url(request),
+        "error_summary": _error_summary(form, formset, names_form),
         "meta": page_meta(
             request,
-            title=_("Редактирование сведений"),
+            title=(
+                _("Редактирование сведений") if can_edit else _("Дополнение сведений")
+            ),
             noindex=True,
             nofollow=True,
         ),
         "breadcrumbs": [
             {"url": reverse("core:home"), "label": _("Главная")},
             {"url": person.get_absolute_url(), "label": person.public_name},
-            {"label": _("Редактирование")},
+            {"label": (_("Редактирование") if can_edit else _("Дополнение сведений"))},
         ],
     }
 
@@ -673,230 +637,125 @@ def _person_edit_context(request, person, form):
 @never_cache
 @require_http_methods(["GET", "POST"])
 def person_update(request, slug):
-    """Полная правка сведений о человеке.
+    """Единая страница правки и дополнения карточки человека.
 
-    Правит автор и модератор (`get_editable_person_or_404`), посторонним —
-    404, а не 403: не раскрываем существование чужого черновика. Статус
-    публикации правка не сбрасывает — аудит ведёт история, а модератор
-    проверяет карточку один раз; вернуть в очередь можно будет отдельным
-    решением, если появится вандализм.
+    Один URL открывается вкладчику, владельцу, автору, модератору
+    и доверенному; набор полей и прав решает роль. Один POST сохраняет
+    основное, карьеру, варианты имени и биографию, и ошибка в любой части
+    не записывает остальные: иначе карточка осталась бы наполовину
+    сохранённой.
 
-    `display_name` пересчитывает `Person.save()`: добавленная позже фамилия
-    должна появиться на сайте без ручной правки админки.
-    """
-    person = get_editable_person_or_404(request, slug)
-    # Право на видимость спрашиваем у правила, а не у роли: форму строит
-    # тот же ответ, что и проверка в сервисе.
-    can_change = can_change_visibility(request.user, person)
-
-    if request.method == "POST":
-        form = PersonEditForm(
-            request.POST, instance=person, can_change_visibility=can_change
-        )
-        if form.is_valid():
-            form.save()
-            # Уточнение к сведениям решается самой правкой: замечание
-            # не должно висеть в очереди после того, как данные исправлены.
-            resolve_author_reports(person, request.user)
-            messages.success(request, _("Изменения сохранены."))
-            return redirect(safe_next(request, person.get_absolute_url()))
-    else:
-        form = PersonEditForm(instance=person, can_change_visibility=can_change)
-
-    context = _person_edit_context(request, person, form)
-    return render(request, "catalog/person_edit.html", context)
-
-
-def _person_contribute_context(request, person, form):
-    """Контекст страницы дополнения сведений о человеке.
-
-    Одна сборка на GET и на неудачный POST: иначе ошибка поля отдавалась
-    бы сообщением, а ввод терялся. Блок вариантов имён стоит здесь так же,
-    как на полной правке: прозвище чаще знает не тот, кто завёл карточку.
-    """
-    contribute_url = reverse("catalog:person_contribute", args=[person.slug])
-    photo = _person_photo(request, person)
-    return {
-        "person": person,
-        "form": form,
-        "names": person.names.all(),
-        "names_form": PersonNameForm(person=person),
-        "names_next_url": _block_url(contribute_url, photo, "person-names"),
-        "names_photo": photo.pk if photo else "",
-        # Право на страницу проверено до её сборки: кто её видит, тот и
-        # добавляет вариант имени, и вторая проверка в шаблоне разошлась бы
-        # с первой.
-        "can_change_names": True,
-        "return_page": "contribute",
-        **_memberships_context(request, person, contribute_url),
-        "meta": page_meta(
-            request,
-            title=_("Дополнение сведений"),
-            noindex=True,
-            nofollow=True,
-        ),
-        "breadcrumbs": [
-            {"url": reverse("core:home"), "label": _("Главная")},
-            {"url": person.get_absolute_url(), "label": person.public_name},
-            {"label": _("Дополнение сведений")},
-        ],
-    }
-
-
-@login_required
-@never_cache
-@require_http_methods(["GET", "POST"])
-def person_contribute(request, slug):
-    """Дополнить пустые сведения о человеке.
-
-    Опубликованного человека дополняет любой вошедший, черновик — автор
-    и модератор (`get_contributable_person_or_404`), посторонним — 404,
-    а не 403: существование чужой карточки не раскрываем.
-
-    Заполненное поле форма не показывает и не принимает, поэтому
-    подделанный POST чужой вклад не перезапишет. Статус публикации
-    дополнение не сбрасывает: это вклад, а не решение модератора.
+    Доступ проверяет `get_contributable_person_or_404`: опубликованного
+    человека открывает любой вошедший, черновик — только автор, модератор
+    и владелец; посторонним — 404, а не 403.
     """
     person = get_contributable_person_or_404(request, slug)
+    can_edit = can_edit_person(request.user, person)
+    is_owner = is_person_owner(request.user, person)
+    can_change = can_change_visibility(request.user, person)
+    photo = _person_photo(request, person)
+    edit_url = reverse("catalog:person_update", args=[person.slug])
+    page_url = f"{edit_url}?photo={photo.pk}" if photo else edit_url
 
     if request.method == "POST":
-        form = PersonContributeForm(request.POST, person=person)
-        if form.is_valid():
-            # Человека могли дополнить, пока страница была открыта:
-            # перечитываем его, иначе запись ушла бы поверх чужой правки.
-            form.instance = get_contributable_person_or_404(request, slug)
-            form.save()
-            # Уточнение к сведениям закрывает сам вклад: замечание больше
-            # не актуально, и в очереди ему делать нечего.
-            resolve_author_reports(form.instance, request.user)
-            if form.has_changes:
+        if can_edit:
+            form = PersonEditForm(
+                request.POST,
+                instance=person,
+                can_change_visibility=can_change,
+                is_owner=is_owner,
+            )
+        else:
+            form = PersonContributeForm(request.POST, person=person)
+        formset = TeamMembershipFormSet(
+            request.POST,
+            instance=person,
+            user=request.user,
+            photo=photo,
+            page_url=page_url,
+        )
+        names_form = PersonNamesForm(request.POST, person=person, user=request.user)
+        # Все части проверяются до сохранения: ошибка в одной не должна
+        # оставить наполовину записанную карточку.
+        form_valid = form.is_valid()
+        formset_valid = formset.is_valid()
+        names_valid = names_form.is_valid()
+        if form_valid and formset_valid and names_valid:
+            with transaction.atomic():
+                if not can_edit:
+                    # Человека могли дополнить, пока страница была открыта:
+                    # перечитываем, иначе запись ушла бы поверх чужой правки.
+                    form.instance = get_contributable_person_or_404(request, slug)
+                form.save()
+                added, updated, removed = formset.save()
+                names_form.save()
+                # Уточнение к сведениям закрывает сама правка: замечание
+                # не должно висеть в очереди после того, как данные исправлены.
+                resolve_author_reports(form.instance, request.user)
+            if can_edit:
+                messages.success(request, _("Изменения сохранены."))
+            elif (
+                form.has_changes
+                or added
+                or updated
+                or removed
+                or names_form.has_changes
+            ):
                 messages.success(request, _("Спасибо! Сведения дополнены."))
             else:
                 messages.info(request, _("Сведения уже дополнили. Спасибо!"))
-            return redirect(person.get_absolute_url())
+            return redirect(safe_next(request, person.get_absolute_url()))
+        context = _person_edit_context(
+            request,
+            person,
+            form=form,
+            formset=formset,
+            names_form=names_form,
+            photo=photo,
+        )
+        return render(request, "catalog/person_edit.html", context, status=400)
+
+    if can_edit:
+        form = PersonEditForm(
+            instance=person,
+            can_change_visibility=can_change,
+            is_owner=is_owner,
+        )
     else:
         form = PersonContributeForm(person=person)
-
-    context = _person_contribute_context(request, person, form)
-    return render(request, "catalog/person_contribute.html", context)
-
-
-@post_action("core:home")
-def person_name_add(request, slug):
-    """Добавить вариант имени: вклад, а не полная правка.
-    Правило то же, что у дополнения сведений (`can_contribute_person`):
-    на опубликованного человека вариант добавляет любой вошедший, на
-    черновик — автор и модератор. Прозвище или другое написание чаще знает
-    не тот, кто завёл карточку.
-
-    Пустое значение и повтор не пишутся: форма отвечает сообщением, а не
-    отдельной страницей с ошибкой — блок стоит рядом с формой правки,
-    и своя разметка дублировала бы всю страницу.
-
-    Запасной адрес — главная: маршрут страницы человека требует аргумента,
-    а `resolve_url` разворачивает имя без него. Скрытое поле `next` форма
-    несёт всегда, поэтому до запаса дело доходит только при потере поля.
-    """
-    person = get_contributable_person_or_404(request, slug)
-    form = PersonNameForm(request.POST, person=person)
-    if not form.is_valid():
-        return _person_block_error(request, person, names_form=form)
-
-    name = form.save()
-    if name is not None:
-        messages.success(request, _("Вариант имени добавлен."))
-    else:
-        messages.info(request, _("Такой вариант имени уже есть."))
-    return redirect(safe_next(request, person.get_absolute_url()))
-
-
-@post_action("core:home")
-def person_name_remove(request, slug, pk):
-    """Снять вариант имени: только POST со страницы правки или дополнения.
-
-    Право то же, что у добавления: вариант — вклад в карточку, и ошибочное
-    написание исправляет любой вошедший, а не только автор. Кто и когда снял,
-    остаётся в истории `PersonName`.
-
-    Вариант ищется вместе с человеком, а не по одному номеру: номер
-    угадывается по порядку, и по чужому можно было бы снять вариант
-    с другого человека.
-    """
-    person = get_contributable_person_or_404(request, slug)
-    name = person.names.filter(pk=pk).first()
-    if name is not None:
-        name.delete()
-        messages.success(request, _("Вариант имени снят."))
-    else:
-        messages.info(request, _("Варианта имени уже нет."))
-    return redirect(safe_next(request, person.get_absolute_url()))
-
-
-@post_action("core:home")
-def person_membership_add(request, slug):
-    """Добавить человека в команду: вклад, а не полная правка.
-
-    Команду, которая есть на снимке с человеком, добавляет любой вошедший
-    (`can_add_membership`): снимок её подтверждает. Другую — только автор,
-    модератор или доверенный. Отказ — сообщением, а не 404: страницу
-    человек видит, и поле «Команда» в ней есть, прятать её незачем.
-
-    Запасной адрес — главная: маршрут страницы человека требует аргумента,
-    а `resolve_url` разворачивает имя без него. Скрытое поле `next` форма
-    несёт всегда, поэтому до запаса дело доходит только при потере поля.
-    """
-    person = get_contributable_person_or_404(request, slug)
-    photo = _person_photo(request, person)
-    form = PersonMembershipForm(
-        request.POST, person=person, user=request.user, photo=photo
+    team = _person_team(request, person, photo)
+    formset = TeamMembershipFormSet(
+        instance=person,
+        user=request.user,
+        photo=photo,
+        page_url=page_url,
+        initial=[{"team_name": team.full_name, "team_id": team.pk}] if team else None,
     )
-    back = safe_next(request, person.get_absolute_url())
-
-    if not form.is_valid():
-        return _person_block_error(request, person, membership_form=form)
-
-    if not can_add_membership(
-        request.user, person, form.cleaned_data.get("team"), photo
-    ):
-        messages.error(
-            request,
-            _("Эту команду может указать только автор карточки или модератор."),
-        )
-        return redirect(back)
-
-    membership = form.save()
-    if membership is None:
-        messages.info(request, _("Такая команда уже указана."))
-    else:
-        messages.success(request, _("Команда добавлена."))
-    return redirect(back)
+    names_form = PersonNamesForm(person=person, user=request.user)
+    context = _person_edit_context(
+        request,
+        person,
+        form=form,
+        formset=formset,
+        names_form=names_form,
+        photo=photo,
+    )
+    return render(request, "catalog/person_edit.html", context)
 
 
-@post_action("core:home")
-def person_membership_remove(request, slug, pk):
-    """Снять членство: только POST со страницы правки или дополнения.
+@login_required
+def person_contribute(request, slug):
+    """Старый адрес дополнения: редирект на единую страницу правки.
 
-    Членство ищется вместе с человеком, а не по одному номеру: номер
-    угадывается по порядку, и по чужому можно было бы снять команду
-    с другого человека. Отказ — сообщением: страница открыта, а строка
-    списка не должна пропадать молча.
+    Ссылки из писем и закладки должны продолжать работать, а query
+    (`?photo=`, `?next=`) — сохраняться: по ним открывается тот же снимок
+    и возврат.
     """
-    person = get_contributable_person_or_404(request, slug)
-    back = safe_next(request, person.get_absolute_url())
-    membership = person.memberships.filter(pk=pk).first()
-    if membership is None:
-        messages.info(request, _("Такой команды уже нет."))
-        return redirect(back)
-    if not can_remove_membership(request.user, person, membership):
-        messages.error(
-            request,
-            _("Снять команду может автор карточки, модератор или тот, кто её указал."),
-        )
-        return redirect(back)
-
-    remove_membership(person, membership)
-    messages.success(request, _("Команда снята."))
-    return redirect(back)
+    url = reverse("catalog:person_update", args=[slug])
+    query = request.GET.urlencode()
+    if query:
+        url = f"{url}?{query}"
+    return redirect(url)
 
 
 @post_action("core:home")

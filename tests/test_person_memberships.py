@@ -376,8 +376,24 @@ class TestCanRemoveMembership:
         assert TeamMembership.objects.filter(pk=membership.pk).exists()
 
 
+def edit_form_data(person, rows=None, **overrides):
+    """Данные единой формы автора: основное плюс формсет карьеры."""
+    data = {
+        "first_name": person.first_name,
+        "last_name": person.last_name,
+        "middle_name": person.middle_name,
+        "birth_year": person.birth_year or "",
+        "death_year": person.death_year or "",
+        "bio": person.bio,
+        "other_names": "",
+    }
+    data.update(overrides)
+    data.update(formset_data(rows or []))
+    return data
+
+
 class TestMembershipPage:
-    def test_photo_year_is_the_default(self, client):
+    def test_photo_is_preserved_in_context(self, client):
         author = UserFactory()
         person = published_person(created_by=author)
         photo = PhotoFactory(year=1994)
@@ -388,9 +404,7 @@ class TestMembershipPage:
             reverse("catalog:person_update", args=[person.slug]) + f"?photo={photo.pk}"
         )
 
-        form = response.context["membership_form"]
-        assert form.initial["year_from"] == 1994
-        assert form.initial["year_to"] == 1994
+        assert response.context["photo"] == photo.pk
 
     def test_stranger_adds_team_from_photo(self, client):
         person = published_person()
@@ -400,8 +414,11 @@ class TestMembershipPage:
         client.force_login(UserFactory())
 
         response = client.post(
-            reverse("catalog:person_membership_add", args=[person.slug]),
-            membership_data(team, photo=photo.pk),
+            reverse("catalog:person_update", args=[person.slug]) + f"?photo={photo.pk}",
+            {
+                "other_names": "",
+                **formset_data([membership_data(team, team_id=team.pk)], initial=0),
+            },
         )
 
         assert response.status_code == 302
@@ -414,11 +431,14 @@ class TestMembershipPage:
         client.force_login(UserFactory())
 
         response = client.post(
-            reverse("catalog:person_membership_add", args=[person.slug]),
-            membership_data(published_team()),
+            reverse("catalog:person_update", args=[person.slug]),
+            {
+                "other_names": "",
+                **formset_data([membership_data(published_team())], initial=0),
+            },
         )
 
-        assert response.status_code == 302
+        assert response.status_code == 400
         assert not person.memberships.exists()
 
     def test_author_adds_other_team(self, client):
@@ -428,8 +448,8 @@ class TestMembershipPage:
         client.force_login(author)
 
         response = client.post(
-            reverse("catalog:person_membership_add", args=[person.slug]),
-            membership_data(team),
+            reverse("catalog:person_update", args=[person.slug]),
+            edit_form_data(person, [membership_data(team, team_id=team.pk)]),
         )
 
         assert response.status_code == 302
@@ -441,36 +461,30 @@ class TestMembershipPage:
         client.force_login(author)
 
         response = client.post(
-            reverse("catalog:person_membership_add", args=[person.slug]),
-            membership_data(TeamFactory(name="Неизвестные")),
+            reverse("catalog:person_update", args=[person.slug]),
+            edit_form_data(person, [membership_data(TeamFactory(name="Неизвестные"))]),
         )
 
-        # Ошибка показывается рядом с формой, а не сообщением наверху:
-        # блок стоит внизу страницы, и сообщение было вне экрана.
         assert response.status_code == 400
         assert not person.memberships.exists()
 
-    def test_error_explains_unpublished_team(self, client):
+    def test_error_explains_unpublished_team_and_offers_create_link(self, client):
         author = UserFactory()
         person = published_person(created_by=author)
         client.force_login(author)
 
         response = client.post(
-            reverse("catalog:person_membership_add", args=[person.slug]),
-            membership_data(TeamFactory(name="Неизвестные")),
+            reverse("catalog:person_update", args=[person.slug]),
+            edit_form_data(person, [membership_data(TeamFactory(name="Неизвестные"))]),
         )
 
         page = response.content.decode()
         assert "Не удалось найти" in page
         assert "ещё не опубликовал" in page
+        assert reverse("catalog:team_create") in page
 
     def test_draft_team_from_photo_is_added(self, client):
-        """Команда-черновик со снимка находится: подсказка её предлагала.
-
-        Подсказка `<datalist>` строится из команд на фото человека и черновик
-        туда попадает. Резолв обязан смотреть на то же множество, иначе
-        человек выбирает команду из списка и получает «Не удалось найти».
-        """
+        """Команда-черновик со снимка находится: подсказка её предлагала."""
         person = published_person()
         team = TeamFactory(name="Москвич", city="Москва", status=Status.DRAFT)
         photo = PhotoFactory(team=team, year=2015)
@@ -478,8 +492,14 @@ class TestMembershipPage:
         client.force_login(UserFactory())
 
         response = client.post(
-            reverse("catalog:person_membership_add", args=[person.slug]),
-            membership_data(team, year_from=2015, year_to=2015),
+            reverse("catalog:person_update", args=[person.slug]) + f"?photo={photo.pk}",
+            {
+                "other_names": "",
+                **formset_data(
+                    [membership_data(team, year_from=2015, year_to=2015)],
+                    initial=0,
+                ),
+            },
         )
 
         assert response.status_code == 302
@@ -487,34 +507,21 @@ class TestMembershipPage:
         assert membership.team == team
         assert membership.year_from == 2015
 
-    def test_return_url_leads_to_block(self, client):
-        """После действия человек возвращается к блоку, а не к началу."""
-        author = UserFactory()
-        person = published_person(created_by=author)
-        photo = PhotoFactory(year=1994)
-        PhotoPersonFactory(photo=photo, person=person)
-        client.force_login(author)
-
-        response = client.get(
-            reverse("catalog:person_update", args=[person.slug]) + f"?photo={photo.pk}"
-        )
-
-        next_url = response.context["memberships_next_url"]
-        assert next_url.endswith("#person-teams")
-        assert f"?photo={photo.pk}" in next_url
-        assert response.context["names_next_url"].endswith("#person-names")
-
     def test_year_to_before_year_from_is_rejected(self, client):
         author = UserFactory()
         person = published_person(created_by=author)
         team = published_team()
         client.force_login(author)
 
-        client.post(
-            reverse("catalog:person_membership_add", args=[person.slug]),
-            membership_data(team, year_from=1998, year_to=1994),
+        response = client.post(
+            reverse("catalog:person_update", args=[person.slug]),
+            edit_form_data(
+                person,
+                [membership_data(team, team_id=team.pk, year_from=1998, year_to=1994)],
+            ),
         )
 
+        assert response.status_code == 400
         assert not person.memberships.exists()
 
     def test_duplicate_does_not_create_second_row(self, client):
@@ -522,11 +529,16 @@ class TestMembershipPage:
         person = published_person(created_by=author)
         team = published_team()
         client.force_login(author)
-        url = reverse("catalog:person_membership_add", args=[person.slug])
+        url = reverse("catalog:person_update", args=[person.slug])
 
-        client.post(url, membership_data(team))
-        client.post(url, membership_data(team))
+        client.post(
+            url, edit_form_data(person, [membership_data(team, team_id=team.pk)])
+        )
+        response = client.post(
+            url, edit_form_data(person, [membership_data(team, team_id=team.pk)])
+        )
 
+        assert response.status_code == 302
         assert person.memberships.count() == 1
 
     def test_adder_removes_membership(self, client):
@@ -536,10 +548,11 @@ class TestMembershipPage:
         client.force_login(user)
 
         response = client.post(
-            reverse(
-                "catalog:person_membership_remove",
-                args=[person.slug, membership.pk],
-            )
+            reverse("catalog:person_update", args=[person.slug]),
+            {
+                "other_names": "",
+                **formset_data([{"id": membership.pk, "DELETE": "on"}], initial=1),
+            },
         )
 
         assert response.status_code == 302
@@ -551,25 +564,24 @@ class TestMembershipPage:
         client.force_login(UserFactory())
 
         client.post(
-            reverse(
-                "catalog:person_membership_remove",
-                args=[person.slug, membership.pk],
-            )
+            reverse("catalog:person_update", args=[person.slug]),
+            {
+                "other_names": "",
+                **formset_data([{"id": membership.pk, "DELETE": "on"}], initial=1),
+            },
         )
 
         assert person.memberships.filter(pk=membership.pk).exists()
 
-    def test_membership_of_other_person_is_not_removed_by_url(self, client):
+    def test_membership_of_other_person_is_not_removed(self, client):
         author = UserFactory()
         person = published_person(created_by=author)
         other = TeamMembershipFactory()
         client.force_login(author)
 
         client.post(
-            reverse(
-                "catalog:person_membership_remove",
-                args=[person.slug, other.pk],
-            )
+            reverse("catalog:person_update", args=[person.slug]),
+            edit_form_data(person, [{"id": other.pk, "DELETE": "on"}], initial=1),
         )
 
         assert TeamMembership.objects.filter(pk=other.pk).exists()
@@ -578,23 +590,56 @@ class TestMembershipPage:
         person = published_person()
 
         response = client.post(
-            reverse("catalog:person_membership_add", args=[person.slug]),
-            membership_data(published_team()),
+            reverse("catalog:person_update", args=[person.slug]),
+            {
+                "other_names": "",
+                **formset_data([membership_data(published_team())], initial=0),
+            },
         )
 
         assert response.status_code == 302
         assert "/accounts/login/" in response["Location"]
         assert not person.memberships.exists()
 
-    def test_block_is_shown_on_both_pages(self, client):
+    def test_block_is_shown_on_edit_page(self, client):
         author = UserFactory()
         person = published_person(created_by=author)
         client.force_login(author)
 
-        for name in ("catalog:person_update", "catalog:person_contribute"):
-            response = client.get(reverse(name, args=[person.slug]))
-            assert "membership_form" in response.context
-            assert "person-teams" in response.content.decode()
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
+
+        assert "formset" in response.context
+        assert "person-teams" in response.content.decode()
+
+    def test_team_query_prefills_first_extra_row(self, client):
+        author = UserFactory()
+        person = published_person(created_by=author)
+        team = published_team()
+        client.force_login(author)
+
+        response = client.get(
+            reverse("catalog:person_update", args=[person.slug]) + f"?team={team.pk}"
+        )
+
+        extra = response.context["formset"].extra_forms[0]
+        assert extra.initial["team_name"] == team.full_name
+        assert extra.initial["team_id"] == team.pk
+
+    def test_create_team_link_keeps_photo_in_next(self, client):
+        author = UserFactory()
+        person = published_person(created_by=author)
+        photo = PhotoFactory(year=1994)
+        PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(author)
+
+        response = client.post(
+            reverse("catalog:person_update", args=[person.slug]) + f"?photo={photo.pk}",
+            edit_form_data(person, [membership_data(TeamFactory(name="Неизвестные"))]),
+        )
+
+        page = response.content.decode()
+        assert f"?photo={photo.pk}" in page
+        assert reverse("catalog:team_create") in page
 
 
 class TestMembershipFormSet:
