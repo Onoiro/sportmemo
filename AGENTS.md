@@ -507,7 +507,11 @@ constructor". Legal pages and SMTP are stage 5.
   membership range does not stretch it and is shown separately; a team from a
   membership keeps photo years and roles. Teams from photos that are not in
   memberships are shown in the edit form as a "From archive photos" block
-  (`photo_career_facts`): the person sees where the page row comes from.
+  (`photo_career_facts`): the person sees where the page row comes from. In the
+  form the confirmed memberships come first, and the "From archive photos"
+  block sits below them (owner's decision, 2026-12-19); a name variant value
+  is larger than its label (`name-variants__value`, like a team name in the
+  teams block).
   Header positions are unique non-empty
   `TeamMembership.position` values from memberships. It is not written into
   `bio`: a derived line is recalculated after every new photo, while free text

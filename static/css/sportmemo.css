@@ -1401,6 +1401,8 @@ body.photo-lightbox-open {
 
 .name-variants__value {
     color: var(--bs-heading-color);
+    font-size: 1.0625rem;
+    font-weight: 600;
 }
 
 .name-variants__kind {

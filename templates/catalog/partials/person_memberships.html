@@ -8,6 +8,18 @@
 <section class="person-form__section memberships-block" id="person-teams">
     <h2 class="section-title h5">{% trans "Карьера" %}</h2>
 
+    {% if readonly_memberships %}
+        <ul class="name-variants">
+            {% for membership in readonly_memberships %}
+                <li class="name-variants__item">
+                    <span class="name-variants__value">{{ membership.team.full_name }}</span>
+                    <span class="name-variants__kind">{{ membership.get_role_display }}</span>
+                    <span class="name-variants__kind">{{ membership.years_label }}</span>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
     {% if photo_career %}
         <div class="photo-career">
             <h3 class="h6">{% trans "По снимкам архива" %}</h3>
@@ -28,18 +40,6 @@
                 {% trans "Эти команды и годы видны на фотографиях человека. Добавьте их строкой ниже, если хотите подтвердить." %}
             </p>
         </div>
-    {% endif %}
-
-    {% if readonly_memberships %}
-        <ul class="name-variants">
-            {% for membership in readonly_memberships %}
-                <li class="name-variants__item">
-                    <span class="name-variants__value">{{ membership.team.full_name }}</span>
-                    <span class="name-variants__kind">{{ membership.get_role_display }}</span>
-                    <span class="name-variants__kind">{{ membership.years_label }}</span>
-                </li>
-            {% endfor %}
-        </ul>
     {% endif %}
 
     {% if formset.non_form_errors %}
