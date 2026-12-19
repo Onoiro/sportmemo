@@ -107,6 +107,81 @@ class Report(TimeStampedModel):
         return f"Жалоба #{self.pk} ({self.get_reason_display()})"
 
 
+class PersonClaimStatus(models.TextChoices):
+    """Состояние заявки «это я»."""
+
+    NEW = "new", _("новая")
+    APPROVED = "approved", _("подтверждена")
+    REJECTED = "rejected", _("отклонена")
+
+
+class PersonClaim(TimeStampedModel):
+    """Заявка «это я»: аккаунт просит связать себя с карточкой человека.
+
+    `user` объявлен `SET_NULL`, как у `Report.reporter`: строка аккаунта
+    остаётся, а заявка переживает анонимизацию. FK на человека — строкой,
+    чтобы `moderation` не импортировал `catalog` на уровне модуля.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("заявитель"),
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="person_claims",
+    )
+    person = models.ForeignKey(
+        "catalog.Person",
+        verbose_name=_("человек"),
+        on_delete=models.CASCADE,
+        related_name="claims",
+    )
+    status = models.CharField(
+        _("статус"),
+        max_length=20,
+        choices=PersonClaimStatus.choices,
+        default=PersonClaimStatus.NEW,
+        db_index=True,
+    )
+    reason = models.TextField(_("причина отклонения"), blank=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("решил"),
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="decided_person_claims",
+    )
+    decided_at = models.DateTimeField(_("дата решения"), null=True, blank=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = _("заявка «это я»")
+        verbose_name_plural = _("заявки «это я»")
+        ordering = ["-created_at"]
+        constraints = [
+            # После отклонения заявку можно подать снова: опечатку человек
+            # исправит сам, а модератор снова увидит её в очереди.
+            models.UniqueConstraint(
+                fields=["user", "person"],
+                condition=models.Q(status=PersonClaimStatus.NEW),
+                name="unique_open_person_claim",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["status"]),
+            models.Index(fields=["person", "status"]),
+        ]
+
+    def __str__(self):
+        applicant = self.user or _("заявитель неизвестен")
+        return (
+            f"Заявка «это я»: {self.person} ({self.get_status_display()}, {applicant})"
+        )
+
+
 class ModerationActionType(models.TextChoices):
     """Что сделал модератор."""
 
@@ -121,6 +196,10 @@ class ModerationActionType(models.TextChoices):
     # по объекту была бы ложью в журнале.
     REPORT_RESOLVED = "report_resolved", _("жалоба решена")
     REPORT_REJECTED = "report_rejected", _("жалоба отклонена")
+    # Решение по заявке «это я» — тоже решение по заявке: изменение
+    # `Person.is_claimed` уже пишет история человека.
+    CLAIM_APPROVED = "claim_approved", _("заявка «это я» подтверждена")
+    CLAIM_REJECTED = "claim_rejected", _("заявка «это я» отклонена")
 
 
 class ModerationAction(TimeStampedModel):

@@ -44,6 +44,7 @@ class TestAdminRegistration:
             "comments.Comment",
             "moderation.Report",
             "moderation.ModerationAction",
+            "moderation.PersonClaim",
             "core.Sport",
         }
 
@@ -55,6 +56,15 @@ class TestAdminRegistration:
         model_admin = admin.site._registry[ModerationAction]
 
         assert not model_admin.has_add_permission(None)
+
+    def test_person_claim_admin_is_read_only(self):
+        from apps.moderation.models import PersonClaim
+
+        model_admin = admin.site._registry[PersonClaim]
+
+        assert not model_admin.has_add_permission(None)
+        assert not model_admin.has_change_permission(None)
+        assert not model_admin.has_delete_permission(None)
 
 
 class TestPhotoAdminSourceFields:

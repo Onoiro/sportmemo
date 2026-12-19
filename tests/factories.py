@@ -12,7 +12,13 @@ from apps.accounts.models import User, UserRole
 from apps.catalog.models import Event, Person, PersonName, Team, TeamMembership
 from apps.comments.models import Comment
 from apps.core.models import Sport, Status
-from apps.moderation.models import ModerationAction, ModerationActionType, Report
+from apps.moderation.models import (
+    ModerationAction,
+    ModerationActionType,
+    PersonClaim,
+    PersonClaimStatus,
+    Report,
+)
 from apps.photos.models import Photo, PhotoPerson, Source
 from tests.utils import make_image_file
 
@@ -178,6 +184,18 @@ class ReportFactory(factory.django.DjangoModelFactory):
     content_type = factory.LazyFunction(
         lambda: ContentType.objects.get_for_model(Photo)
     )
+
+
+class PersonClaimFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = PersonClaim
+
+    user = factory.SubFactory(UserFactory)
+    person = factory.SubFactory(PersonFactory, status=Status.PUBLISHED)
+    status = PersonClaimStatus.NEW
+    decided_by = None
+    decided_at = None
+    reason = ""
 
 
 class ModerationActionFactory(factory.django.DjangoModelFactory):

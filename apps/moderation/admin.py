@@ -10,7 +10,52 @@ from django.utils.translation import ngettext
 from apps.core.admin_mixins import BaseHistoryAdmin
 from apps.moderation import services
 from apps.moderation.forms import ReportResolutionForm
-from apps.moderation.models import ModerationAction, Report
+from apps.moderation.models import ModerationAction, PersonClaim, Report
+
+
+@admin.register(PersonClaim)
+class PersonClaimAdmin(BaseHistoryAdmin):
+    """Заявка «это я» только для чтения: решение принимает сервис."""
+
+    list_display = (
+        "__str__",
+        "person",
+        "user",
+        "status",
+        "decided_by",
+        "decided_at",
+        "created_at",
+    )
+    list_filter = ("status", "created_at", "decided_at")
+    search_fields = (
+        "person__first_name",
+        "person__last_name",
+        "person__display_name",
+        "user__email",
+    )
+    autocomplete_fields = ("user", "person", "decided_by")
+    readonly_fields = (
+        "user",
+        "person",
+        "status",
+        "reason",
+        "decided_by",
+        "decided_at",
+        "created_at",
+        "updated_at",
+    )
+
+    def has_add_permission(self, request):
+        # Заявку создаёт кнопка «Это я» на странице человека.
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        # Подтверждение и отклонение идут через сервис: он ставит связь,
+        # пишет журнал и отправляет письмо заявителю.
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Report)
