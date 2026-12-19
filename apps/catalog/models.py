@@ -10,6 +10,7 @@ from datetime import date
 from django.conf import settings
 from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVectorField
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
 from django.utils.dateparse import parse_date
 from django.utils.formats import date_format
@@ -364,6 +365,22 @@ class Person(TimeStampedModel, SlugModel, StatusModel, SoftDeleteModel, Mergeabl
         строк в разметке.
         """
         return self.name_visibility == NameVisibility.FULL
+
+    @property
+    def owner_user(self):
+        """Аккаунт, связанный с карточкой, если связь живая.
+
+        Обратное `OneToOne` бросает исключение, когда связи нет, а
+        неактивный или анонимизированный аккаунт владельцем не считается:
+        карточка без живого владельца должна быть доступна для заявки.
+        """
+        try:
+            user = self.user
+        except ObjectDoesNotExist:
+            return None
+        if not user.is_active or user.is_anonymized:
+            return None
+        return user
 
     def save(self, *args, **kwargs):
         self._refresh_display_name(kwargs)
