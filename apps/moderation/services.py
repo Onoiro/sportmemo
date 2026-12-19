@@ -19,12 +19,17 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.models import Status
+from apps.moderation import claims
 from apps.moderation.models import (
     ModerationAction,
     ModerationActionType,
+    PersonClaimStatus,
     ReportStatus,
 )
-from apps.moderation.tasks import enqueue_report_decision_email
+from apps.moderation.tasks import (
+    enqueue_claim_decision_email,
+    enqueue_report_decision_email,
+)
 
 
 def log_action(obj, moderator, action, reason=""):
@@ -231,4 +236,77 @@ def reject_report(report, user, resolution) -> bool:
     # Отклонение жалобы — тоже решение: заявитель должен узнать причину,
     # поэтому письмо ставится здесь так же, как у `resolve_report`.
     transaction.on_commit(lambda: enqueue_report_decision_email(report))
+    return True
+
+
+def approve_claim(claim, moderator) -> bool:
+    """Подтвердить заявку «это я» и связать аккаунт с карточкой.
+
+    Проверка заявителя и карточки повторяется здесь, а не только в
+    очереди: пока заявка ждала, пользователь мог получить другую
+    карточку, а карточку мог занять другой аккаунт. `False` — заявка
+    уже решена или подтвердить её больше нельзя; вызывающий сам решает,
+    что сказать модератору.
+
+    Журнал пишется по заявке, а не по человеку: решение — это решение по
+    заявке, а смену `Person.is_claimed` фиксирует история человека.
+    """
+    _require_rights(claim.person, moderator)
+    if claim.status != PersonClaimStatus.NEW:
+        return False
+    if claims.claim_blocker(claim) is not None:
+        return False
+    with transaction.atomic():
+        applicant = claim.user
+        person = claim.person
+        applicant.person = person
+        applicant.save(update_fields=["person"])
+        person.is_claimed = True
+        person.save(update_fields=["is_claimed", "updated_at"])
+        claim.status = PersonClaimStatus.APPROVED
+        claim.decided_by = moderator
+        claim.decided_at = timezone.now()
+        claim.reason = ""
+        claim.save(
+            update_fields=[
+                "status",
+                "decided_by",
+                "decided_at",
+                "reason",
+                "updated_at",
+            ]
+        )
+        log_action(claim, moderator, ModerationActionType.CLAIM_APPROVED)
+        # Письмо ставится после коммита: откат транзакции не должен
+        # оставить письмо о решении, которого нет.
+        transaction.on_commit(lambda: enqueue_claim_decision_email(claim))
+    return True
+
+
+def reject_claim(claim, moderator, reason) -> bool:
+    """Отклонить заявку «это я». Причина обязательна, её увидит заявитель.
+
+    Пустая причина даёт `ValueError` — то же правило, что у отклонения
+    объекта и жалобы. `False` — заявка уже решена.
+    """
+    _require_rights(claim.person, moderator)
+    if not (reason or "").strip():
+        raise ValueError("Причина отклонения обязательна")
+    if claim.status != PersonClaimStatus.NEW:
+        return False
+    claim.status = PersonClaimStatus.REJECTED
+    claim.decided_by = moderator
+    claim.decided_at = timezone.now()
+    claim.reason = reason
+    claim.save(
+        update_fields=[
+            "status",
+            "decided_by",
+            "decided_at",
+            "reason",
+            "updated_at",
+        ]
+    )
+    log_action(claim, moderator, ModerationActionType.CLAIM_REJECTED, reason)
+    transaction.on_commit(lambda: enqueue_claim_decision_email(claim))
     return True

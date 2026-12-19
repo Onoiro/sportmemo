@@ -3,15 +3,25 @@
 import pytest
 from django.contrib import admin
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.contenttypes.models import ContentType
+from django.core import mail
+from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.core.models import Status
-from apps.moderation import claims
-from apps.moderation.models import PersonClaim, PersonClaimStatus
+from apps.moderation import claims, services
+from apps.moderation.models import (
+    ModerationAction,
+    ModerationActionType,
+    PersonClaim,
+    PersonClaimStatus,
+)
 from tests.factories import PersonClaimFactory, PersonFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
+
+REASON = "Это карточка другого человека"
 
 
 class TestPersonClaimModel:
@@ -421,3 +431,197 @@ class TestClaimLookups:
         claim = PersonClaimFactory(user=None)
 
         assert claims.claim_applicant_label(claim) == "заявитель неизвестен"
+
+
+def _claim_actions(claim):
+    """Записи журнала по заявке: их пишет только сервис решений."""
+    return ModerationAction.objects.filter(
+        content_type=ContentType.objects.get_for_model(PersonClaim),
+        object_id=claim.pk,
+    )
+
+
+class TestApproveClaim:
+    def test_approve_links_user_and_marks_person(
+        self, moderator, django_capture_on_commit_callbacks
+    ):
+        claim = PersonClaimFactory()
+        applicant = claim.user
+        person = claim.person
+
+        with django_capture_on_commit_callbacks(execute=True):
+            assert services.approve_claim(claim, moderator)
+
+        claim.refresh_from_db()
+        applicant.refresh_from_db()
+        person.refresh_from_db()
+        assert applicant.person_id == person.pk
+        assert person.is_claimed
+        assert claim.status == PersonClaimStatus.APPROVED
+        assert claim.decided_by == moderator
+        assert claim.decided_at is not None
+        assert claim.reason == ""
+
+    def test_approve_writes_journal_and_sends_email(
+        self, moderator, django_capture_on_commit_callbacks
+    ):
+        claim = PersonClaimFactory()
+        applicant = claim.user
+
+        with django_capture_on_commit_callbacks(execute=True):
+            assert services.approve_claim(claim, moderator)
+
+        actions = _claim_actions(claim)
+        assert actions.count() == 1
+        assert actions.first().action == ModerationActionType.CLAIM_APPROVED
+        assert actions.first().moderator == moderator
+        assert len(mail.outbox) == 1
+        assert mail.outbox[0].to == [applicant.email]
+
+    def test_email_waits_for_commit(
+        self, moderator, django_capture_on_commit_callbacks
+    ):
+        claim = PersonClaimFactory()
+
+        with django_capture_on_commit_callbacks():
+            assert services.approve_claim(claim, moderator)
+
+        assert mail.outbox == []
+
+    def test_rolled_back_decision_sends_no_email(self, moderator):
+        claim = PersonClaimFactory()
+
+        with pytest.raises(RuntimeError):
+            with transaction.atomic():
+                assert services.approve_claim(claim, moderator)
+                raise RuntimeError("откат")
+
+        assert mail.outbox == []
+        claim.refresh_from_db()
+        assert claim.status == PersonClaimStatus.NEW
+
+    def test_repeated_decision_returns_false(self, moderator):
+        claim = PersonClaimFactory(status=PersonClaimStatus.APPROVED)
+
+        assert not services.approve_claim(claim, moderator)
+
+    def test_non_moderator_is_denied(self):
+        claim = PersonClaimFactory()
+
+        with pytest.raises(PermissionDenied):
+            services.approve_claim(claim, UserFactory())
+
+    def test_applicant_with_other_card_is_blocked(self, moderator):
+        claim = PersonClaimFactory()
+        claim.user.person = PersonFactory(status=Status.PUBLISHED)
+        claim.user.save(update_fields=["person"])
+
+        assert not services.approve_claim(claim, moderator)
+
+        claim.refresh_from_db()
+        claim.person.refresh_from_db()
+        assert claim.status == PersonClaimStatus.NEW
+        assert not claim.person.is_claimed
+
+    def test_anonymized_applicant_is_blocked(self, moderator):
+        claim = PersonClaimFactory()
+        claim.user.anonymized_at = timezone.now()
+        claim.user.is_active = False
+        claim.user.save(update_fields=["anonymized_at", "is_active"])
+
+        assert not services.approve_claim(claim, moderator)
+
+        claim.refresh_from_db()
+        assert claim.status == PersonClaimStatus.NEW
+
+    def test_missing_applicant_is_blocked(self, moderator):
+        claim = PersonClaimFactory(user=None)
+
+        assert not services.approve_claim(claim, moderator)
+
+        claim.refresh_from_db()
+        assert claim.status == PersonClaimStatus.NEW
+
+    def test_occupied_card_is_blocked(self, moderator):
+        claim = PersonClaimFactory()
+        claim.person.is_claimed = True
+        claim.person.save(update_fields=["is_claimed"])
+
+        assert not services.approve_claim(claim, moderator)
+
+        claim.refresh_from_db()
+        assert claim.status == PersonClaimStatus.NEW
+
+    def test_unpublished_person_is_blocked(self, moderator):
+        claim = PersonClaimFactory()
+        claim.person.status = Status.DRAFT
+        claim.person.save(update_fields=["status"])
+
+        assert not services.approve_claim(claim, moderator)
+
+        claim.refresh_from_db()
+        assert claim.status == PersonClaimStatus.NEW
+
+    def test_blocked_claim_writes_no_journal_and_sends_no_email(
+        self, moderator, django_capture_on_commit_callbacks
+    ):
+        claim = PersonClaimFactory(user=None)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            assert not services.approve_claim(claim, moderator)
+
+        assert _claim_actions(claim).count() == 0
+        assert mail.outbox == []
+
+
+class TestRejectClaim:
+    def test_reject_writes_status_journal_and_email(
+        self, moderator, django_capture_on_commit_callbacks
+    ):
+        claim = PersonClaimFactory()
+        applicant = claim.user
+
+        with django_capture_on_commit_callbacks(execute=True):
+            assert services.reject_claim(claim, moderator, REASON)
+
+        claim.refresh_from_db()
+        assert claim.status == PersonClaimStatus.REJECTED
+        assert claim.decided_by == moderator
+        assert claim.decided_at is not None
+        assert claim.reason == REASON
+        actions = _claim_actions(claim)
+        assert actions.count() == 1
+        assert actions.first().action == ModerationActionType.CLAIM_REJECTED
+        assert actions.first().reason == REASON
+        assert len(mail.outbox) == 1
+        assert mail.outbox[0].to == [applicant.email]
+        assert REASON in mail.outbox[0].body
+
+    def test_empty_reason_raises(self, moderator):
+        claim = PersonClaimFactory()
+
+        with pytest.raises(ValueError):
+            services.reject_claim(claim, moderator, "   ")
+
+        claim.refresh_from_db()
+        assert claim.status == PersonClaimStatus.NEW
+
+    def test_repeated_decision_returns_false(self, moderator):
+        claim = PersonClaimFactory(status=PersonClaimStatus.REJECTED, reason="x")
+
+        assert not services.reject_claim(claim, moderator, REASON)
+
+    def test_non_moderator_is_denied(self):
+        claim = PersonClaimFactory()
+
+        with pytest.raises(PermissionDenied):
+            services.reject_claim(claim, UserFactory(), REASON)
+
+    def test_rejected_claim_can_be_submitted_again(self, moderator):
+        claim = PersonClaimFactory()
+
+        assert services.reject_claim(claim, moderator, REASON)
+
+        second = claims.submit_claim(claim.user, claim.person)
+        assert second is not None
+        assert second.pk != claim.pk
