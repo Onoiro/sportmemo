@@ -66,6 +66,17 @@ class TestRulesWording:
 
         assert "первая буква фамилии" in text
 
+    def test_claim_is_described(self, client):
+        """Правила объясняют, как открыть свою карточку и что она даёт."""
+        text = page_text(client, RULES_URL)
+
+        assert "нажмите «Это я»" in text
+        assert "Заявку проверит модератор" in text
+        assert "правите свою карточку сами" in text
+        assert (
+            "Фамилию несовершеннолетнего по-прежнему открывает только модератор" in text
+        )
+
 
 class TestTermsWording:
     """Соглашение знает о вкладе и не повторяет старые слова."""

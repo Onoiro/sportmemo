@@ -132,12 +132,15 @@ class TestProfilePersonLink:
 
         assert person.get_absolute_url() in html
 
-    def test_no_claim_button_while_claim_is_not_implemented(self, client, user):
+    def test_profile_has_no_claim_form_but_points_to_person_page(self, client, user):
+        """Заявка живёт на странице человека, профиль только подсказывает."""
         log_in(client, user)
 
         html = client.get(PROFILE_URL).content.decode()
 
-        assert "Это я" not in html
+        assert "person_claim" not in html
+        assert "/claim/" not in html
+        assert "отправьте заявку «Это я»" in html
 
 
 class TestProfileSave:
