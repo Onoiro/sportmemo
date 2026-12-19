@@ -1,0 +1,57 @@
+{% load i18n %}
+{% comment %}
+Карточка заявки «это я» в очереди. Все значения готовые: имя, заявителя,
+ссылки и причину блокировки считает `apps/moderation/claims.py`, шаблон
+ничего не сравнивает — то же правило, что у карточки человека.
+
+Имя — `public_name`, а не `display_name`, а фамилия стоит отдельной
+строкой: модератор видит, что именно открывает, а страница закрыта
+ролью и `noindex`. Заявитель печатается по `display_name` или email —
+без этого модератору не отличить людей между собой.
+
+При блокировке вместо кнопки «Подтвердить» стоит причина: сервис такую
+заявку всё равно не подтвердит, и модератору нужен честный текст, а не
+отказ после нажатия. Отклонить можно всегда.
+{% endcomment %}
+<li class="person-card claim-card">
+    <div class="person-card__body">
+        <p class="person-card__name">{{ card.name }}</p>
+        {% if card.last_name %}
+            <p class="person-card__last-name">{% trans "Фамилия" %}: {{ card.last_name }}</p>
+        {% endif %}
+        <p class="person-card__author">
+            {% trans "Заявитель" %}: {{ card.applicant }} · {{ card.created_at|date:"j E Y" }}
+        </p>
+        <p class="claim-card__links">
+            {% if card.person_url %}
+                <a href="{{ card.person_url }}">{% trans "Карточка" %}</a>
+            {% endif %}
+            <a href="{{ card.edit_url }}">{% trans "Редактировать" %}</a>
+        </p>
+    </div>
+    <div class="person-card__actions">
+        {% if card.blocker %}
+            <p class="claim-card__blocker">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                {{ card.blocker }}
+            </p>
+        {% else %}
+            <form method="post"
+                  action="{% url 'moderation:claim_decide' card.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="approve">
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button class="btn btn-primary btn-sm" type="submit">
+                    {% trans "Подтвердить" %}
+                </button>
+            </form>
+        {% endif %}
+        {% trans "Напишите, почему карточка не может принадлежать этому аккаунту. Причину увидит заявитель." as reject_hint %}
+        {% url 'moderation:claim_decide' card.pk as reject_action %}
+        {% with pk_str=card.pk|stringformat:"s" %}
+            {% with reject_field_id="reason-claim-"|add:pk_str %}
+                {% include "moderation/partials/reject_form.html" with card=card reject_form=reject_form reject_action=reject_action reject_field_id=reject_field_id reject_hint=reject_hint %}
+            {% endwith %}
+        {% endwith %}
+    </div>
+</li>

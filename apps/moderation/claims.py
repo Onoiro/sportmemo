@@ -13,13 +13,20 @@
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.shortcuts import paginate
 from apps.moderation.models import PersonClaim, PersonClaimStatus
+
+# Порция очереди заявок: та же, что у людей и черновиков, — модератор
+# смотрит с телефона.
+CLAIMS_PAGE_SIZE = 12
 
 # Ключи состояния для шаблона. Шаблон печатает готовые поля и ничего
 # не сравнивает с моделью — то же правило, что у `Photo.upload_state`.
@@ -250,3 +257,57 @@ def claim_applicant_label(claim) -> str:
     if applicant is None:
         return str(_("заявитель неизвестен"))
     return applicant.display_name or applicant.email
+
+
+@dataclass(frozen=True)
+class ClaimCard:
+    """Карточка заявки с готовыми полями для шаблона.
+
+    Шаблон печатает значения и ничего не сравнивает — то же правило,
+    что у `PersonCard` и `QueueCard`. `blocker` — готовая причина, по
+    которой подтвердить нельзя; она же вторая линия защиты в сервисе.
+    """
+
+    pk: int
+    name: str
+    last_name: str
+    applicant: str
+    created_at: datetime
+    person_url: str | None
+    edit_url: str
+    blocker: str
+
+
+def _person_url(person) -> str | None:
+    """Ссылка на карточку только у живого опубликованного человека.
+
+    Черновик отдаёт 404 посторонним, удалённый — всем, а слитый уводит
+    на канон; модератор попал бы не туда, куда ведёт подпись. Правку
+    при этом открывает `edit_url`: она и есть рабочая ссылка для черновика.
+    """
+    if person.is_published and not person.is_deleted and not person.merged_into_id:
+        return person.get_absolute_url()
+    return None
+
+
+def build_card(claim) -> ClaimCard:
+    """Карточка заявки: имя, заявитель, ссылки и причина блокировки."""
+    person = claim.person
+    return ClaimCard(
+        pk=claim.pk,
+        name=person.public_name,
+        last_name=person.last_name,
+        applicant=claim_applicant_label(claim),
+        created_at=claim.created_at,
+        person_url=_person_url(person),
+        edit_url=reverse("catalog:person_update", args=[person.slug]),
+        blocker=claim_blocker(claim) or "",
+    )
+
+
+def claims_page(user, request):
+    """Страница очереди заявок: `(page_obj, cards)` со старых заявок."""
+    qs = pending_claims(user)
+    page_obj = paginate(request, qs, CLAIMS_PAGE_SIZE)
+    cards = [build_card(claim) for claim in page_obj.object_list]
+    return page_obj, cards

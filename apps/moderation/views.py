@@ -21,14 +21,14 @@ from django.views.decorators.http import require_GET, require_http_methods
 from apps.comments.targets import resolve_target, target_key
 from apps.core.auth import post_action, safe_next
 from apps.core.seo import page_meta
-from apps.moderation import people, queue, reports, services
+from apps.moderation import claims, people, queue, reports, services
 from apps.moderation.emails import notify_moderators_new_report
 from apps.moderation.forms import (
     QueueRejectForm,
     ReportForm,
     ReportResolutionForm,
 )
-from apps.moderation.models import Report, ReportReason
+from apps.moderation.models import PersonClaim, Report, ReportReason
 from apps.moderation.tasks import enqueue_report_author_email
 
 # Сутки: повторная жалоба того же пользователя на тот же объект с той же
@@ -486,6 +486,132 @@ def person_decide(request, pk):
                 person, request.user, form.cleaned_data["reason"]
             )
             success = _("Человек отклонён, автор увидит причину.")
+        else:
+            return HttpResponseBadRequest(_("Неизвестное действие"))
+
+    # Сверхузкая гонка: оба модератора прошли проверку, а решение принял
+    # первый. Молчание выглядело бы как успех, поэтому отвечаем честно.
+    if not decided:
+        messages.info(request, _("Уже обработано"))
+    else:
+        messages.success(request, success)
+    return redirect(next_url)
+
+
+@login_required
+@never_cache
+@require_GET
+def claims_list(request):
+    """Заявки «это я»: очередь общая для всех модераторов.
+
+    Отдельная страница по образцу людей: у `Person` нет вида спорта,
+    поэтому фильтр области не применяется, а плашки про пустую область
+    здесь нет — она бы соврала (инвариант № 1).
+
+    Не кэшируется: заявку может разобрать другой модератор, и копия
+    из кэша показала бы уже решённую.
+    """
+    # Служебная страница, а не объект архива: её адрес ничего не раскрывает,
+    # поэтому 403 честнее 404 — человеку видно, почему его не пускают.
+    if not request.user.is_moderator:
+        raise PermissionDenied
+
+    page_obj, cards = claims.claims_page(request.user, request)
+
+    context = {
+        "page_obj": page_obj,
+        "cards": cards,
+        # Одна форма на страницу: карточки берут из неё подпись и виджет,
+        # а `id` поля собирают сами с номером заявки.
+        "reject_form": QueueRejectForm(),
+        "meta": page_meta(
+            request,
+            title=_("Заявки «это я»"),
+            noindex=True,
+            nofollow=True,
+        ),
+        "breadcrumbs": [
+            {"url": reverse("core:home"), "label": _("Главная")},
+            {"label": _("Заявки «это я»")},
+        ],
+    }
+    return render(request, "moderation/claims.html", context)
+
+
+def _claim_denied():
+    """404 на всё, чего этому человеку не существует.
+
+    Своя заявка и несуществующий номер отвечают одинаково: иначе по коду
+    ответа можно перебрать номера и узнать, кто и на какую карточку
+    подавал заявку (то же правило, что `person_decide`).
+    """
+    raise Http404("Объект не найден")
+
+
+@post_action("moderation:claims")
+def claim_decide(request, pk):
+    """Решение по заявке «это я»: подтвердить или отклонить с причиной.
+
+    Только POST: решение меняет права на карточку, а ссылка-«подтвердить»
+    в адресной строке открывалась бы превью браузера и роботом.
+
+    Аноним возвращается в очередь заявок, а не на этот адрес: после входа
+    браузер открыл бы его GET-ом и получил 405 — та же петля, что в очереди
+    людей.
+
+    `PermissionDenied` из сервиса отдельно не ловим: Django отвечает на него
+    403, а `transaction.atomic()` откатывает уже начатую запись.
+    """
+    if not request.user.is_moderator:
+        raise PermissionDenied
+
+    next_url = safe_next(request, "moderation:claims")
+
+    # Блокировка строки: два модератора могут открыть очередь одновременно.
+    # Без неё оба прошли бы проверку «ещё новая» и второй отменил бы
+    # решение первого.
+    with transaction.atomic():
+        claim = PersonClaim.objects.select_for_update().filter(pk=pk).first()
+        if claim is None:
+            _claim_denied()
+        # У человека нет вида спорта, и `can_moderate` отвечает «можно»
+        # любому модератору. Вызов всё равно нужен: он же отсекает того,
+        # кто перестал быть модератором между открытием страницы и POST.
+        if not request.user.can_moderate(claim.person):
+            _claim_denied()
+        # Свою заявку решает другой человек. Проверка стоит до «ещё новая»:
+        # иначе своя уже решённая ответила бы «Уже обработано» и подсказала
+        # бы, что адрес существует.
+        if claims.is_own_claim(claim, request.user):
+            _claim_denied()
+
+        # «Всё ещё новая» проверяет представление, а не сервис: сервис
+        # на решённой вернул бы `False`, и модератор увидел бы общую фразу
+        # вместо понятного «Уже обработано».
+        if not claims.is_open_claim(claim):
+            messages.info(request, _("Уже обработано"))
+            return redirect(next_url)
+
+        action = request.POST.get("action")
+        if action == "approve":
+            # Блокировка объясняется до вызова сервиса: модератору нужна
+            # причина, а не просто отказ. Сервис повторит проверку сам —
+            # на случай гонки и подделанного POST.
+            blocker = claims.claim_blocker(claim)
+            if blocker:
+                messages.error(request, blocker)
+                return redirect(next_url)
+            decided = services.approve_claim(claim, request.user)
+            success = _("Заявка подтверждена: карточка связана с аккаунтом.")
+        elif action == "reject":
+            form = QueueRejectForm(request.POST)
+            if not form.is_valid():
+                messages.error(request, form.errors["reason"][0])
+                return redirect(next_url)
+            decided = services.reject_claim(
+                claim, request.user, form.cleaned_data["reason"]
+            )
+            success = _("Заявка отклонена, заявитель увидит причину.")
         else:
             return HttpResponseBadRequest(_("Неизвестное действие"))
 

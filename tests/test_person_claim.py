@@ -1,5 +1,7 @@
 """Тесты заявки «это я»: модель, уникальность, история, админка."""
 
+from urllib.parse import quote
+
 import pytest
 from django.contrib import admin
 from django.contrib.auth.models import AnonymousUser
@@ -7,10 +9,13 @@ from django.contrib.contenttypes.models import ContentType
 from django.core import mail
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
+from django.test import RequestFactory
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import Status
 from apps.moderation import claims, services
+from apps.moderation.forms import QueueRejectForm
 from apps.moderation.models import (
     ModerationAction,
     ModerationActionType,
@@ -662,3 +667,465 @@ class TestOwnerLabel:
         assert claims.owner_label(AnonymousUser(), person) == (
             "Карточку ведёт сам человек"
         )
+
+
+CLAIMS_URL = reverse("moderation:claims")
+
+
+def decide_url(pk):
+    return reverse("moderation:claim_decide", args=[pk])
+
+
+def page_cards(user, page=""):
+    """Карточки очереди заявок без обращения к представлению."""
+    request = RequestFactory().get(f"/moderation/claims/{page}")
+    return claims.claims_page(user, request)[1]
+
+
+def card_pks(user):
+    return [card.pk for card in page_cards(user)]
+
+
+class TestClaimsQueue:
+    """В очередь попадают только открытые заявки без своих."""
+
+    def test_new_claim_is_listed(self, moderator):
+        claim = PersonClaimFactory()
+
+        assert claim.pk in card_pks(moderator)
+
+    def test_approved_claim_is_hidden(self, moderator):
+        claim = PersonClaimFactory(status=PersonClaimStatus.APPROVED)
+
+        assert claim.pk not in card_pks(moderator)
+
+    def test_rejected_claim_is_hidden(self, moderator):
+        claim = PersonClaimFactory(status=PersonClaimStatus.REJECTED, reason="не то")
+
+        assert claim.pk not in card_pks(moderator)
+
+    def test_oldest_claim_goes_first(self, moderator):
+        older = PersonClaimFactory()
+        newer = PersonClaimFactory()
+
+        pks = card_pks(moderator)
+
+        assert pks.index(older.pk) < pks.index(newer.pk)
+
+    def test_own_claim_is_not_listed(self, moderator):
+        own = PersonClaimFactory(user=moderator)
+
+        assert own.pk not in card_pks(moderator)
+
+    def test_claim_without_applicant_is_listed(self, moderator):
+        orphan = PersonClaimFactory(user=None)
+
+        assert orphan.pk in card_pks(moderator)
+
+    def test_moderator_without_sport_scope_sees_the_queue(self, moderator):
+        """Области у человека нет: очередь общая для всех модераторов."""
+        moderator.moderated_sports.clear()
+        claim = PersonClaimFactory()
+
+        assert claim.pk in card_pks(moderator)
+
+    def test_card_prints_public_name_not_display_name(self, moderator):
+        person = PersonFactory(
+            first_name="Алексей",
+            last_name="Петров",
+            name_visibility="first_name_only",
+            status=Status.PUBLISHED,
+        )
+        PersonClaimFactory(person=person)
+
+        card = page_cards(moderator)[0]
+
+        assert card.name == "Алексей"
+        assert "Петров" not in card.name
+        assert card.last_name == "Петров"
+
+    def test_card_has_links_and_edit_url(self, moderator):
+        claim = PersonClaimFactory()
+
+        card = page_cards(moderator)[0]
+
+        assert card.person_url == claim.person.get_absolute_url()
+        assert card.edit_url == reverse(
+            "catalog:person_update", args=[claim.person.slug]
+        )
+
+    def test_card_has_no_public_link_for_draft(self, moderator):
+        PersonClaimFactory(person=PersonFactory(status=Status.DRAFT))
+
+        card = page_cards(moderator)[0]
+
+        assert card.person_url is None
+        assert card.edit_url
+
+    def test_card_has_no_public_link_for_deleted_person(self, moderator):
+        person = PersonFactory(status=Status.PUBLISHED)
+        PersonClaimFactory(person=person)
+        person.soft_delete()
+
+        card = page_cards(moderator)[0]
+
+        assert card.person_url is None
+
+    def test_card_shows_blocker_for_occupied_card(self, moderator):
+        claim = PersonClaimFactory(
+            person=PersonFactory(status=Status.PUBLISHED, is_claimed=True)
+        )
+
+        card = page_cards(moderator)[0]
+
+        assert card.blocker
+        assert claim.pk == card.pk
+
+    def test_card_has_no_blocker_for_free_card(self, moderator):
+        PersonClaimFactory()
+
+        card = page_cards(moderator)[0]
+
+        assert card.blocker == ""
+
+
+class TestClaimsPageAccess:
+    """Страница очереди заявок: вход, роль и метатеги."""
+
+    def test_anonymous_is_redirected_to_login(self, client):
+        response = client.get(CLAIMS_URL)
+
+        assert response.status_code == 302
+        assert reverse("account_login") in response["Location"]
+
+    def test_plain_user_gets_403(self, client, user):
+        client.force_login(user)
+
+        assert client.get(CLAIMS_URL).status_code == 403
+
+    def test_moderator_opens_page(self, client, moderator):
+        claim = PersonClaimFactory()
+        client.force_login(moderator)
+
+        response = client.get(CLAIMS_URL)
+
+        assert response.status_code == 200
+        assert claim.pk in [card.pk for card in response.context["cards"]]
+
+    def test_page_is_closed_from_indexing(self, client, moderator):
+        client.force_login(moderator)
+
+        html = client.get(CLAIMS_URL).content.decode()
+
+        assert "noindex" in html
+        assert "nofollow" in html
+
+    def test_empty_queue_shows_placeholder(self, client, moderator):
+        client.force_login(moderator)
+
+        html = client.get(CLAIMS_URL).content.decode()
+
+        assert "Заявок нет" in html
+
+
+class TestClaimsTemplate:
+    """Шаблон печатает готовые поля и не решает за модератора."""
+
+    def test_card_has_approve_form_and_reject_details(self, client, moderator):
+        PersonClaimFactory()
+        client.force_login(moderator)
+
+        html = client.get(CLAIMS_URL).content.decode()
+
+        assert 'value="approve"' in html
+        assert "<details" in html
+        assert "Причину увидит заявитель." in html
+
+    def test_blocked_card_hides_approve_button(self, client, moderator):
+        PersonClaimFactory(
+            person=PersonFactory(status=Status.PUBLISHED, is_claimed=True)
+        )
+        client.force_login(moderator)
+
+        html = client.get(CLAIMS_URL).content.decode()
+
+        assert 'value="approve"' not in html
+        assert "Карточка уже принадлежит другому аккаунту." in html
+        assert "<details" in html
+
+    def test_navbar_has_claims_link(self, client, moderator):
+        client.force_login(moderator)
+
+        html = client.get(CLAIMS_URL).content.decode()
+
+        assert CLAIMS_URL in html
+        assert "Заявки «это я»" in html
+
+
+class TestClaimDecideApprove:
+    """Подтверждение: связь, флаг, журнал и письмо заявителю."""
+
+    def test_approve_links_account_and_logs(
+        self, client, moderator, django_capture_on_commit_callbacks
+    ):
+        claim = PersonClaimFactory()
+        applicant = claim.user
+        person = claim.person
+        client.force_login(moderator)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            response = client.post(
+                decide_url(claim.pk), {"action": "approve"}, follow=True
+            )
+
+        claim.refresh_from_db()
+        applicant.refresh_from_db()
+        person.refresh_from_db()
+        assert response.status_code == 200
+        assert applicant.person_id == person.pk
+        assert person.is_claimed
+        assert claim.status == PersonClaimStatus.APPROVED
+        assert claim.decided_by_id == moderator.pk
+        actions = _claim_actions(claim)
+        assert actions.count() == 1
+        assert actions.first().action == ModerationActionType.CLAIM_APPROVED
+        assert len(mail.outbox) == 1
+        assert mail.outbox[0].to == [applicant.email]
+        assert "Заявка подтверждена: карточка связана с аккаунтом." in (
+            response.content.decode()
+        )
+
+    def test_approve_returns_to_next(self, client, moderator):
+        claim = PersonClaimFactory()
+        client.force_login(moderator)
+        target = CLAIMS_URL + "?page=2"
+
+        response = client.post(
+            decide_url(claim.pk), {"action": "approve", "next": target}
+        )
+
+        assert response.status_code == 302
+        assert response["Location"] == target
+
+    def test_blocked_claim_changes_nothing(self, client, moderator):
+        claim = PersonClaimFactory()
+        claim.user.person = PersonFactory(status=Status.PUBLISHED)
+        claim.user.save(update_fields=["person"])
+        client.force_login(moderator)
+
+        response = client.post(decide_url(claim.pk), {"action": "approve"}, follow=True)
+
+        claim.refresh_from_db()
+        assert claim.status == PersonClaimStatus.NEW
+        assert "У заявителя уже есть карточка." in response.content.decode()
+        assert not _claim_actions(claim).exists()
+
+    def test_service_false_shows_already_handled(self, client, moderator, monkeypatch):
+        """Сверхузкая гонка: проверка прошла, решение принял другой."""
+        claim = PersonClaimFactory()
+        client.force_login(moderator)
+        monkeypatch.setattr(
+            "apps.moderation.views.services.approve_claim",
+            lambda *args, **kwargs: False,
+        )
+
+        response = client.post(decide_url(claim.pk), {"action": "approve"}, follow=True)
+
+        html = response.content.decode()
+        claim.refresh_from_db()
+        assert "Уже обработано" in html
+        assert "Заявка подтверждена" not in html
+        assert claim.status == PersonClaimStatus.NEW
+
+
+class TestClaimDecideReject:
+    """Отклонение: причина обязательна и доходит до заявителя."""
+
+    def test_reject_keeps_reason_and_logs(
+        self, client, moderator, django_capture_on_commit_callbacks
+    ):
+        claim = PersonClaimFactory()
+        client.force_login(moderator)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            response = client.post(
+                decide_url(claim.pk),
+                {"action": "reject", "reason": "  это не вы  "},
+                follow=True,
+            )
+
+        claim.refresh_from_db()
+        assert response.status_code == 200
+        assert claim.status == PersonClaimStatus.REJECTED
+        assert claim.decided_by_id == moderator.pk
+        assert claim.reason == "это не вы"
+        actions = _claim_actions(claim)
+        assert actions.count() == 1
+        assert actions.first().action == ModerationActionType.CLAIM_REJECTED
+        assert actions.first().reason == "это не вы"
+        assert len(mail.outbox) == 1
+        assert "это не вы" in mail.outbox[0].body
+        assert "Заявка отклонена, заявитель увидит причину." in (
+            response.content.decode()
+        )
+
+    @pytest.mark.parametrize("reason", ["", "   "])
+    def test_empty_reason_changes_nothing(self, client, moderator, reason):
+        claim = PersonClaimFactory()
+        client.force_login(moderator)
+
+        response = client.post(
+            decide_url(claim.pk), {"action": "reject", "reason": reason}
+        )
+
+        claim.refresh_from_db()
+        assert response.status_code == 302
+        assert claim.status == PersonClaimStatus.NEW
+        assert not _claim_actions(claim).exists()
+
+    def test_empty_reason_shows_form_error(self, client, moderator):
+        claim = PersonClaimFactory()
+        client.force_login(moderator)
+
+        response = client.post(
+            decide_url(claim.pk),
+            {"action": "reject", "reason": "   "},
+            follow=True,
+        )
+
+        expected = str(QueueRejectForm({"reason": "   "}).errors["reason"][0])
+        assert expected in response.content.decode()
+
+
+class TestClaimDecideOwnAndAccess:
+    """Свою заявку решает другой модератор; чужие права не открывают."""
+
+    @pytest.mark.parametrize("action", ["approve", "reject"])
+    def test_own_claim_cannot_be_decided(self, client, moderator, action):
+        claim = PersonClaimFactory(user=moderator)
+        client.force_login(moderator)
+
+        response = client.post(
+            decide_url(claim.pk), {"action": action, "reason": "своё"}
+        )
+
+        claim.refresh_from_db()
+        assert response.status_code == 404
+        assert claim.status == PersonClaimStatus.NEW
+        assert not _claim_actions(claim).exists()
+
+    def test_own_decided_claim_gives_404_not_already_handled(self, client, moderator):
+        """«Своя» проверяется до статуса, иначе подсказка о существовании."""
+        claim = PersonClaimFactory(
+            user=moderator, status=PersonClaimStatus.REJECTED, reason="x"
+        )
+        client.force_login(moderator)
+
+        response = client.post(decide_url(claim.pk), {"action": "approve"}, follow=True)
+
+        assert response.status_code == 404
+        assert "Уже обработано" not in response.content.decode()
+
+    def test_missing_claim_gives_404(self, client, moderator):
+        client.force_login(moderator)
+
+        response = client.post(decide_url(999999), {"action": "approve"})
+
+        assert response.status_code == 404
+
+    def test_plain_user_gets_403(self, client, user):
+        claim = PersonClaimFactory()
+        client.force_login(user)
+
+        response = client.post(decide_url(claim.pk), {"action": "approve"})
+
+        claim.refresh_from_db()
+        assert response.status_code == 403
+        assert claim.status == PersonClaimStatus.NEW
+        assert not _claim_actions(claim).exists()
+
+    def test_get_is_not_allowed(self, client, moderator):
+        claim = PersonClaimFactory()
+        client.force_login(moderator)
+
+        assert client.get(decide_url(claim.pk)).status_code == 405
+
+    def test_unknown_action_is_bad_request(self, client, moderator):
+        claim = PersonClaimFactory()
+        client.force_login(moderator)
+
+        response = client.post(decide_url(claim.pk), {"action": "delete"})
+
+        claim.refresh_from_db()
+        assert response.status_code == 400
+        assert claim.status == PersonClaimStatus.NEW
+
+    def test_anonymous_is_redirected_to_login(self, client):
+        claim = PersonClaimFactory()
+
+        response = client.post(decide_url(claim.pk), {"action": "approve"})
+
+        assert response.status_code == 302
+        assert reverse("account_login") in response["Location"]
+
+    def test_anonymous_returns_to_claims_not_to_post_address(self, client):
+        """`next` обязан открываться GET-ом: иначе петля входа."""
+        claim = PersonClaimFactory()
+
+        response = client.post(
+            decide_url(claim.pk), {"action": "approve", "next": CLAIMS_URL}
+        )
+
+        assert response.status_code == 302
+        location = response["Location"]
+        assert reverse("account_login") in location
+        assert "next=" + quote(CLAIMS_URL) in location
+        assert decide_url(claim.pk) not in location
+
+    def test_anonymous_post_without_next_returns_to_claims(self, client):
+        claim = PersonClaimFactory()
+
+        response = client.post(decide_url(claim.pk), {"action": "approve"})
+
+        assert "next=" + quote(CLAIMS_URL) in response["Location"]
+
+    def test_anonymous_post_ignores_foreign_next(self, client):
+        claim = PersonClaimFactory()
+
+        response = client.post(
+            decide_url(claim.pk),
+            {"action": "approve", "next": "https://evil.example/"},
+        )
+
+        location = response["Location"]
+        assert "evil.example" not in location
+        assert "next=" + quote(CLAIMS_URL) in location
+
+
+class TestClaimDecideRace:
+    """Заявка уже решена другим модератором."""
+
+    def test_reject_after_approval_is_refused(self, client, moderator):
+        claim = PersonClaimFactory(status=PersonClaimStatus.APPROVED)
+        client.force_login(moderator)
+
+        response = client.post(
+            decide_url(claim.pk),
+            {"action": "reject", "reason": "передумал"},
+            follow=True,
+        )
+
+        claim.refresh_from_db()
+        assert claim.status == PersonClaimStatus.APPROVED
+        assert claim.reason == ""
+        assert not _claim_actions(claim).exists()
+        assert "Уже обработано" in response.content.decode()
+
+    def test_second_approval_is_refused(self, client, moderator):
+        claim = PersonClaimFactory(status=PersonClaimStatus.APPROVED)
+        client.force_login(moderator)
+
+        response = client.post(decide_url(claim.pk), {"action": "approve"}, follow=True)
+
+        assert not _claim_actions(claim).exists()
+        assert "Уже обработано" in response.content.decode()

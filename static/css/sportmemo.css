@@ -2181,6 +2181,30 @@ body.photo-lightbox-open {
     margin: 0;
 }
 
+/* --- Очередь заявок «это я» --- */
+
+/* Карточка заявки переиспользует `.person-card`, но без картинки:
+   у заявки нет превью, и медиа-блок ей не нужен. */
+.claim-card .person-card__body {
+    padding-bottom: 0.75rem;
+}
+
+.claim-card__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin: 0;
+    font-size: 0.875rem;
+}
+
+/* Причина блокировки вместо кнопки «Подтвердить»: модератор должен
+   увидеть, почему решение невозможно, до нажатия. */
+.claim-card__blocker {
+    margin: 0;
+    color: var(--bs-danger-text-emphasis);
+    font-size: 0.875rem;
+}
+
 /* --- Жалобы --- */
 
 /* Префикс `.reports-`, а не `.report-`: `.report-shell`, `.report-form`

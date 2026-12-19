@@ -31,5 +31,13 @@ urlpatterns = [
         views.person_decide,
         name="person_decide",
     ),
+    # Заявки «это я» — по образцу очереди людей: человек не привязан
+    # к виду спорта, и очередь общая. Список до маршрута решения.
+    path("moderation/claims/", views.claims_list, name="claims"),
+    path(
+        "moderation/claims/<int:pk>/",
+        views.claim_decide,
+        name="claim_decide",
+    ),
     path("reports/add/", views.report_add, name="report_add"),
 ]
