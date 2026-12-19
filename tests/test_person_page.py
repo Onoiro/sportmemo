@@ -5,6 +5,8 @@
 фамилия несовершеннолетних не должна встречаться в ответе нигде.
 """
 
+from urllib.parse import parse_qs, urlsplit
+
 import pytest
 from django.urls import reverse
 
@@ -17,7 +19,8 @@ from apps.catalog.models import (
     TeamMembership,
 )
 from apps.core.models import Status
-from tests.factories import PhotoFactory, PhotoPersonFactory
+from apps.moderation.models import PersonClaim, PersonClaimStatus
+from tests.factories import PersonClaimFactory, PhotoFactory, PhotoPersonFactory
 from tests.utils import publish_with_attributes
 
 pytestmark = pytest.mark.django_db
@@ -861,3 +864,142 @@ class TestIsFullNamePublic:
         )
 
         assert person.is_full_name_public is expected
+
+
+class TestPersonClaimOnPage:
+    """Кнопка «Это я», состояние заявки и метка владельца."""
+
+    def test_guest_sees_no_claim_button(self, client, person):
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert reverse("catalog:person_claim", args=[person.slug]) not in html
+
+    def test_user_sees_claim_button_on_free_card(self, client, person, other_user):
+        client.force_login(other_user)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert reverse("catalog:person_claim", args=[person.slug]) in html
+        assert "Заявку проверит модератор" in html
+
+    def test_post_creates_claim_and_redirects_back(self, client, person, other_user):
+        client.force_login(other_user)
+
+        response = client.post(
+            reverse("catalog:person_claim", args=[person.slug]),
+            {"next": person.get_absolute_url()},
+            follow=True,
+        )
+
+        claim = PersonClaim.objects.get(user=other_user, person=person)
+        assert claim.status == PersonClaimStatus.NEW
+        assert response.redirect_chain[-1][0] == person.get_absolute_url()
+        assert "Заявка на рассмотрении" in response.content.decode()
+
+    def test_repeated_post_does_not_create_second_claim(
+        self, client, person, other_user
+    ):
+        client.force_login(other_user)
+        url = reverse("catalog:person_claim", args=[person.slug])
+
+        client.post(url)
+        response = client.post(url, follow=True)
+
+        assert PersonClaim.objects.filter(user=other_user, person=person).count() == 1
+        assert "Заявка уже на рассмотрении" in response.content.decode()
+
+    def test_pending_claim_shows_status_without_button(
+        self, client, person, other_user
+    ):
+        PersonClaimFactory(user=other_user, person=person)
+        client.force_login(other_user)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "Заявка на рассмотрении" in html
+        assert reverse("catalog:person_claim", args=[person.slug]) not in html
+
+    def test_rejected_claim_shows_reason_and_button(self, client, person, other_user):
+        PersonClaimFactory(
+            user=other_user,
+            person=person,
+            status=PersonClaimStatus.REJECTED,
+            reason="Это не вы",
+        )
+        client.force_login(other_user)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "Заявка отклонена" in html
+        assert "Это не вы" in html
+        assert reverse("catalog:person_claim", args=[person.slug]) in html
+
+    def test_owner_card_hides_button_and_shows_public_label(
+        self, client, person, user, other_user
+    ):
+        person.is_claimed = True
+        person.save(update_fields=["is_claimed", "updated_at"])
+        user.person = person
+        user.save(update_fields=["person"])
+        client.force_login(other_user)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert reverse("catalog:person_claim", args=[person.slug]) not in html
+        assert "Карточку ведёт сам человек" in html
+        assert "Это я — подтверждено модератором" not in html
+
+    def test_owner_sees_confirmed_label(self, client, person, user):
+        person.is_claimed = True
+        person.save(update_fields=["is_claimed", "updated_at"])
+        user.person = person
+        user.save(update_fields=["person"])
+        client.force_login(user)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "Это я — подтверждено модератором" in html
+        assert "Карточку ведёт сам человек" not in html
+
+    def test_user_with_another_card_sees_no_button(self, client, person, other_user):
+        own = make_person(other_user, "Пётр", "Иванов")
+        other_user.person = own
+        other_user.save(update_fields=["person"])
+        client.force_login(other_user)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert reverse("catalog:person_claim", args=[person.slug]) not in html
+
+    def test_post_to_draft_is_404_for_stranger(self, client, draft_person, other_user):
+        client.force_login(other_user)
+
+        response = client.post(
+            reverse("catalog:person_claim", args=[draft_person.slug])
+        )
+
+        assert response.status_code == 404
+        assert not PersonClaim.objects.exists()
+
+    def test_anonymous_post_redirects_to_login_with_next(self, client, person):
+        response = client.post(reverse("catalog:person_claim", args=[person.slug]))
+
+        assert response.status_code == 302
+        assert response.url.startswith(reverse("account_login"))
+        query = parse_qs(urlsplit(response.url).query)
+        assert query["next"] == [person.get_absolute_url()]
+
+    def test_next_rejects_foreign_host(self, client, person, other_user):
+        client.force_login(other_user)
+
+        response = client.post(
+            reverse("catalog:person_claim", args=[person.slug]),
+            {"next": "https://evil.example/"},
+        )
+
+        assert response.url == person.get_absolute_url()
+
+    def test_get_is_405(self, client, person):
+        response = client.get(reverse("catalog:person_claim", args=[person.slug]))
+
+        assert response.status_code == 405

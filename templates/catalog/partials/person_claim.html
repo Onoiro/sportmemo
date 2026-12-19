@@ -1,0 +1,29 @@
+{% load i18n %}
+{% comment %}
+Кнопка «Это я» и состояние заявки. Показывает готовые поля `claim_state`:
+ключ, подпись и причину считает `apps/moderation/claims.py`, шаблон ничего
+не сравнивает с моделью. Форма одна и работает без JavaScript; скрытый
+`next` возвращает на текущую страницу.
+{% endcomment %}
+{% if claim_state.can_submit or claim_state.message %}
+<div class="person-claim">
+    {% if claim_state.message %}
+        <p class="person-claim__status">{{ claim_state.message }}</p>
+    {% endif %}
+    {% if claim_state.reason %}
+        <p class="person-claim__reason">{{ claim_state.reason }}</p>
+    {% endif %}
+    {% if claim_state.can_submit %}
+        <form class="person-claim__form" method="post"
+              action="{% url 'catalog:person_claim' person.slug %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="btn btn-outline-secondary btn-sm" type="submit">
+                <i class="bi bi-person-check" aria-hidden="true"></i>
+                {% trans "Это я" %}
+            </button>
+        </form>
+        <p class="person-claim__hint">{% trans "Заявку проверит модератор" %}</p>
+    {% endif %}
+</div>
+{% endif %}

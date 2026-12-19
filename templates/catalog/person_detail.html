@@ -24,6 +24,9 @@
         {% endif %}
         <div class="person-header__body">
             <h1 class="person-header__title">{{ person.public_name }}</h1>
+            {% if owner_label %}
+                <p class="person-header__owner">{{ owner_label }}</p>
+            {% endif %}
             {% if person.birth_year and person.death_year %}
                 <p class="person-header__lifespan">
                     {{ person.birth_year }} — {{ person.death_year }}
@@ -46,6 +49,8 @@
     {% include "partials/moderation_notice.html" with obj=person %}
 
     {% include "catalog/partials/person_actions.html" %}
+
+    {% include "catalog/partials/person_claim.html" with claim_state=claim_state %}
 
     {% comment %}
     Список пропусков собирает `person_missing_items()`: шаблон печатает

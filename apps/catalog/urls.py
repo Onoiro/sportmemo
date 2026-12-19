@@ -30,6 +30,9 @@ urlpatterns = [
     # с фото или из состава команды (решение мастер-плана).
     path("people/<uslug:slug>/", views.person_detail, name="person_detail"),
     path("people/<uslug:slug>/edit/", views.person_update, name="person_update"),
+    # Заявка «Это я»: только POST со страницы человека, аноним уходит на вход
+    # с возвратом на карточку. Адрес стоит после страницы человека.
+    path("people/<uslug:slug>/claim/", views.person_claim, name="person_claim"),
     # Старый адрес дополнения: единая страница одна, а редирект
     # сохраняет ссылки из писем и закладки.
     path(

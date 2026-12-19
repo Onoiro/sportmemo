@@ -59,6 +59,7 @@ from apps.core.shortcuts import (
     visible_photos,
     with_people_flag,
 )
+from apps.moderation import claims
 from apps.moderation.reports import resolve_author_reports
 from apps.moderation.services import initial_status_for
 from apps.photos.models import Photo
@@ -471,6 +472,10 @@ def person_detail(request, slug):
         # отвечает 404.
         "can_edit": can_edit_person(request.user, person),
         "can_contribute": can_contribute_person(request.user, person),
+        # Кнопка «Это я» и метка владельца считаются правилами заявки,
+        # а не шаблоном: вторая проверка в разметке разошлась бы с POST.
+        "claim_state": claims.claim_state_for(request.user, person),
+        "owner_label": claims.owner_label(request.user, person),
         "missing": person_missing_items(person),
         # Карьера: членства и факты со снимков в одной строке на команду.
         # В `bio` это не пишется — свободный текст принадлежит человеку,
@@ -787,6 +792,37 @@ def person_contribute(request, slug):
     if query:
         url = f"{url}?{query}"
     return redirect(url)
+
+
+def _person_claim_fallback(request, slug):
+    """Страница человека для возврата анонима: адрес без запроса в базу.
+
+    Имя маршрута с параметром не построить без `slug`, поэтому `post_action`
+    получает функцию, а не строку.
+    """
+    return reverse("catalog:person_detail", args=[slug])
+
+
+@post_action(_person_claim_fallback)
+def person_claim(request, slug):
+    """Подать заявку «Это я» на карточку человека.
+
+    Объект берётся через `get_visible_or_404`: постороннему черновик — 404,
+    а заявка на скрытую карточку обошла бы решение модератора. Повторный
+    POST не плодит заявки: правило подачи живёт в `claims.submit_claim()`.
+    """
+    person = get_visible_or_404(Person, request=request, slug=slug)
+    back = safe_next(request, person.get_absolute_url())
+    if claims.open_claim_for(request.user, person) is not None:
+        messages.info(request, _("Заявка уже на рассмотрении."))
+        return redirect(back)
+
+    claim = claims.submit_claim(request.user, person)
+    if claim is None:
+        messages.error(request, _("Эту карточку сейчас нельзя заявить."))
+    else:
+        messages.success(request, _("Заявка отправлена. Модератор проверит её."))
+    return redirect(back)
 
 
 @post_action("core:home")

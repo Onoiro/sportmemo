@@ -1382,6 +1382,32 @@ body.photo-lightbox-open {
     font-size: 0.9375rem;
 }
 
+.person-header__owner {
+    display: inline-block;
+    margin: 0 0 0.5rem;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 999px;
+    color: var(--bs-secondary-color);
+    font-size: 0.8125rem;
+}
+
+.person-claim {
+    margin: 0.5rem 0 1rem;
+}
+
+.person-claim__status,
+.person-claim__reason,
+.person-claim__hint {
+    margin: 0 0 0.25rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.875rem;
+}
+
+.person-claim__form {
+    margin: 0 0 0.25rem;
+}
+
 .name-variants {
     list-style: none;
     margin: 0;

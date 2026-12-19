@@ -179,6 +179,23 @@ def claim_state_for(user, person) -> ClaimState:
     return ClaimState(STATE_AVAILABLE, "", "", True, _action_url(person))
 
 
+def owner_label(user, person) -> str:
+    """Метка владельца в шапке карточки.
+
+    Владельцу показываем подтверждение, остальным — нейтральную подпись,
+    и только когда связь действительно жива: `is_claimed` без аккаунта
+    (ручная правка в админке) не повод говорить о владельце. Импорт
+    правила локальный: `moderation` не тянет `catalog` на уровне модуля.
+    """
+    if not person.is_claimed or person.owner_user is None:
+        return ""
+    from apps.catalog.person_rules import is_person_owner
+
+    if is_person_owner(user, person):
+        return str(_("Это я — подтверждено модератором"))
+    return str(_("Карточку ведёт сам человек"))
+
+
 def is_own_claim(claim, user) -> bool:
     """Подал ли заявку этот модератор. Свою решает другой человек.
 

@@ -625,3 +625,40 @@ class TestRejectClaim:
         second = claims.submit_claim(claim.user, claim.person)
         assert second is not None
         assert second.pk != claim.pk
+
+
+class TestOwnerLabel:
+    def test_empty_when_card_is_not_claimed(self, user):
+        person = PersonFactory(status=Status.PUBLISHED)
+
+        assert claims.owner_label(user, person) == ""
+
+    def test_empty_when_claimed_without_user(self, user):
+        person = PersonFactory(status=Status.PUBLISHED, is_claimed=True)
+
+        assert claims.owner_label(user, person) == ""
+
+    def test_owner_sees_confirmed_label(self, user):
+        person = PersonFactory(status=Status.PUBLISHED, is_claimed=True)
+        user.person = person
+        user.save(update_fields=["person"])
+
+        assert claims.owner_label(user, person) == ("Это я — подтверждено модератором")
+
+    def test_other_user_sees_public_label(self, user):
+        person = PersonFactory(status=Status.PUBLISHED, is_claimed=True)
+        user.person = person
+        user.save(update_fields=["person"])
+
+        assert claims.owner_label(UserFactory(), person) == (
+            "Карточку ведёт сам человек"
+        )
+
+    def test_anonymous_sees_public_label(self, user):
+        person = PersonFactory(status=Status.PUBLISHED, is_claimed=True)
+        user.person = person
+        user.save(update_fields=["person"])
+
+        assert claims.owner_label(AnonymousUser(), person) == (
+            "Карточку ведёт сам человек"
+        )
