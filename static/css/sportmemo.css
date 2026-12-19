@@ -1020,6 +1020,22 @@ body.photo-lightbox-open {
     color: var(--bs-secondary-color);
 }
 
+/* Пояснение под списком: отступ сверху отделяет его от строк списка,
+   а без него текст слипался с последней командой. */
+.people-block .person-list + .people-block__note {
+    margin-top: 0.75rem;
+}
+
+/* Название команды в блоке «Команды на фото» крупнее пояснения и
+   подсказок формы: иначе команда читалась как второстепенный текст. */
+.people-list--teams .person-list__item {
+    font-size: 1.0625rem;
+}
+
+.people-list--teams .person-list__name {
+    font-weight: 600;
+}
+
 .people-list__item {
     align-items: center;
 }

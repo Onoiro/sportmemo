@@ -467,6 +467,18 @@ class PhotoContributeForm(PhotoDetailsForm):
     поля там `None` — он отвязал бы команду, которую форма не показывала.
     """
 
+    class Meta(PhotoDetailsForm.Meta):
+        # Уточнение (`source_note`) спрашивается у автора, а не у вкладчика:
+        # откуда снимок, вкладчик обычно не знает.
+        fields = ["caption", "year", "source_origin"]
+        field_order = [
+            "team_name",
+            "event_name",
+            "caption",
+            "year",
+            "source_origin",
+        ]
+
     # Порядок тот же, что в `PhotoDetailsForm.field_order`: форма печатает
     # только то, что осталось после отсева заполненного.
     CONTRIBUTE_FIELDS = (
@@ -475,12 +487,12 @@ class PhotoContributeForm(PhotoDetailsForm):
         "caption",
         "year",
         "source_origin",
-        "source_note",
     )
 
     # Поля формы, которым соответствует ключ правила «что считается пустым».
-    # `source_origin`/`source_note` считаются отдельно: у них своя пара
-    # условий, и `completeness` про уточнение ничего не знает.
+    # `source_origin` считается отдельно: у него своя пара условий, и
+    # `completeness` про происхождение ничего не знает. Уточнения
+    # (`source_note`) в форме вклада нет: откуда снимок, знает автор.
     _COMPLETENESS_KEYS = {
         "team_name": "team",
         "event_name": "event",
@@ -511,15 +523,9 @@ class PhotoContributeForm(PhotoDetailsForm):
         """Заполнено ли поле формы у фото.
 
         `source_origin` показывается, пока пуст и нет привязанного `Source`.
-        `source_note` — пока пуст и нет привязанного `Source`: уточнение
-        дополняет уже выбранное происхождение, а не заменяет его.
         """
         if name == "source_origin":
             return photo.source_id is not None or bool(photo.source_origin)
-        if name == "source_note":
-            return photo.source_id is not None or bool(
-                (photo.source_note or "").strip()
-            )
         key = PhotoContributeForm._COMPLETENESS_KEYS[name]
         return completeness.is_filled(photo, key)
 
@@ -531,7 +537,6 @@ class PhotoContributeForm(PhotoDetailsForm):
         for name in list(self.fields):
             if self._is_field_filled(name, fresh):
                 self._drop_field(name, cleaned_data)
-        self._check_source(cleaned_data)
         self._check_contribution_limit()
         return cleaned_data
 
@@ -567,7 +572,6 @@ class PhotoContributeForm(PhotoDetailsForm):
             "caption",
             "year",
             "source_origin",
-            "source_note",
         ):
             if name not in self.fields:
                 continue
@@ -601,7 +605,6 @@ class PhotoContributeForm(PhotoDetailsForm):
             "caption",
             "source_id",
             "source_origin",
-            "source_note",
             "deleted_at",
         )
         try:
@@ -618,20 +621,6 @@ class PhotoContributeForm(PhotoDetailsForm):
         cleaned_data.pop(name, None)
         self._errors.pop(name, None)
         self.unresolved.pop(name, None)
-
-    def _check_source(self, cleaned_data):
-        """Уточнение без происхождения потерялось бы при выводе."""
-        if "source_note" not in self.fields:
-            return
-        if not cleaned_data.get("source_note"):
-            return
-        if "source_origin" in self.fields:
-            origin = cleaned_data.get("source_origin")
-        else:
-            # Поле убрано, значит происхождение уже заполнено.
-            origin = True
-        if not origin:
-            self.add_error("source_origin", _("Выберите, откуда снимок"))
 
 
 class PhotoTeamForm(BootstrapFormMixin, forms.Form):

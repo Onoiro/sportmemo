@@ -630,8 +630,9 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   disabled on the image (`draggable="false"`, `-webkit-user-drag: none`) — otherwise the
   browser dragged the file and sent `pointercancel`, and panning broke after a few pixels.
   Dragging starts only above 1× and only with the primary pointer: the second finger is a
-  pinch. The limit is the image's natural size, but no more than 4×: zoom must not promise
-  detail that is not there. The link around the photo points to `display`, so without
+  pinch. The zoom limit is 4×; the natural size does not cap it: zooming a small photo
+  looks blurry, but a button that does nothing is worse and less clear to a person
+  (owner's decision, 2026-12-19). The link around the photo points to `display`, so without
   JavaScript a click opens the file in a new tab. The original is never served.
 - Pages: `/teams/` (24 per page) and `/events/` (20) are lists; `/years/` and `/years/<year>/`
   (24 photos) are by year, plus a "Events of the year" block; `/photos/<pk>/` is a photo;
@@ -996,7 +997,10 @@ the names on the photo are part of the same check. A rejected person is shown to
 in the people block with the status and the reason.
 **Adding details** (6.1): `/photos/<pk>/contribute/` is a page for any signed-in
 user that shows only the **empty** fields of someone else's published photo
-(year, date, team, event, title, caption, source). Filled fields are never
+(year, date, team, event, title, caption, origin). The clarification
+(`source_note`) is not in the contribution form: only the author knows where
+the photo comes from, and "Clarification" means nothing to a contributor
+(owner's decision, 2026-12-19). Filled fields are never
 overwritten, even by a forged POST; only the author, a moderator or a trusted
 author can change them through `/photos/<pk>/edit/`. The page is closed by
 `login_required`, `noindex` and `never_cache`, and the "Add details" link sits on
@@ -1019,7 +1023,11 @@ another person and must be found by filters. There are at most four teams
 (`MAX_PHOTO_TEAMS`), the main team is never one of the extra teams, and extra
 teams without a main team are not allowed. The "Teams on the photo" block sits on
 both pages — `/photos/<pk>/edit/` and `/photos/<pk>/contribute/`, after the
-details form and before the people block. Any signed-in user adds a team
+details form and before the people block. When the main team is already set, a
+short note under the team list says the photo may show players from other teams:
+otherwise a contributor does not guess that the team is not the only one. The
+team name is larger than the note (`people-list--teams`). Any
+signed-in user adds a team
 (`can_add_team()`); only the author, a moderator of the sport or a trusted author
 removes one or makes it main on a published photo (`can_change_teams()`). A card
 prints `teams_summary` ("Соколы, ещё 1"), the photo page prints the full list

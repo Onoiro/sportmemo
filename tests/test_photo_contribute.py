@@ -521,10 +521,7 @@ class TestPhotoContributeForm:
         photo = _empty_photo(user, baseball)
         before = Source.objects.count()
         form = PhotoContributeForm(
-            data={
-                "source_origin": SourceOrigin.PERSONAL,
-                "source_note": "архив И. Иванова",
-            },
+            data={"source_origin": SourceOrigin.PERSONAL},
             instance=photo,
             user=user,
         )
@@ -535,20 +532,38 @@ class TestPhotoContributeForm:
         assert Source.objects.count() == before
         photo.refresh_from_db()
         assert photo.source_origin == SourceOrigin.PERSONAL
-        assert photo.source_note == "архив И. Иванова"
 
-    def test_note_without_origin_gives_error(self, user, baseball):
-        """Уточнение без происхождения потерялось бы при выводе."""
+    def test_source_note_is_not_in_the_form(self, user, baseball):
+        """Уточнение — вопрос к автору, а не к вкладчику.
+
+        Откуда снимок, вкладчик обычно не знает, а подпись «Уточнение»
+        без контекста непонятна. Поле осталось в полной правке.
+        """
+        photo = _empty_photo(user, baseball)
+
+        form = PhotoContributeForm(instance=photo, user=user)
+
+        assert "source_origin" in form.fields
+        assert "source_note" not in form.fields
+
+    def test_forged_source_note_is_not_saved(self, user, baseball):
+        """Подделанный POST не записывает уточнение через вклад."""
         photo = _empty_photo(user, baseball)
         form = PhotoContributeForm(
-            data={"source_note": "Советский спорт, 1994"},
+            data={
+                "source_origin": SourceOrigin.PERSONAL,
+                "source_note": "Советский спорт, 1994",
+            },
             instance=photo,
             user=user,
         )
 
-        assert not form.is_valid()
-        assert "source_origin" in form.errors
-        assert "Выберите, откуда снимок" in str(form.errors["source_origin"])
+        assert form.is_valid(), form.errors
+        form.save()
+
+        photo.refresh_from_db()
+        assert photo.source_origin == SourceOrigin.PERSONAL
+        assert photo.source_note == ""
 
     def test_taken_date_is_not_in_the_form(self, user, baseball):
         """Точная дата осталась историческим полем админки."""

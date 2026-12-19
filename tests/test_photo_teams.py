@@ -698,3 +698,43 @@ class TestTeamViews:
 
         assert response.status_code == 200
         assert response.context["can_add_teams"] is False
+
+
+class TestTeamBlockNote:
+    """Пояснение в блоке команд: основная команда здесь не единственная."""
+
+    NOTE = "На снимке могут быть представители других команд"
+
+    def test_note_is_shown_when_primary_team_is_set(self, client, user, baseball):
+        team = TeamFactory(sport=baseball)
+        photo = PhotoFactory(uploaded_by=user, sport=baseball, team=team)
+        client.force_login(user)
+
+        html = client.get(f"/photos/{photo.pk}/edit/").content.decode()
+
+        assert self.NOTE in html
+        # Пояснение идёт после названия команды: сначала человек видит,
+        # какая команда уже указана, и только потом — про другие.
+        assert html.index(team.name) < html.index(self.NOTE)
+
+    def test_note_is_hidden_without_team(self, client, user, baseball):
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        client.force_login(user)
+
+        html = client.get(f"/photos/{photo.pk}/edit/").content.decode()
+
+        assert "Команды на фото" in html
+        assert self.NOTE not in html
+
+    def test_note_is_shown_on_contribute_page(self, client, user, baseball):
+        """Партиал общий: вкладчик видит то же пояснение."""
+        photo = PhotoFactory(
+            uploaded_by=user,
+            sport=baseball,
+            team=TeamFactory(sport=baseball),
+        )
+        client.force_login(UserFactory())
+
+        html = client.get(f"/photos/{photo.pk}/contribute/").content.decode()
+
+        assert self.NOTE in html

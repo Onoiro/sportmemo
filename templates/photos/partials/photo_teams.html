@@ -19,7 +19,7 @@
     <h2 class="people-block__title h5">{% trans "Команды на фото" %}</h2>
 
     {% if photo.teams %}
-        <ul class="person-list people-list">
+        <ul class="person-list people-list people-list--teams">
             {% if photo.team %}
                 <li class="person-list__item people-list__item">
                     {% if photo.team.is_published %}
@@ -76,6 +76,18 @@
         </ul>
     {% else %}
         <p class="people-block__empty">{% trans "Пока команда не указана." %}</p>
+    {% endif %}
+
+    {% if photo.team %}
+        {% comment %}
+        Пояснение стоит под списком команд, а не над ним: сначала человек
+        видит, какая команда уже указана, и только потом узнаёт, что здесь
+        можно добавить другие. У пустого фото вопроса «вторая команда»
+        ещё нет, и пояснение не выводится.
+        {% endcomment %}
+        <p class="people-block__note">
+            {% trans "На снимке могут быть представители других команд — добавьте их здесь." %}
+        </p>
     {% endif %}
 
     {% if teams_limit_reached %}
