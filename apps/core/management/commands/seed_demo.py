@@ -884,7 +884,7 @@ class Command(BaseCommand):
                     year_from=year_from,
                     defaults={
                         "year_to": year_to,
-                        "position": "" if role == Role.COACH else "питчер",
+                        "position": "" if role == Role.COACH else "pitcher",
                         "created_by": self.demo_user,
                     },
                 )

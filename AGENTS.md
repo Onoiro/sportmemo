@@ -500,13 +500,21 @@ constructor". Legal pages and SMTP are stage 5.
   page has one "Career" block
   (`career_entries`): confirmed memberships and published photo facts in one
   row per team, without duplicates. Photo years are merged (`years_summary`):
-  consecutive years become a range, gaps become a list. A photo outside a
+  consecutive years become a range, gaps become a list. Memberships of one team
+  with the same role, position and number are also shown as one row
+  (`membership_rows`): two single years become a range, while an open period or
+  an existing range keeps its label. A photo outside a
   membership range does not stretch it and is shown separately; a team from a
-  membership keeps photo years and roles. Header positions are unique non-empty
+  membership keeps photo years and roles. Teams from photos that are not in
+  memberships are shown in the edit form as a "From archive photos" block
+  (`photo_career_facts`): the person sees where the page row comes from.
+  Header positions are unique non-empty
   `TeamMembership.position` values from memberships. It is not written into
   `bio`: a derived line is recalculated after every new photo, while free text
   belongs to the person. `person_missing_items()` does not ask for teams when
-  a photo already has a team.
+  a photo already has a team. A name variant with `kind=ALT_SPELLING` is shown
+  as "other name or nickname" (`PersonName.public_kind_label`): the form field
+  promises names and nicknames, not spelling.
 - Baseball theme, step 4A (0.38.0): the seam divider is cut from a real photo of
   a baseball (14 px) and the home page is denser, so the tiles stay on the first
   screen. The seam was later removed from markup (2026-12-04), see below.
@@ -842,26 +850,34 @@ redirect to `safe_next(request, person.get_absolute_url())`; a contributor sees 
 Details added." or "Someone already added these details. Thank you!" by `has_changes`.
 The owner sees first-person bio labels ("About yourself", question hints), others see the
 neutral text. Hidden `next` and `photo` live inside the single form, there are no nested
-forms; the "+ another team" button (`static/js/person-form.js`) clones an empty formset
-row, and without JavaScript the form submits with the empty rows it already has.
+forms; the "Add a team" button (`static/js/person-form.js`) clones a `<template>` empty
+formset row, and without JavaScript the same button submits the form with
+`add_membership_row`, so the server adds the row (`extra_rows` only for the `?team=`
+return).
 
 **Career, position and other names.** Teams and roles are `TeamMembership` via
-`TeamMembershipFormSet` (`extra=2`, `can_delete=True`): rows "Team | from | to | role |
-position", removed by a checkbox. A team is typed into text with a `<datalist>` and a
-hidden `team_id`; server resolution by the typed text is mandatory (iOS `datalist` is
-picky). The hint and resolution use **one** set (`membership_team_queryset`): published
-teams, your own drafts and teams confirmed by the person's photos; for a contributor only
-teams from photos. Before, the hint offered someone else's draft from a photo while
-resolution could not find it: a person picked "Москвич (Москва)" from the list and got
-"could not find". For a team missing from the list a full editor gets a "Create team «…»"
-link with `?name=` and a return to `/edit/` (keeping `?photo=`), while a contributor sees
-a clear text; returning from `team_create` prefills the team via `?team=<pk>` into the
-first empty row. A full editor edits all rows and removes them by
-`can_remove_membership`; a contributor adds only teams from photos and removes only their
-own (rows with a checkbox, fields not editable). The formset checks the
-`MAX_PERSON_MEMBERSHIPS` limit and duplicates, counting removed rows. Position is
-`POSITION_CHOICES` (`person_teams.py`) with an "other" option and text; baseball specifics
-stay as text in `TeamMembership.position` (invariant 2). `add_membership()` deduplicates,
+`TeamMembershipFormSet` (`extra=0`, `can_delete=True`): rows "Team | from | to | role |
+position", removed by a checkbox. There are no empty rows in advance: the "Add a team"
+button adds a row (template `person_membership_row.html`). Role and position have an
+empty "—" option, so an empty row without JavaScript does not ask for a team and does
+not block saving the rest of the form. A team is typed into text with a `<datalist>`
+and a hidden `team_id`; server resolution by the typed text is mandatory (iOS `datalist`
+is picky). The hint and resolution use **one** set (`membership_team_queryset`):
+published teams, your own drafts and teams confirmed by the person's photos; for a
+contributor only teams from photos. Before, the hint offered someone else's draft from
+a photo while resolution could not find it: a person picked "Москвич (Москва)" from the
+list and got "could not find". For a team missing from the list a full editor gets a
+"Create team «…»" link with `?name=` and a return to `/edit/` (keeping `?photo=`),
+while a contributor sees a clear text; returning from `team_create` prefills the team
+via `?team=<pk>` into the only new row (`extra_rows=1`). A full editor edits all rows
+and removes them by `can_remove_membership`; a contributor adds only teams from photos
+and removes only their own (rows with a checkbox, fields not editable). The formset
+checks the `MAX_PERSON_MEMBERSHIPS` limit and duplicates, counting removed rows.
+Position is `POSITION_CHOICES` (`person_teams.py`) with an "other" option and text;
+values are written in English as in baseball (`pitcher`, `catcher`, `1st base`,
+`shortstop`, `DH`), and migration `catalog/0004` translates old Russian values.
+Baseball specifics stay as text in `TeamMembership.position` (invariant 2).
+`add_membership()` deduplicates,
 including memberships without a year (in PostgreSQL `NULL` does not equal `NULL`, and the
 `UniqueConstraint` does not hold them), the year defaults to the photo's year, and only
 a player and a coach mark become a membership; `update_membership()` does not touch

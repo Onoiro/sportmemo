@@ -41,20 +41,21 @@ POSITION_OTHER = "other"
 
 # Список амплуа для формы и подсказок. Бейсбольная специфика остаётся
 # текстом в `TeamMembership.position` (инвариант № 2): колонки под неё
-# нет, и значения хранятся так, как их видит человек. Последний пункт —
-# «другое» с текстовым полем рядом: позиций в бейсболе больше, чем
-# в списке, и запрещать свободный текст нельзя.
+# нет, и значения хранятся так, как их видит человек. Позиции записаны
+# по-английски, как принято в бейсболе: «pitcher», «1st base», «DH».
+# Последний пункт — «другое» с текстовым полем рядом: позиций в бейсболе
+# больше, чем в списке, и запрещать свободный текст нельзя.
 POSITION_CHOICES = (
-    ("питчер", _("питчер")),
-    ("кэтчер", _("кэтчер")),
-    ("игрок первой базы", _("игрок первой базы")),
-    ("игрок второй базы", _("игрок второй базы")),
-    ("игрок третьей базы", _("игрок третьей базы")),
-    ("шортстоп", _("шортстоп")),
-    ("левый аутфилдер", _("левый аутфилдер")),
-    ("центральный аутфилдер", _("центральный аутфилдер")),
-    ("правый аутфилдер", _("правый аутфилдер")),
-    ("дизайн-хиттер", _("дизайн-хиттер")),
+    ("pitcher", "pitcher"),
+    ("catcher", "catcher"),
+    ("1st base", "1st base"),
+    ("2nd base", "2nd base"),
+    ("3rd base", "3rd base"),
+    ("shortstop", "shortstop"),
+    ("left field", "left field"),
+    ("center field", "center field"),
+    ("right field", "right field"),
+    ("DH", "DH"),
     (POSITION_OTHER, _("другое")),
 )
 
@@ -146,6 +147,79 @@ def roles_summary(roles) -> str:
 
 
 @dataclass(frozen=True)
+class CareerMembership:
+    """Строка карьеры: членства с одними ролью, позицией и номером.
+
+    Человек вносит членства по годам, и две записи одной команды с той же
+    ролью и позицией различались только годом. На странице они читаются
+    одной строкой: «игрок · 2009 — 2010 · pitcher».
+    """
+
+    role_label: str
+    years_label: str
+    position: str = ""
+    number: str = ""
+
+
+@dataclass(frozen=True)
+class PhotoCareerFact:
+    """Команда со снимков, которой ещё нет в подтверждённых членствах."""
+
+    team: Team
+    years_label: str = ""
+    roles_label: str = ""
+
+
+def _merged_years_label(memberships):
+    """Годы группы членств одной строкой.
+
+    Одиночное членство отдаёт свою подпись как есть: «с 2009» и «до 1998»
+    не превращаются в «в 2009». Несколько одиночных лет (`year_from ==
+    year_to`) склеиваются диапазоном; если среди них есть диапазон или
+    открытый период, подписи перечисляются через запятую — иначе смысл
+    периода терялся бы.
+    """
+    if len(memberships) == 1:
+        return memberships[0].years_label
+    years = set()
+    for membership in memberships:
+        if (
+            membership.year_from
+            and membership.year_to is not None
+            and membership.year_from == membership.year_to
+        ):
+            years.add(membership.year_from)
+        else:
+            return ", ".join(str(item.years_label) for item in memberships)
+    return years_summary(years)
+
+
+def _membership_rows(memberships):
+    """Сгруппировать членства команды в строки карьеры.
+
+    Порядок групп — по первому появлению: членства уже отсортированы
+    представлением от свежих к старым.
+    """
+    groups = {}
+    order = []
+    for membership in memberships:
+        key = (membership.role, membership.position, membership.number)
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(membership)
+    return tuple(
+        CareerMembership(
+            role_label=str(groups[key][0].get_role_display()),
+            years_label=_merged_years_label(groups[key]),
+            position=groups[key][0].position,
+            number=groups[key][0].number,
+        )
+        for key in order
+    )
+
+
+@dataclass(frozen=True)
 class CareerEntry:
     """Одна команда в блоке «Карьера»: членства и факты со снимков.
 
@@ -159,6 +233,11 @@ class CareerEntry:
     memberships: tuple = field(default_factory=tuple)
     photo_years: tuple = field(default_factory=tuple)
     photo_roles: tuple = field(default_factory=tuple)
+
+    @property
+    def membership_rows(self):
+        """Членства команды, сгруппированные по роли, позиции и номеру."""
+        return _membership_rows(self.memberships)
 
     @property
     def photo_years_label(self) -> str:
@@ -282,6 +361,26 @@ def career_entries(person):
         )
     entries.sort(key=lambda entry: entry.team.name)
     return entries
+
+
+def photo_career_facts(person):
+    """Команды и годы со снимков, которых нет в подтверждённых членствах.
+
+    Форма правки показывает их подсказкой: публичная «Карьера» берёт факты
+    со снимков, и человек должен видеть, откуда взялась строка «по снимкам».
+    """
+    facts = []
+    for entry in career_entries(person):
+        if not entry.has_photo_facts:
+            continue
+        facts.append(
+            PhotoCareerFact(
+                team=entry.team,
+                years_label=entry.photo_years_label,
+                roles_label=entry.photo_roles_label,
+            )
+        )
+    return facts
 
 
 def can_add_membership(user, person, team, photo=None) -> bool:

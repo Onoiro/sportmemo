@@ -42,6 +42,7 @@ from apps.catalog.person_teams import (
     membership_limit_reached,
     membership_team_options,
     membership_team_queryset,
+    photo_career_facts,
 )
 from apps.catalog.roster import memberships_in_year, roster_years
 from apps.comments.services import comments_context
@@ -578,11 +579,15 @@ def _error_summary(form, formset, names_form):
     return items
 
 
-def _person_edit_context(request, person, *, form, formset, names_form, photo):
+def _person_edit_context(
+    request, person, *, form, formset, names_form, photo, show_errors=True
+):
     """Контекст единой страницы правки и дополнения человека.
 
     Одна сборка на GET и на неудачный POST: разойдись они, ошибка поля
-    отдавалась бы сообщением, а форма теряла бы ввод.
+    отдавалась бы сообщением, а форма теряла бы ввод. `show_errors=False`
+    нужен кнопке «Добавить команду» без JavaScript: она добавляет строку,
+    а не проверяет форму.
     """
     can_edit = can_edit_person(request.user, person)
     if can_edit:
@@ -609,6 +614,9 @@ def _person_edit_context(request, person, *, form, formset, names_form, photo):
         # он не вправе.
         "filled_items": [] if can_edit else filled_items(person),
         "readonly_memberships": readonly_memberships,
+        # Команды со снимков, которых нет в членствах: публичная «Карьера»
+        # их показывает, и форма должна объяснить, откуда строка.
+        "photo_career": photo_career_facts(person),
         "team_options": [
             team.full_name
             for team in membership_team_options(request.user, person, photo)
@@ -616,7 +624,9 @@ def _person_edit_context(request, person, *, form, formset, names_form, photo):
         "membership_limit_reached": membership_limit_reached(person),
         "photo": photo.pk if photo else "",
         "next_url": safe_next_url(request),
-        "error_summary": _error_summary(form, formset, names_form),
+        "error_summary": (
+            _error_summary(form, formset, names_form) if show_errors else []
+        ),
         "meta": page_meta(
             request,
             title=(
@@ -658,23 +668,43 @@ def person_update(request, slug):
     page_url = f"{edit_url}?photo={photo.pk}" if photo else edit_url
 
     if request.method == "POST":
+        # Кнопка «Добавить команду» без JavaScript отправляет форму:
+        # добавляем строку на сервере и возвращаем страницу с введёнными
+        # значениями, не проверяя форму.
+        add_row = "add_membership_row" in request.POST
+        data = request.POST
+        if add_row:
+            data = request.POST.copy()
+            total = int(data.get("memberships-TOTAL_FORMS", 0)) + 1
+            data["memberships-TOTAL_FORMS"] = str(total)
         if can_edit:
             form = PersonEditForm(
-                request.POST,
+                data,
                 instance=person,
                 can_change_visibility=can_change,
                 is_owner=is_owner,
             )
         else:
-            form = PersonContributeForm(request.POST, person=person)
+            form = PersonContributeForm(data, person=person)
         formset = TeamMembershipFormSet(
-            request.POST,
+            data,
             instance=person,
             user=request.user,
             photo=photo,
             page_url=page_url,
         )
-        names_form = PersonNamesForm(request.POST, person=person, user=request.user)
+        names_form = PersonNamesForm(data, person=person, user=request.user)
+        if add_row:
+            context = _person_edit_context(
+                request,
+                person,
+                form=form,
+                formset=formset,
+                names_form=names_form,
+                photo=photo,
+                show_errors=False,
+            )
+            return render(request, "catalog/person_edit.html", context)
         # Все части проверяются до сохранения: ошибка в одной не должна
         # оставить наполовину записанную карточку.
         form_valid = form.is_valid()
@@ -729,6 +759,7 @@ def person_update(request, slug):
         user=request.user,
         photo=photo,
         page_url=page_url,
+        extra_rows=1 if team else 0,
         initial=[{"team_name": team.full_name, "team_id": team.pk}] if team else None,
     )
     names_form = PersonNamesForm(person=person, user=request.user)

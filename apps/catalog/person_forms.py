@@ -347,10 +347,14 @@ class TeamMembershipRowForm(BootstrapFormMixin, forms.ModelForm):
     year_from = forms.IntegerField(label=_("С года"), required=False)
     year_to = forms.IntegerField(label=_("По год"), required=False)
     role = forms.ChoiceField(
-        label=_("Роль"), choices=Role.choices, initial=Role.PLAYER, required=False
+        label=_("Роль"),
+        choices=[("", "—"), *Role.choices],
+        required=False,
     )
     position_choice = forms.ChoiceField(
-        label=_("Позиция"), choices=POSITION_CHOICES, required=False
+        label=_("Позиция"),
+        choices=[("", "—"), *POSITION_CHOICES],
+        required=False,
     )
     position_other = forms.CharField(
         label=_("Другая позиция"), max_length=100, required=False
@@ -539,7 +543,13 @@ class TeamMembershipRowForm(BootstrapFormMixin, forms.ModelForm):
 
 
 class BaseTeamMembershipFormSet(BaseInlineFormSet):
-    """Формсет карьеры: строки членств и две пустые на добавление.
+    """Формсет карьеры: существующие строки членств и добавление новых.
+
+    Пустых строк заранее нет: строка появляется по кнопке «Добавить
+    команду». Без JavaScript кнопка отправляет форму, и представление
+    добавляет пустую строку на сервере. `extra_rows` нужен возврату
+    из «Создать команду»: `?team=` подставляет команду в единственную
+    новую строку.
 
     Полный редактор правит и снимает любые строки, вкладчик — только
     снимает свои и добавляет новые команды с фотографий человека.
@@ -547,12 +557,17 @@ class BaseTeamMembershipFormSet(BaseInlineFormSet):
     что он вправе снять, а поля такой строки убирает форма.
     """
 
-    def __init__(self, *args, user=None, photo=None, page_url="", **kwargs):
+    def __init__(
+        self, *args, user=None, photo=None, page_url="", extra_rows=0, **kwargs
+    ):
         kwargs.setdefault("prefix", "memberships")
         self.user = user
         self.photo = photo
         self.page_url = page_url
         self.can_edit = False
+        # `BaseFormSet` берёт число пустых форм из `self.extra`, поэтому
+        # добавляем строку до вызова родителя.
+        self.extra = self.__class__.extra + extra_rows
         super().__init__(*args, **kwargs)
         self.can_edit = can_edit_person(user, self.instance)
 
@@ -732,7 +747,7 @@ TeamMembershipFormSet = inlineformset_factory(
     TeamMembership,
     form=TeamMembershipRowForm,
     formset=BaseTeamMembershipFormSet,
-    extra=2,
+    extra=0,
     can_delete=True,
     fields=[],
 )

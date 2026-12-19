@@ -1,0 +1,51 @@
+{% load i18n %}
+{% comment %}
+Одна строка карьеры: команда, годы, роль, позиция и снятие. Партиал
+общий для существующих строк и для `<template>` новой: кнопка «Добавить
+команду» клонирует шаблон и заменяет `__prefix__` на номер строки.
+{% endcomment %}
+<fieldset class="membership-row" data-form-index="{{ row_index }}">
+    {% for hidden in row.hidden_fields %}{{ hidden }}{% endfor %}
+    {% if row.non_field_errors %}
+        <div class="alert alert-danger" role="alert">{{ row.non_field_errors }}</div>
+    {% endif %}
+    {% if row.instance.pk and not can_edit %}
+        <legend class="membership-row__title">
+            {{ row.instance.team.full_name }} —
+            {{ row.instance.get_role_display }},
+            {{ row.instance.years_label }}
+        </legend>
+    {% endif %}
+    <div class="membership-row__fields">
+        {% for field in row.visible_fields %}
+            {% if field.name == "DELETE" %}
+                <div class="person-form__field person-form__checkbox membership-row__delete">
+                    <label class="form-check-label" for="{{ field.id_for_label }}">
+                        {{ field }} {{ field.label }}
+                    </label>
+                    {{ field.errors }}
+                </div>
+            {% else %}
+                <div class="person-form__field membership-row__field membership-row__field--{{ field.name }}"{% if field.name == "position_other" %} data-position-other{% endif %}>
+                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}
+                        <div class="form-text">{{ field.help_text }}</div>
+                    {% endif %}
+                    {{ field.errors }}
+                </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+    {% if row.unresolved %}
+        {% if row.create_team_url %}
+            <p class="form-text">
+                <a href="{{ row.create_team_url }}">
+                    {% blocktranslate with name=row.unresolved %}Создать команду «{{ name }}»{% endblocktranslate %}
+                </a>
+            </p>
+        {% elif row.contributor_team_hint %}
+            <p class="form-text">{{ row.contributor_team_hint }}</p>
+        {% endif %}
+    {% endif %}
+</fieldset>

@@ -678,7 +678,7 @@ class TestPersonEditPage:
                     "year_from": 1994,
                     "year_to": 1995,
                     "role": Role.PLAYER,
-                    "position_choice": "питчер",
+                    "position_choice": "pitcher",
                 }
             ],
         )
@@ -693,7 +693,70 @@ class TestPersonEditPage:
         membership = person.memberships.get()
         assert membership.team == team
         assert membership.year_from == 1994
-        assert membership.position == "питчер"
+        assert membership.position == "pitcher"
+
+    def test_page_has_no_empty_career_rows(self, client):
+        author = UserFactory()
+        person = full_person(created_by=author)
+        client.force_login(author)
+
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
+
+        assert response.context["formset"].extra_forms == []
+
+    def test_blank_career_rows_do_not_block_other_changes(self, client):
+        """Пустые строки карьеры не мешают сохранить, например, имена."""
+        author = UserFactory()
+        person = full_person(created_by=author)
+        client.force_login(author)
+
+        data = edit_post_data(
+            person,
+            other_names="Ваня",
+            memberships=[
+                {"role": "", "position_choice": "", "position_other": ""},
+                {"role": "", "position_choice": "", "position_other": ""},
+            ],
+        )
+        response = client.post(
+            reverse("catalog:person_update", args=[person.slug]), data
+        )
+
+        assert response.status_code == 302
+        assert person.names.filter(value="Ваня").exists()
+        assert not person.memberships.exists()
+
+    def test_add_row_button_adds_row_without_js(self, client):
+        author = UserFactory()
+        person = full_person(created_by=author)
+        client.force_login(author)
+
+        data = edit_post_data(person, other_names="Ваня")
+        data["add_membership_row"] = "1"
+        response = client.post(
+            reverse("catalog:person_update", args=[person.slug]), data
+        )
+
+        assert response.status_code == 200
+        assert len(response.context["formset"].forms) == 1
+        assert response.context["error_summary"] == []
+        assert "Ваня" in response.content.decode()
+
+    def test_photo_career_facts_are_shown_in_form(self, client):
+        """Факты со снимков видны в форме: публичная «Карьера» их берёт."""
+        author = UserFactory()
+        person = full_person(created_by=author)
+        team = TeamFactory(status=Status.PUBLISHED, name="Москвич")
+        photo = PhotoFactory(team=team, year=2015)
+        PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(author)
+
+        response = client.get(reverse("catalog:person_update", args=[person.slug]))
+
+        page = response.content.decode()
+        assert "По снимкам архива" in page
+        assert "Москвич" in page
+        assert "2015" in page
 
     def test_error_in_one_part_saves_nothing(self, client):
         author = UserFactory()

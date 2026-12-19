@@ -16,7 +16,7 @@
             {% for variant in names_form.existing %}
                 <li class="name-variants__item">
                     <span class="name-variants__value">{{ variant.value }}</span>
-                    <span class="name-variants__kind">{{ variant.get_kind_display }}</span>
+                    <span class="name-variants__kind">{{ variant.public_kind_label }}</span>
                     {% if variant.note %}
                         <span class="name-variants__kind">{{ variant.note }}</span>
                     {% endif %}

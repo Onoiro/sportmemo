@@ -155,11 +155,11 @@ class TestAddMembership:
         person = PersonFactory()
 
         membership = add_membership(
-            person, TeamFactory(), year_from=1994, position="питчер"
+            person, TeamFactory(), year_from=1994, position="pitcher"
         )
 
         membership.refresh_from_db()
-        assert membership.position == "питчер"
+        assert membership.position == "pitcher"
 
     def test_position_defaults_to_empty(self):
         person = PersonFactory()
@@ -182,6 +182,12 @@ class TestPositionChoices:
         for _value, label in POSITION_CHOICES:
             assert str(label).strip()
 
+    def test_positions_are_written_in_english(self):
+        """Позиции записаны по-английски, как принято в бейсболе."""
+        values = {value for value, _label in POSITION_CHOICES}
+        assert {"pitcher", "catcher", "1st base", "shortstop", "DH"} <= values
+        assert "дизайн-хиттер" not in values
+
 
 class TestUpdateMembership:
     def test_changes_team_years_role_and_position(self):
@@ -196,7 +202,7 @@ class TestUpdateMembership:
             year_from=1998,
             year_to=2000,
             role=Role.COACH,
-            position="кэтчер",
+            position="catcher",
         )
 
         assert result is True
@@ -205,7 +211,7 @@ class TestUpdateMembership:
         assert membership.year_from == 1998
         assert membership.year_to == 2000
         assert membership.role == Role.COACH
-        assert membership.position == "кэтчер"
+        assert membership.position == "catcher"
 
     def test_keeps_number_and_note(self):
         person = PersonFactory()
@@ -282,12 +288,12 @@ class TestUpdateMembership:
             year_from=1994,
             year_to=1994,
             role=Role.PLAYER,
-            position="питчер",
+            position="pitcher",
         )
 
         assert result is True
         membership.refresh_from_db()
-        assert membership.position == "питчер"
+        assert membership.position == "pitcher"
 
 
 class TestPhotoRole:
@@ -643,12 +649,12 @@ class TestMembershipPage:
 
 
 class TestMembershipFormSet:
-    def test_get_has_two_empty_rows(self):
+    def test_get_has_no_empty_rows(self):
+        """Пустых строк заранее нет: их добавляет кнопка «Добавить команду»."""
         person = published_person()
         formset = TeamMembershipFormSet(instance=person, user=person.created_by)
 
-        assert len(formset.extra_forms) == 2
-        assert all(not form.is_bound for form in formset.extra_forms)
+        assert len(formset.extra_forms) == 0
 
     def test_empty_rows_are_valid_without_js(self):
         person = published_person()
@@ -659,6 +665,39 @@ class TestMembershipFormSet:
         assert formset.is_valid(), formset.errors
         assert formset.save() == (0, 0, 0)
         assert not person.memberships.exists()
+
+    def test_blank_row_sends_empty_role_and_position(self):
+        """У роли и позиции есть пустой вариант: пустая строка не считается
+        заполненной и не просит команду."""
+        person = published_person()
+        data = formset_data(
+            [
+                {
+                    "team_name": "",
+                    "team_id": "",
+                    "year_from": "",
+                    "year_to": "",
+                    "role": "",
+                    "position_choice": "",
+                    "position_other": "",
+                }
+            ]
+        )
+
+        formset = TeamMembershipFormSet(data, instance=person, user=person.created_by)
+
+        assert formset.is_valid(), formset.errors
+        assert formset.save() == (0, 0, 0)
+
+    def test_row_form_has_blank_role_and_position(self):
+        person = published_person()
+        formset = TeamMembershipFormSet(
+            instance=person, user=person.created_by, extra_rows=1
+        )
+        form = formset.extra_forms[0]
+
+        assert form.fields["role"].choices[0][0] == ""
+        assert form.fields["position_choice"].choices[0][0] == ""
 
     def test_author_adds_row(self):
         person = published_person()
@@ -671,7 +710,7 @@ class TestMembershipFormSet:
                     "year_from": 1994,
                     "year_to": 1995,
                     "role": Role.PLAYER,
-                    "position_choice": "питчер",
+                    "position_choice": "pitcher",
                 }
             ]
         )
@@ -684,7 +723,7 @@ class TestMembershipFormSet:
         assert membership.team == team
         assert membership.year_from == 1994
         assert membership.year_to == 1995
-        assert membership.position == "питчер"
+        assert membership.position == "pitcher"
         assert membership.created_by == person.created_by
 
     def test_author_updates_existing_row(self):
@@ -697,7 +736,7 @@ class TestMembershipFormSet:
             year_from=1994,
             year_to=1995,
             role=Role.PLAYER,
-            position="питчер",
+            position="pitcher",
         )
         data = formset_data(
             [
@@ -1010,7 +1049,7 @@ class TestMembershipFormSet:
     def test_position_other_is_saved_as_text(self):
         person = published_person()
         membership = TeamMembershipFactory(
-            person=person, team=published_team(), position="питчер"
+            person=person, team=published_team(), position="pitcher"
         )
         data = formset_data(
             [
@@ -1070,6 +1109,7 @@ class TestMembershipFormSet:
         formset = TeamMembershipFormSet(
             instance=person,
             user=person.created_by,
+            extra_rows=1,
             initial=[{"team_name": team.full_name, "team_id": team.pk}],
         )
 
@@ -1084,12 +1124,16 @@ class TestMembershipFormSet:
         photo = PhotoFactory(team=photo_team, year=1994)
         PhotoPersonFactory(photo=photo, person=person)
 
-        contributor_formset = TeamMembershipFormSet(instance=person, user=UserFactory())
+        contributor_formset = TeamMembershipFormSet(
+            instance=person, user=UserFactory(), extra_rows=1
+        )
         options = contributor_formset.extra_forms[0].team_options
         assert photo_team.full_name in options
         assert other_team.full_name not in options
 
-        author_formset = TeamMembershipFormSet(instance=person, user=person.created_by)
+        author_formset = TeamMembershipFormSet(
+            instance=person, user=person.created_by, extra_rows=1
+        )
         author_options = author_formset.extra_forms[0].team_options
         assert photo_team.full_name in author_options
         assert other_team.full_name in author_options

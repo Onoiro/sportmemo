@@ -222,6 +222,18 @@ class TestPersonNameVariants:
 
         assert "Также известен как" not in html
 
+    def test_alt_spelling_is_called_other_name_or_nickname(self, client, user):
+        """Вариант из поля «Другие имена» не «другое написание»."""
+        person = make_person(user, "Игорь", "Веселов")
+        PersonName.objects.create(
+            person=person, value="Игорёк", kind=NameKind.ALT_SPELLING
+        )
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "другое имя или прозвище" in html
+        assert "другое написание" not in html
+
 
 class TestPersonHeroPhoto:
     def test_visible_avatar_is_shown(self, client, user):
@@ -372,6 +384,75 @@ class TestPersonMemberships:
 
         assert "Карьера" not in html
 
+    def test_same_role_and_position_years_are_merged(
+        self, client, person, baseball, user
+    ):
+        """Два членства с одной ролью и позицией читаются одной строкой."""
+        team = make_team(baseball, user, "СКВ")
+        for year in (2010, 2009):
+            TeamMembership.objects.create(
+                team=team,
+                person=person,
+                year_from=year,
+                year_to=year,
+                role="player",
+                position="pitcher",
+            )
+
+        response = client.get(person.get_absolute_url())
+        rows = response.context["career_entries"][0].membership_rows
+
+        assert len(rows) == 1
+        assert rows[0].years_label == "2009 — 2010"
+        assert "2009 — 2010" in response.content.decode()
+
+    def test_different_positions_are_not_merged(self, client, person, baseball, user):
+        team = make_team(baseball, user, "СКВ")
+        for year, position in ((2010, "pitcher"), (2009, "catcher")):
+            TeamMembership.objects.create(
+                team=team,
+                person=person,
+                year_from=year,
+                year_to=year,
+                role="player",
+                position=position,
+            )
+
+        response = client.get(person.get_absolute_url())
+        rows = response.context["career_entries"][0].membership_rows
+
+        assert len(rows) == 2
+
+    def test_open_period_keeps_its_label(self, client, person, baseball, user):
+        """«С 2009» и диапазон не превращаются в перечень лет."""
+        team = make_team(baseball, user, "СКВ")
+        TeamMembership.objects.create(
+            team=team,
+            person=person,
+            year_from=2010,
+            year_to=2010,
+            role="player",
+            position="pitcher",
+        )
+        TeamMembership.objects.create(
+            team=team, person=person, year_from=2009, role="player", position="pitcher"
+        )
+        TeamMembership.objects.create(
+            team=team,
+            person=person,
+            year_from=2005,
+            year_to=2008,
+            role="player",
+            position="pitcher",
+        )
+
+        response = client.get(person.get_absolute_url())
+        rows = response.context["career_entries"][0].membership_rows
+
+        assert len(rows) == 1
+        assert "2005 — 2008" in rows[0].years_label
+        assert "с 2009" in rows[0].years_label
+
 
 class TestPersonCareer:
     """Блок «Карьера»: членства и факты со снимков в одной строке команды.
@@ -519,14 +600,14 @@ class TestPersonPositions:
         team = make_team(baseball, user, "Соколы")
         other = make_team(baseball, user, "Динамо")
         TeamMembership.objects.create(
-            team=team, person=person, year_from=2000, position="питчер"
+            team=team, person=person, year_from=2000, position="pitcher"
         )
         TeamMembership.objects.create(
             team=team,
             person=person,
             year_from=2001,
             role="coach",
-            position="питчер",
+            position="pitcher",
         )
         TeamMembership.objects.create(
             team=other, person=person, year_from=2002, position="тренер"
@@ -537,9 +618,9 @@ class TestPersonPositions:
 
         response = client.get(person.get_absolute_url())
 
-        assert set(response.context["positions"]) == {"питчер", "тренер"}
+        assert set(response.context["positions"]) == {"pitcher", "тренер"}
         assert len(response.context["positions"]) == 2
-        assert "питчер" in response.content.decode()
+        assert "pitcher" in response.content.decode()
 
     def test_no_positions_without_memberships(self, client, person):
         response = client.get(person.get_absolute_url())

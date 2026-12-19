@@ -1,15 +1,11 @@
-// Минимальное улучшение единой формы человека: кнопка «+ ещё команда»
-// клонирует пустую строку формсета, а выбор позиции «другое» открывает
-// текстовое поле. Без скрипта форма тоже отправляется: пустые строки
-// уже есть в разметке, а поле «другое» видно всегда.
+// Минимальное улучшение единой формы человека: кнопка «Добавить команду»
+// клонирует шаблон пустой строки карьеры, а выбор позиции «другое»
+// открывает текстовое поле. Без скрипта кнопка отправляет форму, и сервер
+// добавляет строку сам.
 (function () {
     "use strict";
 
     var OTHER_VALUE = "other";
-
-    function fieldName(index, name) {
-        return "memberships-" + index + "-" + name;
-    }
 
     function nextIndex(form) {
         var input = form.querySelector('input[name="memberships-TOTAL_FORMS"]');
@@ -24,31 +20,18 @@
         if (index === null || isNaN(index)) {
             return;
         }
-        var clone = template.cloneNode(true);
-        var oldIndex = clone.getAttribute("data-form-index") || "0";
-        clone.setAttribute("data-form-index", String(index));
-        clone.querySelectorAll("input, select, textarea, label").forEach(function (el) {
-            ["name", "id", "for"].forEach(function (attr) {
-                var value = el.getAttribute(attr);
-                if (value && value.indexOf("memberships-" + oldIndex + "-") === 0) {
-                    el.setAttribute(
-                        attr,
-                        value.replace(
-                            "memberships-" + oldIndex + "-",
-                            "memberships-" + index + "-"
-                        )
-                    );
-                }
-            });
-        });
+        var html = template.innerHTML.replace(/__prefix__/g, String(index));
+        var wrapper = document.createElement("div");
+        wrapper.innerHTML = html.trim();
+        var clone = wrapper.firstElementChild;
+        if (!clone) {
+            return;
+        }
         clone.querySelectorAll("input, textarea").forEach(function (el) {
-            if (el.type === "hidden" || el.type === "checkbox") {
+            if (el.type === "checkbox") {
                 el.checked = false;
-                if (el.type === "hidden") {
-                    el.value = "";
-                }
-            } else if (el.tagName === "SELECT") {
-                el.selectedIndex = 0;
+            } else if (el.type === "hidden") {
+                el.value = "";
             } else {
                 el.value = "";
             }
@@ -78,11 +61,12 @@
             return;
         }
         var rows = form.querySelector("[data-membership-rows]");
-        if (rows) {
-            var template = rows.querySelector(".membership-row:last-child");
+        var template = document.getElementById("membership-row-template");
+        if (rows && template) {
             var button = form.querySelector("[data-add-membership-row]");
-            if (template && button) {
-                button.addEventListener("click", function () {
+            if (button) {
+                button.addEventListener("click", function (event) {
+                    event.preventDefault();
                     addRow(form, rows, template);
                 });
             }

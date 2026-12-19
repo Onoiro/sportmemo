@@ -521,6 +521,18 @@ class PersonName(TimeStampedModel):
     def __str__(self):
         return f"{self.value} ({self.get_kind_display()})"
 
+    @property
+    def public_kind_label(self) -> str:
+        """Подпись варианта для страницы человека и формы.
+
+        Вариант из поля «Другие имена или прозвища через запятую» получает
+        вид «другое написание», но на странице это читается как ошибка:
+        человек вписал прозвище, а не орфографический вариант.
+        """
+        if self.kind == NameKind.ALT_SPELLING:
+            return str(_("другое имя или прозвище"))
+        return self.get_kind_display()
+
 
 class EventType(models.TextChoices):
     """Тип события — навигация и фильтры."""

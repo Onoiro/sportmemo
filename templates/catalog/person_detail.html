@@ -111,15 +111,15 @@
                         {% else %}
                             <span class="entity-list__name">{{ entry.team.name }}</span>
                         {% endif %}
-                        {% for membership in entry.memberships %}
+                        {% for row in entry.membership_rows %}
                             <span class="entity-list__note">
-                                {{ membership.get_role_display }}
-                                · {{ membership.years_label }}
-                                {% if membership.position %}
-                                    · {{ membership.position }}
+                                {{ row.role_label }}
+                                · {{ row.years_label }}
+                                {% if row.position %}
+                                    · {{ row.position }}
                                 {% endif %}
-                                {% if membership.number %}
-                                    · № {{ membership.number }}
+                                {% if row.number %}
+                                    · № {{ row.number }}
                                 {% endif %}
                             </span>
                         {% endfor %}
@@ -160,7 +160,7 @@
                 {% for variant in name_variants %}
                     <li class="name-variants__item">
                         <span class="name-variants__value">{{ variant.value }}</span>
-                        <span class="name-variants__kind">{{ variant.get_kind_display }}</span>
+                        <span class="name-variants__kind">{{ variant.public_kind_label }}</span>
                     </li>
                 {% endfor %}
             </ul>
