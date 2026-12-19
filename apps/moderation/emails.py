@@ -17,6 +17,7 @@ from django.utils.translation import gettext as _
 
 from apps.core.emails import notify_moderators, send_user_email, site_url
 from apps.moderation.digest import digest_subject
+from apps.moderation.models import PersonClaimStatus
 from apps.moderation.reports import target_author
 
 # Маршрут формы правки цели и поле, по которому строится адрес. Строки,
@@ -169,4 +170,52 @@ def notify_reporter_decision(report):
             "contact_email": settings.SPORTMEMO_CONTACT_EMAIL,
         },
         recipient=reporter.email,
+    )
+
+
+def notify_claim_decision(claim):
+    """Письмо заявителю о решении по заявке «это я». Возвращает число писем.
+
+    Без письма человек не узнает ни о подтверждении, ни о причине отказа:
+    страницы «мои заявки» нет. Проверки те же, что у решения по жалобе:
+    заявителя нет, аккаунт неактивен или анонимизирован, адреса нет —
+    писать некуда, возвращаем 0.
+
+    Имя в теме — `public_name`: скрытая фамилия несовершеннолетнего не
+    должна попасть даже в заголовок письма. Ссылка на правку есть только
+    при подтверждении: до него заявитель править карточку не может.
+
+    Ошибку не глотает: `send_user_email` устроен для писем человеку,
+    повтор делает задача.
+    """
+    applicant = claim.user
+    if (
+        applicant is None
+        or not applicant.is_active
+        or applicant.is_anonymized
+        or not applicant.email
+    ):
+        return 0
+    person = claim.person
+    approved = claim.status == PersonClaimStatus.APPROVED
+    name = person.public_name
+    if approved:
+        subject = _("Заявка «Это я» подтверждена: %(name)s") % {"name": name}
+        edit_url = site_url(reverse("catalog:person_update", args=[person.slug]))
+    else:
+        subject = _("Заявка «Это я» отклонена: %(name)s") % {"name": name}
+        edit_url = ""
+    return send_user_email(
+        subject=subject,
+        template="moderation/email/claim_decision.txt",
+        context={
+            "claim": claim,
+            "person": person,
+            "approved": approved,
+            "reason": claim.reason,
+            "person_url": site_url(person.get_absolute_url()),
+            "edit_url": edit_url,
+            "contact_email": settings.SPORTMEMO_CONTACT_EMAIL,
+        },
+        recipient=applicant.email,
     )

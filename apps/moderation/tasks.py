@@ -1,7 +1,8 @@
 """Celery-задачи модерации: письма заявителю и автору уточнения.
 
 Единственная точка постановки у каждого письма:
-`enqueue_report_decision_email()` и `enqueue_report_author_email()`. Сервис
+`enqueue_report_decision_email()`, `enqueue_report_author_email()` и
+`enqueue_claim_decision_email()`. Сервис
 решений и представление не должны решать, как ставить задачу. Иначе один
 путь отправки стал бы синхронным, а другой фоновым, и поведение зависело бы
 от того, откуда пришёл запрос.
@@ -21,8 +22,12 @@ import logging
 
 from celery import shared_task
 
-from apps.moderation.emails import notify_author_report, notify_reporter_decision
-from apps.moderation.models import Report
+from apps.moderation.emails import (
+    notify_author_report,
+    notify_claim_decision,
+    notify_reporter_decision,
+)
+from apps.moderation.models import PersonClaim, Report
 
 logger = logging.getLogger(__name__)
 
@@ -31,30 +36,31 @@ logger = logging.getLogger(__name__)
 RETRY_BACKOFF = 60
 
 
-def _send_with_retries(task, report_id, send):
-    """Отправить письмо с повторами. Общая часть двух задач.
+def _send_with_retries(task, model, object_id, label, send):
+    """Отправить письмо с повторами. Общая часть задач писем.
 
     Правило «три попытки, потом лог» одно: разойдись оно — одно письмо
-    повторялось бы дольше другого без причины.
+    повторялось бы дольше другого без причины. Модель и подпись приходят
+    параметрами, потому что жалобы и заявки живут в разных таблицах.
     """
-    report = Report.objects.filter(pk=report_id).first()
-    if report is None:
-        # Жалобу могли удалить, пока задача ждала в очереди. Работать
+    obj = model.objects.filter(pk=object_id).first()
+    if obj is None:
+        # Запись могли удалить, пока задача ждала в очереди. Работать
         # не с чем, и падать из-за этого незачем.
-        logger.info("Письмо по жалобе #%s пропущено: записи нет", report_id)
+        logger.info("%s #%s пропущено: записи нет", label, object_id)
         return
 
     try:
-        send(report)
+        send(obj)
     except Exception as exc:  # noqa: BLE001 — письмо не должно ронять решение
         if task.request.retries >= task.max_retries:
-            logger.exception("Письмо по жалобе #%s не ушло", report_id)
+            logger.exception("%s #%s не ушло", label, object_id)
             return
         raise task.retry(
             exc=exc, countdown=RETRY_BACKOFF * 2**task.request.retries
         ) from exc
 
-    logger.info("Письмо по жалобе #%s отправлено", report_id)
+    logger.info("%s #%s отправлено", label, object_id)
 
 
 @shared_task(bind=True, max_retries=3)
@@ -64,13 +70,25 @@ def send_report_decision_email_task(self, report_id):
     `bind=True` нужен ради `self.retry`: без него задача не знает номер
     попытки и повторялась бы бесконечно.
     """
-    _send_with_retries(self, report_id, notify_reporter_decision)
+    _send_with_retries(
+        self, Report, report_id, "Письмо по жалобе", notify_reporter_decision
+    )
 
 
 @shared_task(bind=True, max_retries=3)
 def send_report_author_email_task(self, report_id):
     """Отправить автору цели письмо об уточнении сведений."""
-    _send_with_retries(self, report_id, notify_author_report)
+    _send_with_retries(
+        self, Report, report_id, "Письмо по жалобе", notify_author_report
+    )
+
+
+@shared_task(bind=True, max_retries=3)
+def send_claim_decision_email_task(self, claim_id):
+    """Отправить заявителю письмо о решении по заявке «это я»."""
+    _send_with_retries(
+        self, PersonClaim, claim_id, "Письмо по заявке", notify_claim_decision
+    )
 
 
 def enqueue_report_decision_email(report) -> None:
@@ -86,3 +104,12 @@ def enqueue_report_decision_email(report) -> None:
 def enqueue_report_author_email(report) -> None:
     """Поставить письмо автору уточнения в очередь."""
     send_report_author_email_task.delay(report.pk)
+
+
+def enqueue_claim_decision_email(claim) -> None:
+    """Поставить письмо заявителю о решении по заявке в очередь.
+
+    Единственная точка постановки: сервис решения и представление не
+    должны решать, как ставить задачу.
+    """
+    send_claim_decision_email_task.delay(claim.pk)
