@@ -31,7 +31,7 @@ from django.utils.translation import ngettext
 
 from apps.accounts.models import UserRole
 from apps.core.emails import site_url
-from apps.moderation import people, queue, reports
+from apps.moderation import claims, people, queue, reports
 
 # «Новое» — объекты за последние сутки. Окно скользящее, а не календарное:
 # «за сутки» для человека значит «за последние сутки», и письмо в 09:00
@@ -87,12 +87,13 @@ class Digest:
 
     new: DigestSection
     overdue: DigestSection
+    claims: DigestSection
     reports: DigestSection
 
     @property
     def sections(self) -> tuple[DigestSection, ...]:
         """Секции в порядке письма."""
-        return (self.new, self.overdue, self.reports)
+        return (self.new, self.overdue, self.claims, self.reports)
 
     @property
     def total(self) -> int:
@@ -162,6 +163,7 @@ def digest_for(user, now=None) -> Digest:
     return Digest(
         new=_object_section("new", _("Новое за сутки"), fresh, moment),
         overdue=_object_section("overdue", _("Ждут дольше суток"), stale, moment),
+        claims=_claim_section(user, moment),
         reports=_report_section(user, moment),
     )
 
@@ -250,6 +252,39 @@ def _line(kind, obj, created_at, now) -> DigestLine:
         author_label=str(_("автор")),
         created_at=created_at,
         age=age_label(created_at, now),
+    )
+
+
+def _claim_section(user, now) -> DigestSection:
+    """Открытые заявки «это я» без своих, старые сверху.
+
+    Выборка та же, что у страницы `/moderation/claims/`: письмо и очередь
+    не должны расходиться. Ссылка ведёт на список заявок, а не на
+    карточку человека: решение принимается в очереди, и модератору нужен
+    контекст остальных заявок, а не одна страница.
+    """
+    qs = claims.pending_claims(user)
+    total = qs.count()
+    shown = list(qs[:DIGEST_ITEM_LIMIT])
+    url = site_url(reverse("moderation:claims"))
+    lines = [
+        DigestLine(
+            kind="claim",
+            kind_label=str(_("Заявка «это я»")),
+            title=claim.person.public_name,
+            url=url,
+            author=claims.claim_applicant_label(claim),
+            author_label=str(_("заявитель")),
+            created_at=claim.created_at,
+            age=age_label(claim.created_at, now),
+        )
+        for claim in shown
+    ]
+    return DigestSection(
+        key="claims",
+        title=str(_("Заявки «это я»")),
+        lines=tuple(lines),
+        total=total,
     )
 
 

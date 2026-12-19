@@ -135,6 +135,7 @@ def notify_moderator_digest(user, digest):
             "digest": digest,
             "queue_url": site_url(reverse("moderation:queue")),
             "people_url": site_url(reverse("moderation:people")),
+            "claims_url": site_url(reverse("moderation:claims")),
             "reports_url": _reports_url(),
         },
         recipient=user.email,

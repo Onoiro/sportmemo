@@ -24,10 +24,12 @@ from apps.moderation.digest import (
     DIGEST_ITEM_LIMIT,
     digest_for,
     digest_recipients,
+    digest_subject,
 )
 from apps.moderation.models import ReportStatus
 from tests.factories import (
     ModeratorFactory,
+    PersonClaimFactory,
     PersonFactory,
     ReportFactory,
     TeamFactory,
@@ -156,6 +158,48 @@ class TestDigestContent:
 
         assert digest_for(moderator).new.total == 1
 
+    def test_open_claim_is_a_separate_section(self, moderator):
+        person = PersonFactory(status=Status.PUBLISHED)
+        applicant = UserFactory()
+        PersonClaimFactory(user=applicant, person=person)
+
+        digest = digest_for(moderator)
+
+        assert digest.claims.total == 1
+        line = digest.claims.lines[0]
+        assert line.kind == "claim"
+        assert line.title == person.public_name
+        assert line.author == (applicant.display_name or applicant.email)
+        assert line.author_label == "заявитель"
+        assert line.url == "https://sportmemo.ru/moderation/claims/"
+
+    def test_own_claim_is_not_shown(self, moderator):
+        PersonClaimFactory(
+            user=moderator,
+            person=PersonFactory(status=Status.PUBLISHED),
+        )
+
+        assert digest_for(moderator).claims.total == 0
+
+    def test_claim_without_applicant_is_shown(self, moderator):
+        PersonClaimFactory(user=None, person=PersonFactory(status=Status.PUBLISHED))
+
+        digest = digest_for(moderator)
+
+        assert digest.claims.total == 1
+        assert digest.claims.lines[0].author == "заявитель неизвестен"
+
+    def test_claim_counts_in_total_and_subject(self, moderator):
+        PersonClaimFactory(
+            user=UserFactory(),
+            person=PersonFactory(status=Status.PUBLISHED),
+        )
+
+        digest = digest_for(moderator)
+
+        assert digest.total == 1
+        assert "1 объект" in digest_subject(digest)
+
 
 class TestRecipients:
     def test_recipients_are_moderators_and_admins(self, moderator, admin_user):
@@ -191,6 +235,17 @@ class TestCommand:
         assert "SportMemo:" in message.subject
         assert team.name in message.body
         assert "https://sportmemo.ru/moderation/queue/" in message.body
+
+    def test_digest_letter_contains_claims_link(self, moderator):
+        PersonClaimFactory(
+            user=UserFactory(),
+            person=PersonFactory(status=Status.PUBLISHED),
+        )
+
+        call_command("moderation_digest")
+
+        assert len(mail.outbox) == 1
+        assert "https://sportmemo.ru/moderation/claims/" in mail.outbox[0].body
 
     def test_dry_run_sends_nothing(self, baseball, moderator):
         draft_team(baseball, UserFactory())

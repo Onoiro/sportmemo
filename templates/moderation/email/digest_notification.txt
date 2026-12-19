@@ -9,6 +9,7 @@
 {% endif %}{% endif %}{% endfor %}
 {% trans "Очередь" %}: {{ queue_url }}
 {% trans "Люди" %}: {{ people_url }}
+{% trans "Заявки «это я»" %}: {{ claims_url }}
 {% trans "Жалобы" %}: {{ reports_url }}
 
 {% trans "Письмо приходит раз в день. О новых жалобах мы пишем сразу." %}
