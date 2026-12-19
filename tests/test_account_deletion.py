@@ -17,14 +17,21 @@ from django.urls import reverse
 from apps.accounts.forms import DeleteAccountForm
 from apps.accounts.models import User, UserRole
 from apps.accounts.services import anonymize_user
+from apps.core.models import Status
 from apps.moderation import services
-from apps.moderation.models import ModerationAction, ModerationActionType
+from apps.moderation.models import (
+    ModerationAction,
+    ModerationActionType,
+    PersonClaim,
+    PersonClaimStatus,
+)
 from apps.photos.models import SourceOrigin
 from apps.photos.source import source_display
 from tests.factories import (
     CommentFactory,
     EventFactory,
     ModeratorFactory,
+    PersonClaimFactory,
     PersonFactory,
     PhotoFactory,
     ReportFactory,
@@ -119,6 +126,42 @@ class TestAnonymizeService:
 
         assert user.person is None
         assert person.__class__.objects.filter(pk=person.pk).exists()
+
+    def test_person_claim_flag_is_cleared(self, user):
+        person = PersonFactory(created_by=user, is_claimed=True)
+        user.person = person
+        user.save(update_fields=["person"])
+
+        anonymize_user(user)
+        person.refresh_from_db()
+
+        assert not person.is_claimed
+
+    def test_open_claims_are_closed_without_journal(self, user):
+        person = PersonFactory(created_by=user, status=Status.PUBLISHED)
+        claim = PersonClaimFactory(user=user, person=person)
+        actions_before = ModerationAction.objects.count()
+
+        anonymize_user(user)
+        claim.refresh_from_db()
+
+        assert claim.status == PersonClaimStatus.REJECTED
+        assert claim.reason == "Аккаунт удалён"
+        assert claim.decided_at is not None
+        assert claim.decided_by is None
+        assert ModerationAction.objects.count() == actions_before
+
+    def test_decided_claim_stays_as_history(self, user):
+        person = PersonFactory(created_by=user, status=Status.PUBLISHED)
+        claim = PersonClaimFactory(
+            user=user, person=person, status=PersonClaimStatus.APPROVED
+        )
+
+        anonymize_user(user)
+        claim.refresh_from_db()
+
+        assert claim.status == PersonClaimStatus.APPROVED
+        assert PersonClaim.objects.filter(pk=claim.pk).exists()
 
     def test_allauth_email_address_is_deleted(self, user):
         EmailAddress.objects.create(

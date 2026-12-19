@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import UserRole
 
@@ -55,6 +56,10 @@ def anonymize_user(user) -> AnonymizedAccount | None:
         return None
 
     old_email = user.email
+    # Связь с карточкой запоминаем до обнуления: после стирания аккаунта
+    # карточка больше не принадлежит ему и должна снова стать свободной.
+    person = user.person
+    now = timezone.now()
     with transaction.atomic():
         user.email = f"deleted-{uuid.uuid4().hex}@invalid"
         user.display_name = ""
@@ -65,7 +70,7 @@ def anonymize_user(user) -> AnonymizedAccount | None:
         user.role = UserRole.USER
         user.is_trusted = False
         user.person = None
-        user.anonymized_at = timezone.now()
+        user.anonymized_at = now
         user.save(
             update_fields=[
                 "email",
@@ -84,11 +89,37 @@ def anonymize_user(user) -> AnonymizedAccount | None:
         user.groups.clear()
         user.user_permissions.clear()
 
+        if person is not None:
+            person.is_claimed = False
+            person.save(update_fields=["is_claimed", "updated_at"])
+
         # Импорт внутри функции: allauth нужен только здесь, и модуль
         # моделей не должен зависеть от пакета входа.
         from allauth.account.models import EmailAddress
 
         EmailAddress.objects.filter(user=user).delete()
+
+        # Открытые заявки закрываются без журнала модератора: это не
+        # решение модератора, а следствие удаления аккаунта. `save()`,
+        # а не `update()`: история заявки должна сохранить след.
+        from apps.moderation.models import PersonClaim, PersonClaimStatus
+
+        for claim in PersonClaim.objects.filter(
+            user=user, status=PersonClaimStatus.NEW
+        ):
+            claim.status = PersonClaimStatus.REJECTED
+            claim.reason = str(_("Аккаунт удалён"))
+            claim.decided_at = now
+            claim.decided_by = None
+            claim.save(
+                update_fields=[
+                    "status",
+                    "reason",
+                    "decided_at",
+                    "decided_by",
+                    "updated_at",
+                ]
+            )
 
     # Email в лог не пишем: он персональные данные, а номера достаточно,
     # чтобы найти запись.

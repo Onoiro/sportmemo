@@ -1129,3 +1129,70 @@ class TestClaimDecideRace:
 
         assert not _claim_actions(claim).exists()
         assert "Уже обработано" in response.content.decode()
+
+
+class TestClaimMerge:
+    """Слияние дубликатов переносит заявки и связь «это я»."""
+
+    def test_claims_are_moved_to_target(self):
+        source = PersonFactory()
+        target = PersonFactory()
+        claim = PersonClaimFactory(person=source)
+
+        source.merge_into(target)
+
+        claim.refresh_from_db()
+        assert claim.person == target
+
+    def test_duplicate_open_claim_is_dropped(self):
+        source = PersonFactory()
+        target = PersonFactory()
+        user = UserFactory()
+        PersonClaimFactory(user=user, person=target)
+        PersonClaimFactory(user=user, person=source)
+
+        source.merge_into(target)
+
+        open_claims = target.claims.filter(user=user, status=PersonClaimStatus.NEW)
+        assert open_claims.count() == 1
+        assert not source.claims.exists()
+
+    def test_closed_claim_is_kept_even_with_same_open_claim(self):
+        source = PersonFactory()
+        target = PersonFactory()
+        user = UserFactory()
+        PersonClaimFactory(user=user, person=target)
+        old = PersonClaimFactory(
+            user=user, person=source, status=PersonClaimStatus.REJECTED
+        )
+
+        source.merge_into(target)
+
+        old.refresh_from_db()
+        assert old.person == target
+        assert target.claims.filter(user=user).count() == 2
+
+    def test_owner_link_moves_to_free_target(self):
+        source = PersonFactory(is_claimed=True)
+        target = PersonFactory()
+        owner = UserFactory(person=source)
+
+        source.merge_into(target)
+
+        owner.refresh_from_db()
+        target.refresh_from_db()
+        assert owner.person == target
+        assert target.is_claimed
+
+    def test_owner_link_stays_when_target_is_taken(self):
+        source = PersonFactory(is_claimed=True)
+        target = PersonFactory(is_claimed=True)
+        owner = UserFactory(person=source)
+        UserFactory(person=target)
+
+        source.merge_into(target)
+
+        owner.refresh_from_db()
+        target.refresh_from_db()
+        assert owner.person == source
+        assert target.is_claimed

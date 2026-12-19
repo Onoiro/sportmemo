@@ -434,11 +434,57 @@ class Person(TimeStampedModel, SlugModel, StatusModel, SoftDeleteModel, Mergeabl
         self._merge_photo_persons(target)
         self._merge_memberships(target)
         self._merge_names(target)
+        self._merge_claims(target)
+        self._merge_owner(target)
         # Аватар переносим только если у цели его нет:
         # чужое главное фото не перетираем.
         if self.avatar_id and not target.avatar_id:
             target.avatar = self.avatar
             target.save(update_fields=["avatar", "updated_at"])
+
+    def _merge_claims(self, target):
+        """Перенести заявки «это я», снимая дубль открытой заявки.
+
+        Частичный `UniqueConstraint` не пускает две открытые заявки одной
+        пары «аккаунт — человек», поэтому дубль у цели удаляется, а не
+        переносится. Закрытые заявки — история, их переносим как есть.
+        """
+        from apps.moderation.models import PersonClaimStatus
+
+        open_users = set(
+            target.claims.filter(status=PersonClaimStatus.NEW)
+            .exclude(user__isnull=True)
+            .values_list("user_id", flat=True)
+        )
+        for claim in self.claims.all():
+            is_open = claim.status == PersonClaimStatus.NEW
+            if is_open and claim.user_id in open_users:
+                claim.delete()
+                continue
+            if is_open and claim.user_id is not None:
+                open_users.add(claim.user_id)
+            claim.person = target
+            claim.save(update_fields=["person", "updated_at"])
+
+    def _merge_owner(self, target):
+        """Перенести связь «это я» на канон, если канон свободен.
+
+        Если у цели уже есть владелец, связь источника остаётся: решать,
+        какой аккаунт настоящий, — модератору, а не слиянию.
+        """
+        owner = self.owner_user
+        if owner is None:
+            return
+        if target.is_claimed or target.owner_user is not None:
+            return
+        # Неактивный аккаунт `owner_user` не считает владельцем, но строка
+        # в базе может занимать `OneToOne`: перенос упал бы на ограничении.
+        if type(owner).objects.filter(person=target).exists():
+            return
+        owner.person = target
+        owner.save(update_fields=["person"])
+        target.is_claimed = True
+        target.save(update_fields=["is_claimed", "updated_at"])
 
     def _merge_photo_persons(self, target):
         """Перенести отметки на фото, снимая повтор у цели."""
