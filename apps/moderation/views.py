@@ -5,6 +5,7 @@ import logging
 from django.apps import apps
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
@@ -21,7 +22,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from apps.comments.targets import resolve_target, target_key
 from apps.core.auth import post_action, safe_next
 from apps.core.seo import page_meta
-from apps.moderation import claims, people, queue, reports, services
+from apps.moderation import claims, people, queue, reports, services, users
 from apps.moderation.emails import notify_moderators_new_report
 from apps.moderation.forms import (
     QueueRejectForm,
@@ -622,6 +623,46 @@ def claim_decide(request, pk):
     else:
         messages.success(request, success)
     return redirect(next_url)
+
+
+@login_required
+@never_cache
+@require_GET
+def moderation_user_detail(request, pk):
+    """Служебная страница аккаунта для модератора.
+
+    Закрыта ролью, а не областью: у пользователя нет вида спорта.
+    Её адрес ничего не раскрывает про архив, поэтому не-модератору —
+    403, а несуществующему номеру — 404. Страница только читает и ничего
+    не меняет: заявки решаются прежними сервисами.
+    """
+    if not request.user.is_moderator:
+        raise PermissionDenied
+
+    user_model = get_user_model()
+    user_obj = user_model.objects.select_related("person").filter(pk=pk).first()
+    if user_obj is None:
+        raise Http404("Пользователь не найден")
+
+    card = users.account_card(user_obj, request.user)
+    name = card.summary.display_name
+
+    context = {
+        "account": user_obj,
+        "card": card,
+        "meta": page_meta(
+            request,
+            title=name,
+            noindex=True,
+            nofollow=True,
+        ),
+        "breadcrumbs": [
+            {"url": reverse("core:home"), "label": _("Главная")},
+            {"url": reverse("moderation:claims"), "label": _("Заявки «это я»")},
+            {"label": name},
+        ],
+    }
+    return render(request, "moderation/user_detail.html", context)
 
 
 @login_required

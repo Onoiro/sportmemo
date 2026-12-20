@@ -39,5 +39,12 @@ urlpatterns = [
         views.claim_decide,
         name="claim_decide",
     ),
+    # Страница аккаунта для модератора: закрыта ролью, а не областью.
+    # Стоит рядом с заявками, но префикс свой и ничего не перехватывает.
+    path(
+        "moderation/users/<int:pk>/",
+        views.moderation_user_detail,
+        name="user_detail",
+    ),
     path("reports/add/", views.report_add, name="report_add"),
 ]

@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+    {% include "partials/breadcrumbs.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <header class="page-header">
+        <h1 class="page-header__title">{{ card.summary.display_name }}</h1>
+        <p class="page-header__lead">
+            <span class="badge-status">{{ card.summary.account_status }}</span>
+        </p>
+    </header>
+
+    <dl class="profile-facts moderation-user__facts">
+        <dt>{% trans "Email" %}</dt>
+        <dd>
+            {% if card.summary.email_url %}
+                <a href="{{ card.summary.email_url }}">{{ card.summary.email }}</a>
+            {% else %}
+                —
+            {% endif %}
+        </dd>
+        <dt>{% trans "Дата регистрации" %}</dt>
+        <dd>{{ card.summary.joined|date:"j E Y" }}</dd>
+        <dt>{% trans "Подтверждение email" %}</dt>
+        <dd>{{ card.summary.email_status }}</dd>
+        <dt>{% trans "Роль" %}</dt>
+        <dd>{{ card.summary.role_label }}</dd>
+        <dt>{% trans "Доверенный автор" %}</dt>
+        <dd>
+            {% if card.summary.is_trusted %}
+                {% trans "да" %}
+            {% else %}
+                {% trans "нет" %}
+            {% endif %}
+        </dd>
+        <dt>{% trans "Область модератора" %}</dt>
+        <dd>{{ card.summary.scope_label }}</dd>
+        <dt>{% trans "Карточка человека" %}</dt>
+        <dd>
+            {% if card.summary.person_url %}
+                <a href="{{ card.summary.person_url }}">{{ card.summary.person_name }}</a>
+            {% elif card.summary.person_name %}
+                {{ card.summary.person_name }}
+            {% else %}
+                {% trans "не связан" %}
+            {% endif %}
+        </dd>
+    </dl>
+
+    <section class="detail-section moderation-user__section">
+        <h2 class="section-title h5">
+            {% trans "Заявки «это я»" %}
+            <span class="moderation-user__count">{{ card.summary.claims_total }}</span>
+        </h2>
+        {% if card.claims %}
+            <ul class="moderation-user__list">
+                {% for row in card.claims %}
+                    <li class="moderation-user__row">
+                        <p class="moderation-user__row-title">
+                            {% if row.person_url %}
+                                <a href="{{ row.person_url }}">{{ row.person_name }}</a>
+                            {% else %}
+                                {{ row.person_name }}
+                            {% endif %}
+                            <span class="moderation-user__status">{{ row.status }}</span>
+                        </p>
+                        {% if row.last_name %}
+                            <p class="moderation-user__row-meta">
+                                {% trans "Фамилия" %}: {{ row.last_name }}
+                            </p>
+                        {% endif %}
+                        <p class="moderation-user__row-meta">
+                            {{ row.created_at|date:"j E Y" }}
+                            {% if row.decided_by %}
+                                · {% trans "решил" %}: {{ row.decided_by }}
+                                {% if row.decided_at %}
+                                    · {{ row.decided_at|date:"j E Y" }}
+                                {% endif %}
+                            {% endif %}
+                        </p>
+                        {% if row.reason %}
+                            <p class="moderation-user__row-meta">
+                                {% trans "Причина" %}: {{ row.reason }}
+                            </p>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="text-body-secondary">{% trans "Заявок нет." %}</p>
+        {% endif %}
+    </section>
+
+    <section class="detail-section moderation-user__section">
+        <h2 class="section-title h5">
+            {% trans "Фото" %}
+            <span class="moderation-user__count">{{ card.summary.photos_total }}</span>
+        </h2>
+        {% if card.photos %}
+            <ul class="moderation-user__list">
+                {% for row in card.photos %}
+                    <li class="moderation-user__row">
+                        <p class="moderation-user__row-title">
+                            {% if row.url %}
+                                <a href="{{ row.url }}">{{ row.title }}</a>
+                            {% else %}
+                                {{ row.title }}
+                            {% endif %}
+                            <span class="moderation-user__status">{{ row.status }}</span>
+                        </p>
+                        <p class="moderation-user__row-meta">
+                            {{ row.created_at|date:"j E Y" }}
+                        </p>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="text-body-secondary">{% trans "Фото нет." %}</p>
+        {% endif %}
+    </section>
+
+    <section class="detail-section moderation-user__section">
+        <h2 class="section-title h5">
+            {% trans "Комментарии" %}
+            <span class="moderation-user__count">{{ card.summary.comments_total }}</span>
+        </h2>
+        {% if card.comments %}
+            <ul class="moderation-user__list">
+                {% for row in card.comments %}
+                    <li class="moderation-user__row">
+                        <p class="moderation-user__row-text">{{ row.text }}</p>
+                        <p class="moderation-user__row-meta">
+                            {% if row.target_url %}
+                                <a href="{{ row.target_url }}">{{ row.target_title }}</a>
+                            {% else %}
+                                {{ row.target_title }}
+                                {% if row.target_note %}({{ row.target_note }}){% endif %}
+                            {% endif %}
+                            · {{ row.status }} · {{ row.created_at|date:"j E Y" }}
+                        </p>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="text-body-secondary">{% trans "Комментариев нет." %}</p>
+        {% endif %}
+    </section>
+
+    <section class="detail-section moderation-user__section">
+        <h2 class="section-title h5">
+            {% trans "Команды и события" %}
+            <span class="moderation-user__count">
+                {{ card.summary.teams_total }} / {{ card.summary.events_total }}
+            </span>
+        </h2>
+        {% if card.teams or card.events %}
+            <ul class="moderation-user__list">
+                {% for row in card.teams %}
+                    <li class="moderation-user__row">
+                        <p class="moderation-user__row-title">
+                            {% if row.url %}
+                                <a href="{{ row.url }}">{{ row.name }}</a>
+                            {% else %}
+                                {{ row.name }}
+                            {% endif %}
+                            <span class="moderation-user__status">{{ row.status }}</span>
+                        </p>
+                        <p class="moderation-user__row-meta">
+                            {% trans "Команда" %} · {{ row.created_at|date:"j E Y" }}
+                        </p>
+                    </li>
+                {% endfor %}
+                {% for row in card.events %}
+                    <li class="moderation-user__row">
+                        <p class="moderation-user__row-title">
+                            {% if row.url %}
+                                <a href="{{ row.url }}">{{ row.name }}</a>
+                            {% else %}
+                                {{ row.name }}
+                            {% endif %}
+                            <span class="moderation-user__status">{{ row.status }}</span>
+                        </p>
+                        <p class="moderation-user__row-meta">
+                            {% trans "Событие" %} · {{ row.created_at|date:"j E Y" }}
+                        </p>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="text-body-secondary">{% trans "Команд и событий нет." %}</p>
+        {% endif %}
+    </section>
+
+    <section class="detail-section moderation-user__section">
+        <h2 class="section-title h5">
+            {% trans "Жалобы" %}
+            <span class="moderation-user__count">{{ card.summary.reports_total }}</span>
+        </h2>
+        {% if card.reports %}
+            <ul class="moderation-user__list">
+                {% for row in card.reports %}
+                    <li class="moderation-user__row">
+                        <p class="moderation-user__row-title">
+                            {{ row.reason }}
+                            <span class="moderation-user__status">{{ row.status }}</span>
+                        </p>
+                        <p class="moderation-user__row-meta">
+                            {% if row.target_url %}
+                                <a href="{{ row.target_url }}">{{ row.target_title }}</a>
+                            {% else %}
+                                {{ row.target_title }}
+                                {% if row.target_note %}({{ row.target_note }}){% endif %}
+                            {% endif %}
+                            · {{ row.created_at|date:"j E Y" }}
+                        </p>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="text-body-secondary">{% trans "Жалоб нет." %}</p>
+        {% endif %}
+    </section>
+
+    <p class="moderation-user__back">
+        <a href="{% url 'moderation:claims' %}">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            {% trans "Назад к заявкам" %}
+        </a>
+    </p>
+</div>
+{% endblock %}
