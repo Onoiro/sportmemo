@@ -791,6 +791,7 @@ def person_update(request, slug):
 
 
 @login_required
+@require_GET
 def person_contribute(request, slug):
     """Старый адрес дополнения: редирект на единую страницу правки.
 
