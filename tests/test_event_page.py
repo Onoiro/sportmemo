@@ -8,7 +8,7 @@ from datetime import date
 
 import pytest
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
 
 from apps.catalog.models import Event, EventTeam, EventType
 from apps.core.models import Status
@@ -433,3 +433,39 @@ class TestYearDetailEvents:
         html = client.get(reverse("core:year_detail", args=[1994])).content.decode()
 
         assert event.get_absolute_url() in html
+
+
+class TestEventAuthorLink:
+    """Ссылка на аккаунт автора — только модератору."""
+
+    def test_moderator_sees_author_account_link(self, client, event, moderator):
+        event.publish()
+        client.force_login(moderator)
+
+        html = client.get(event.get_absolute_url()).content.decode()
+
+        assert reverse("moderation:user_detail", args=[event.created_by.pk]) in html
+
+    def test_guest_does_not_see_author_account_link(self, client, event):
+        event.publish()
+        html = client.get(event.get_absolute_url()).content.decode()
+
+        assert "/moderation/users/" not in html
+
+    def test_author_does_not_see_author_account_link(self, client, event, user):
+        event.publish()
+        client.force_login(user)
+
+        html = client.get(event.get_absolute_url()).content.decode()
+
+        assert "/moderation/users/" not in html
+
+    def test_anonymized_author_has_no_link(self, client, event, moderator):
+        event.publish()
+        event.created_by.anonymized_at = timezone.now()
+        event.created_by.save(update_fields=["anonymized_at"])
+        client.force_login(moderator)
+
+        html = client.get(event.get_absolute_url()).content.decode()
+
+        assert "/moderation/users/" not in html

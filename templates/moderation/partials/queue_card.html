@@ -29,7 +29,12 @@
             <a href="{{ card.url }}">{{ card.title }}</a>
         </p>
         <p class="queue-card__meta">
-            {{ card.author }} · {{ card.created_at|date:"j E Y" }}
+            {% if card.author_url %}
+                <a href="{{ card.author_url }}">{{ card.author }}</a>
+            {% else %}
+                {{ card.author }}
+            {% endif %}
+            · {{ card.created_at|date:"j E Y" }}
         </p>
     </div>
     <div class="queue-card__actions">

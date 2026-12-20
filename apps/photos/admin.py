@@ -14,6 +14,7 @@ from apps.core.admin_mixins import (
     BaseHistoryAdmin,
     MergeActionsMixin,
     ModerationActionsMixin,
+    account_link,
 )
 from apps.photos import similar
 from apps.photos.models import Photo, PhotoPerson, PhotoTeam, Source
@@ -131,6 +132,7 @@ class PhotoAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
         "processing_status",
         "rights_confirmed",
         "uploaded_by",
+        "author_account",
     )
     list_filter = (
         "sport",
@@ -171,6 +173,7 @@ class PhotoAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
         "crop_overlay",
         "crop_data",
         "merged_into",
+        "author_account",
     )
     inlines = (PhotoPersonInline, PhotoTeamInline)
     actions = (*MERGE_ACTIONS, *MODERATION_ACTIONS, "action_reprocess")
@@ -212,7 +215,14 @@ class PhotoAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
         ),
         (
             _("Права"),
-            {"fields": ("rights_confirmed", "rights_confirmed_at", "uploaded_by")},
+            {
+                "fields": (
+                    "rights_confirmed",
+                    "rights_confirmed_at",
+                    "uploaded_by",
+                    "author_account",
+                )
+            },
         ),
         (
             _("Публикация"),
@@ -246,6 +256,13 @@ class PhotoAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
         return (
             super().merge_candidates(queryset, sources).filter(sport_id__in=sport_ids)
         )
+
+    @admin.display(description=_("Аккаунт автора"))
+    def author_account(self, obj):
+        """Ссылка на служебную страницу аккаунта загрузившего."""
+        if obj is None:
+            return "—"
+        return account_link(obj.uploaded_by)
 
     @admin.display(description=_("Похожие фото"))
     def similar_photos(self, obj):

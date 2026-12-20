@@ -10,12 +10,14 @@ import pytest
 from allauth.account.models import EmailAddress
 from django.contrib.contenttypes.models import ContentType
 from django.db import connection
+from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.catalog.models import Team
 from apps.core.models import Status
+from apps.moderation import users
 from apps.moderation.models import PersonClaimStatus
 from tests.factories import (
     CommentFactory,
@@ -302,3 +304,44 @@ class TestQueryCount:
             response = client.get(user_url(user))
         assert response.status_code == 200
         assert len(queries) <= 20, [q["sql"] for q in queries]
+
+
+class TestAccountUrl:
+    """Ссылка на аккаунт: одно правило для очередей, страниц и админки."""
+
+    def test_account_url_points_to_detail(self, user):
+        assert users.account_url(user) == reverse(
+            "moderation:user_detail", args=[user.pk]
+        )
+
+    def test_anonymized_account_has_no_url(self, user):
+        user.anonymized_at = timezone.now()
+        assert users.account_url(user) == ""
+
+    def test_missing_user_has_no_url(self):
+        assert users.account_url(None) == ""
+
+    def test_guest_gets_no_url_without_queries(self, user):
+        request = RequestFactory().get("/")
+        with CaptureQueriesContext(connection) as queries:
+            url = users.moderator_account_url(request, user)
+
+        assert url == ""
+        assert len(queries) == 0
+
+    def test_plain_user_gets_no_url_without_queries(self, user, other_user):
+        request = RequestFactory().get("/")
+        request.user = other_user
+        with CaptureQueriesContext(connection) as queries:
+            url = users.moderator_account_url(request, user)
+
+        assert url == ""
+        assert len(queries) == 0
+
+    def test_moderator_gets_url(self, moderator, user):
+        request = RequestFactory().get("/")
+        request.user = moderator
+
+        assert users.moderator_account_url(request, user) == reverse(
+            "moderation:user_detail", args=[user.pk]
+        )

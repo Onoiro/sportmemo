@@ -2,6 +2,8 @@
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import Status
 from apps.photos.models import (
@@ -395,3 +397,38 @@ class TestPhotoMergeOnTeamMerge:
 
         photo.refresh_from_db()
         assert photo.team == target
+
+
+class TestPhotoAuthorLink:
+    """Ссылка на аккаунт загрузившего — только модератору."""
+
+    def test_moderator_sees_author_account_link(self, client, photo, moderator):
+        client.force_login(moderator)
+
+        html = client.get(reverse("photos:photo_detail", args=[photo.pk])).content
+
+        assert (
+            reverse("moderation:user_detail", args=[photo.uploaded_by.pk]).encode()
+            in html
+        )
+
+    def test_guest_does_not_see_author_account_link(self, client, photo):
+        html = client.get(reverse("photos:photo_detail", args=[photo.pk])).content
+
+        assert b"/moderation/users/" not in html
+
+    def test_author_does_not_see_author_account_link(self, client, photo, user):
+        client.force_login(user)
+
+        html = client.get(reverse("photos:photo_detail", args=[photo.pk])).content
+
+        assert b"/moderation/users/" not in html
+
+    def test_anonymized_author_has_no_link(self, client, photo, moderator):
+        photo.uploaded_by.anonymized_at = timezone.now()
+        photo.uploaded_by.save(update_fields=["anonymized_at"])
+        client.force_login(moderator)
+
+        html = client.get(reverse("photos:photo_detail", args=[photo.pk])).content
+
+        assert b"/moderation/users/" not in html

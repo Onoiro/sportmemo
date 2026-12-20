@@ -48,6 +48,8 @@
 
     {% include "partials/moderation_notice.html" with obj=person %}
 
+    {% include "partials/moderator_author_link.html" %}
+
     {% include "catalog/partials/person_actions.html" %}
 
     {% include "catalog/partials/person_claim.html" with claim_state=claim_state %}

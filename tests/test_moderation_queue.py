@@ -449,3 +449,36 @@ class TestPeopleCheckbox:
         five = count_queries(4)
 
         assert five == one
+
+
+class TestAuthorLink:
+    """Карточка ведёт на аккаунт автора, если аккаунт есть."""
+
+    def test_author_url_points_to_account_page(self, baseball, user):
+        team = TeamFactory(sport=baseball, created_by=user)
+        card = queue.build_card(team, queue.QUEUE_MODELS["team"])
+
+        assert card.author_url == reverse("moderation:user_detail", args=[user.pk])
+
+    def test_anonymized_author_has_no_link(self, baseball, user):
+        user.anonymized_at = timezone.now()
+        user.save(update_fields=["anonymized_at"])
+        team = TeamFactory(sport=baseball, created_by=user)
+        card = queue.build_card(team, queue.QUEUE_MODELS["team"])
+
+        assert card.author_url == ""
+
+    def test_author_without_user_has_no_link(self, baseball):
+        team = TeamFactory(sport=baseball, created_by=None)
+        card = queue.build_card(team, queue.QUEUE_MODELS["team"])
+
+        assert card.author_url == ""
+
+    def test_page_prints_link_to_author_account(self, client, moderator, baseball):
+        author = UserFactory(email="queue-author@example.com")
+        TeamFactory(sport=baseball, created_by=author)
+        client.force_login(moderator)
+
+        html = client.get(QUEUE_URL).content.decode()
+
+        assert reverse("moderation:user_detail", args=[author.pk]) in html

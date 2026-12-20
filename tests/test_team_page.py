@@ -6,6 +6,7 @@
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.catalog.models import NameVisibility, Person, Team, TeamMembership
 from apps.core.models import Status
@@ -442,3 +443,39 @@ class TestTeamExtraTeams:
         html = client.get(team.get_absolute_url()).content.decode()
 
         assert html.count(photo.get_absolute_url()) == 1
+
+
+class TestTeamAuthorLink:
+    """Ссылка на аккаунт автора — только модератору."""
+
+    def test_moderator_sees_author_account_link(self, client, team, moderator):
+        team.publish()
+        client.force_login(moderator)
+
+        html = client.get(team.get_absolute_url()).content.decode()
+
+        assert reverse("moderation:user_detail", args=[team.created_by.pk]) in html
+
+    def test_guest_does_not_see_author_account_link(self, client, team):
+        team.publish()
+        html = client.get(team.get_absolute_url()).content.decode()
+
+        assert "/moderation/users/" not in html
+
+    def test_author_does_not_see_author_account_link(self, client, team, user):
+        team.publish()
+        client.force_login(user)
+
+        html = client.get(team.get_absolute_url()).content.decode()
+
+        assert "/moderation/users/" not in html
+
+    def test_anonymized_author_has_no_link(self, client, team, moderator):
+        team.publish()
+        team.created_by.anonymized_at = timezone.now()
+        team.created_by.save(update_fields=["anonymized_at"])
+        client.force_login(moderator)
+
+        html = client.get(team.get_absolute_url()).content.decode()
+
+        assert "/moderation/users/" not in html

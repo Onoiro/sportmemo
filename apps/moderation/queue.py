@@ -23,7 +23,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import Status
 from apps.core.shortcuts import paginate
-from apps.moderation import people
+from apps.moderation import people, users
 
 # Порция очереди. Меньше, чем в галерее: каждая карточка фото — ещё одна
 # конвертация `django-imagekit`, а модератор смотрит очередь с телефона.
@@ -219,6 +219,9 @@ class QueueCard:
     author: str
     created_at: datetime
     image_url: str | None
+    # Ссылка на служебную страницу аккаунта автора. Пустая строка —
+    # у автора нет пользователя или аккаунт анонимизирован.
+    author_url: str = ""
     # Черновики людей на снимке. Ноль у команды и события и у фото,
     # где людей ещё не отметили: чекбокс без числа обещал бы действие,
     # которого нет.
@@ -236,6 +239,7 @@ def build_card(obj, spec, people_drafts=0):
         author=author_for(obj, spec),
         created_at=obj.created_at,
         image_url=_image_url(obj, spec),
+        author_url=users.account_url(getattr(obj, spec.author_field, None)),
         people_drafts=people_drafts,
     )
 

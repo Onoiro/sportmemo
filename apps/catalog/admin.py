@@ -17,6 +17,7 @@ from apps.core.admin_mixins import (
     BaseHistoryAdmin,
     MergeActionsMixin,
     ModerationActionsMixin,
+    account_link,
 )
 
 
@@ -50,6 +51,7 @@ class TeamAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
         "status",
         "deleted_at",
         "created_by",
+        "author_account",
     )
     list_filter = ("sport", "status", "deleted_at", "city")
     search_fields = ("name", "city", "slug", "description")
@@ -61,6 +63,7 @@ class TeamAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
         "created_at",
         "updated_at",
         "deleted_at",
+        "author_account",
     )
     inlines = (TeamMembershipInline, EventTeamInline)
     actions = (*MERGE_ACTIONS, *MODERATION_ACTIONS)
@@ -76,6 +79,7 @@ class TeamAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
             {
                 "fields": (
                     "created_by",
+                    "author_account",
                     "merged_into",
                     "deleted_at",
                     "created_at",
@@ -84,6 +88,13 @@ class TeamAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
             },
         ),
     )
+
+    @admin.display(description=_("Аккаунт автора"))
+    def author_account(self, obj):
+        """Ссылка на служебную страницу аккаунта создателя."""
+        if obj is None:
+            return "—"
+        return account_link(obj.created_by)
 
 
 @admin.register(Person)
@@ -96,6 +107,7 @@ class PersonAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
         "name_visibility",
         "status",
         "deleted_at",
+        "author_account",
     )
     list_filter = ("status", "name_visibility", "deleted_at", "is_claimed")
     search_fields = ("first_name", "last_name", "middle_name", "display_name", "slug")
@@ -106,6 +118,7 @@ class PersonAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
         "created_at",
         "updated_at",
         "deleted_at",
+        "author_account",
     )
     inlines = (PersonNameInline,)
     actions = (*MERGE_ACTIONS, *MODERATION_ACTIONS)
@@ -136,6 +149,7 @@ class PersonAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
             {
                 "fields": (
                     "created_by",
+                    "author_account",
                     "merged_into",
                     "deleted_at",
                     "created_at",
@@ -144,6 +158,13 @@ class PersonAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
             },
         ),
     )
+
+    @admin.display(description=_("Аккаунт автора"))
+    def author_account(self, obj):
+        """Ссылка на служебную страницу аккаунта создателя."""
+        if obj is None:
+            return "—"
+        return account_link(obj.created_by)
 
 
 @admin.register(Event)
@@ -156,6 +177,7 @@ class EventAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
         "city",
         "status",
         "deleted_at",
+        "author_account",
     )
     list_filter = ("sport", "event_type", "status", "year", "deleted_at")
     search_fields = ("name", "slug", "city", "description")
@@ -167,6 +189,7 @@ class EventAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
         "created_at",
         "updated_at",
         "deleted_at",
+        "author_account",
     )
     inlines = (EventTeamInline,)
     actions = (*MERGE_ACTIONS, *MODERATION_ACTIONS)
@@ -186,6 +209,7 @@ class EventAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
             {
                 "fields": (
                     "created_by",
+                    "author_account",
                     "merged_into",
                     "deleted_at",
                     "created_at",
@@ -194,6 +218,13 @@ class EventAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
             },
         ),
     )
+
+    @admin.display(description=_("Аккаунт автора"))
+    def author_account(self, obj):
+        """Ссылка на служебную страницу аккаунта создателя."""
+        if obj is None:
+            return "—"
+        return account_link(obj.created_by)
 
 
 @admin.register(TeamMembership)

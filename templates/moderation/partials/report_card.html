@@ -34,8 +34,24 @@
     </p>
 
     <p class="reports-card__meta">
-        {{ card.reporter }} · {{ card.created_at|date:"j E Y" }}
+        {% if card.reporter_url %}
+            <a href="{{ card.reporter_url }}">{{ card.reporter }}</a>
+        {% else %}
+            {{ card.reporter }}
+        {% endif %}
+        · {{ card.created_at|date:"j E Y" }}
     </p>
+
+    {% if card.target_author %}
+        <p class="reports-card__meta reports-card__author">
+            {% trans "Автор объекта" %}:
+            {% if card.target_author_url %}
+                <a href="{{ card.target_author_url }}">{{ card.target_author }}</a>
+            {% else %}
+                {{ card.target_author }}
+            {% endif %}
+        </p>
+    {% endif %}
 
     <div class="reports-card__actions">
         <form method="post"

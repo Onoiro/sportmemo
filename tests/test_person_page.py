@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.catalog.models import (
     NameKind,
@@ -1081,3 +1082,35 @@ class TestPersonClaimOnPage:
         )
 
         assert response.url == person.get_absolute_url()
+
+
+class TestPersonAuthorLink:
+    """Ссылка на аккаунт автора — только модератору."""
+
+    def test_moderator_sees_author_account_link(self, client, person, moderator):
+        client.force_login(moderator)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert reverse("moderation:user_detail", args=[person.created_by.pk]) in html
+
+    def test_guest_does_not_see_author_account_link(self, client, person):
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "/moderation/users/" not in html
+
+    def test_author_does_not_see_author_account_link(self, client, person, user):
+        client.force_login(user)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "/moderation/users/" not in html
+
+    def test_anonymized_author_has_no_link(self, client, person, moderator):
+        person.created_by.anonymized_at = timezone.now()
+        person.created_by.save(update_fields=["anonymized_at"])
+        client.force_login(moderator)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "/moderation/users/" not in html

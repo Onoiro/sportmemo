@@ -2,6 +2,8 @@
 
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.urls import reverse
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
@@ -40,12 +42,16 @@ class UserAdmin(DjangoUserAdmin):
         "terms_accepted_at",
         "privacy_accepted_at",
         "consent_pd_at",
+        "moderation_account",
     )
     actions = ("anonymize_accounts",)
 
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        (_("Профиль"), {"fields": ("display_name", "person")}),
+        (
+            _("Профиль"),
+            {"fields": ("display_name", "person", "moderation_account")},
+        ),
         (
             _("Модерация"),
             {"fields": ("role", "is_trusted", "moderated_sports")},
@@ -85,6 +91,19 @@ class UserAdmin(DjangoUserAdmin):
             },
         ),
     )
+
+    @admin.display(description=_("Страница аккаунта"))
+    def moderation_account(self, obj):
+        """Ссылка на служебную страницу аккаунта.
+
+        Для суперадмина — всегда при существующем pk, включая
+        анонимизированного: история аккаунта нужна и после стирания
+        персональных данных.
+        """
+        if obj is None or obj.pk is None:
+            return "—"
+        url = reverse("moderation:user_detail", args=[obj.pk])
+        return format_html('<a href="{}">{}</a>', url, _("Аккаунт"))
 
     @admin.display(description=_("виды спорта"))
     def sport_scope(self, obj):

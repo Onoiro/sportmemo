@@ -68,6 +68,9 @@
 
             {% include "partials/moderation_notice.html" with obj=photo %}
 
+            {% trans "Аккаунт загрузившего" as uploader_link_label %}
+            {% include "partials/moderator_author_link.html" with author_link_label=uploader_link_label %}
+
             {% if photo.moderation_reason and not photo.is_published %}
                 {% comment %}
                 Причина последнего решения модератора. У отклонённого фото

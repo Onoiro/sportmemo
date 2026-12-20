@@ -34,6 +34,34 @@ LIST_LIMIT = 10
 COMMENT_TEXT_LIMIT = 200
 
 
+def account_url(user) -> str:
+    """Адрес служебной страницы аккаунта или пустая строка.
+
+    Одна точка правила для очередей, публичных страниц и админки.
+    Анонимизированному аккаунту ссылка не нужна: страница показала бы
+    «Аккаунт удалён» и не дала бы модератору ничего.
+    """
+    if user is None or user.is_anonymized:
+        return ""
+    return reverse("moderation:user_detail", args=[user.pk])
+
+
+def moderator_account_url(request, author) -> str:
+    """Ссылка на аккаунт для публичной страницы: только модератору.
+
+    Обычный пользователь и гость получают пустую строку без обращения
+    к базе: аккаунт приватный, а email видит только модератор.
+    """
+    if author is None:
+        return ""
+    user = getattr(request, "user", None)
+    if user is None or not getattr(user, "is_authenticated", False):
+        return ""
+    if not user.is_moderator:
+        return ""
+    return account_url(author)
+
+
 def _PhotoModel():
     return apps.get_model("photos.Photo")
 

@@ -7,16 +7,20 @@ from django.contrib.contenttypes.models import ContentType
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.catalog.models import Team
+from apps.accounts.models import User
+from apps.catalog.models import Event, Person, Team
 from apps.core.models import Status
 from apps.moderation.models import ModerationAction, ModerationActionType
 from apps.photos.models import Photo
 from tests.factories import (
+    EventFactory,
     ModeratorFactory,
+    PersonFactory,
     PhotoFactory,
     PhotoPersonFactory,
     SportFactory,
     TeamFactory,
+    UserFactory,
 )
 
 pytestmark = pytest.mark.django_db
@@ -632,3 +636,76 @@ class TestPhotoMergeAction:
 
         assert response.status_code == 200
         assert "Нет подходящих объектов" in response.content.decode()
+
+
+class TestAdminAccountLinks:
+    """Ссылка на служебную страницу аккаунта в админке."""
+
+    def test_user_admin_links_to_account_page(self, admin_user):
+        admin_obj = admin.site._registry[User]
+        html = admin_obj.moderation_account(admin_user)
+        url = reverse("moderation:user_detail", args=[admin_user.pk])
+
+        assert url in html
+
+    def test_user_admin_links_anonymized_account(self, admin_user):
+        admin_user.anonymized_at = timezone.now()
+        admin_obj = admin.site._registry[User]
+        html = admin_obj.moderation_account(admin_user)
+        url = reverse("moderation:user_detail", args=[admin_user.pk])
+
+        assert url in html
+
+    def test_photo_admin_links_to_author(self, photo):
+        admin_obj = admin.site._registry[Photo]
+        html = admin_obj.author_account(photo)
+        url = reverse("moderation:user_detail", args=[photo.uploaded_by.pk])
+
+        assert url in html
+
+    def test_team_admin_links_to_author(self, team):
+        admin_obj = admin.site._registry[Team]
+        html = admin_obj.author_account(team)
+        url = reverse("moderation:user_detail", args=[team.created_by.pk])
+
+        assert url in html
+
+    def test_event_admin_links_to_author(self, baseball, user):
+        event = EventFactory(sport=baseball, created_by=user)
+        admin_obj = admin.site._registry[Event]
+        html = admin_obj.author_account(event)
+        url = reverse("moderation:user_detail", args=[user.pk])
+
+        assert url in html
+
+    def test_person_admin_links_to_author(self, user):
+        person = PersonFactory(created_by=user)
+        admin_obj = admin.site._registry[Person]
+        html = admin_obj.author_account(person)
+        url = reverse("moderation:user_detail", args=[user.pk])
+
+        assert url in html
+
+    def test_object_without_author_shows_dash(self):
+        team = TeamFactory(created_by=None)
+        admin_obj = admin.site._registry[Team]
+
+        assert admin_obj.author_account(team) == "—"
+
+    def test_anonymized_author_shows_dash(self, baseball):
+        author = UserFactory()
+        author.anonymized_at = timezone.now()
+        author.save(update_fields=["anonymized_at"])
+        team = TeamFactory(sport=baseball, created_by=author)
+        admin_obj = admin.site._registry[Team]
+
+        assert admin_obj.author_account(team) == "—"
+
+    def test_photo_changelist_shows_author_account_column(
+        self, admin_client_logged_in, photo
+    ):
+        url = reverse("admin:photos_photo_changelist")
+
+        html = admin_client_logged_in.get(url).content.decode()
+
+        assert reverse("moderation:user_detail", args=[photo.uploaded_by.pk]) in html

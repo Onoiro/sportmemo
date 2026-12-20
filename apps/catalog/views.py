@@ -60,6 +60,7 @@ from apps.core.shortcuts import (
     with_people_flag,
 )
 from apps.moderation import claims
+from apps.moderation import users as moderation_users
 from apps.moderation.forms import ClaimForm
 from apps.moderation.reports import resolve_author_reports
 from apps.moderation.services import initial_status_for
@@ -308,7 +309,7 @@ def team_detail(request, slug):
     team = get_visible_or_404(Team, request=request, slug=slug)
     # Хелпер отдаёт объект без предвыборки связей — перечитываем один раз,
     # чтобы шаблон не делал отдельный запрос за видом спорта.
-    team = Team.public.select_related("sport").get(pk=team.pk)
+    team = Team.public.select_related("sport", "created_by").get(pk=team.pk)
 
     photos = with_people_flag(
         visible_photos().filter(Q(team=team) | Q(extra_teams=team)).distinct()
@@ -346,6 +347,9 @@ def team_detail(request, slug):
         "selected_year": selected_year,
         "attribute_items": attribute_items(team.attributes),
         "can_edit": can_edit(request.user, team),
+        "author_account_url": moderation_users.moderator_account_url(
+            request, team.created_by
+        ),
         "meta": page_meta(
             request,
             title=team.full_name,
@@ -376,7 +380,7 @@ def team_detail(request, slug):
 def event_detail(request, slug):
     """Страница события: визитка, команды-участники и фотографии."""
     event = get_visible_or_404(Event, request=request, slug=slug)
-    event = Event.public.select_related("sport").get(pk=event.pk)
+    event = Event.public.select_related("sport", "created_by").get(pk=event.pk)
 
     photos = with_people_flag(visible_photos().filter(event=event)).select_related(
         "team", "event"
@@ -403,6 +407,9 @@ def event_detail(request, slug):
             event_schema(request, event) if event.is_published else None
         ),
         "can_edit": can_edit(request.user, event),
+        "author_account_url": moderation_users.moderator_account_url(
+            request, event.created_by
+        ),
         "breadcrumbs": [
             {"url": reverse("core:home"), "label": _("Главная")},
             {"url": reverse("catalog:event_list"), "label": _("События")},
@@ -426,7 +433,7 @@ def person_detail(request, slug):
     # имён. Порядок членств задан в `Prefetch`, а не в шаблоне: страница
     # печатает список как есть.
     person = (
-        Person.public.select_related("avatar")
+        Person.public.select_related("avatar", "created_by")
         .prefetch_related(
             Prefetch(
                 "memberships",
@@ -472,6 +479,9 @@ def person_detail(request, slug):
         # разошлась бы с сервисом, а гость увидел бы кнопку, которая
         # отвечает 404.
         "can_edit": can_edit_person(request.user, person),
+        "author_account_url": moderation_users.moderator_account_url(
+            request, person.created_by
+        ),
         "can_contribute": can_contribute_person(request.user, person),
         # Кнопка «Это я» и метка владельца считаются правилами заявки,
         # а не шаблоном: вторая проверка в разметке разошлась бы с POST.

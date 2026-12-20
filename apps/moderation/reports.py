@@ -57,6 +57,15 @@ AUTHOR_REASONS = (ReportReason.WRONG_DATA, ReportReason.WRONG_PERSON)
 # чтобы замечание потерялось.
 ESCALATION_AGE = timedelta(days=7)
 
+# Поле автора у целей жалоб: карточка печатает ссылку на его аккаунт,
+# и цели грузятся с предвыбранным автором, чтобы число запросов не росло.
+_AUTHOR_FIELDS = {
+    "photo": "uploaded_by",
+    "team": "created_by",
+    "event": "created_by",
+    "person": "created_by",
+}
+
 
 def is_author_addressed(report) -> bool:
     """Адресовано ли уточнение автору, а не модератору.
@@ -310,7 +319,9 @@ def targets_for(reports) -> dict[tuple[int, int], object]:
     бы в выборе `objects`/`public`.
 
     Берём `objects`, а не `public`: удалённая цель нужна, чтобы карточка
-    сказала «объект удалён», а не промолчала.
+    сказала «объект удалён», а не промолчала. Автор предвыбирается вместе
+    с целью: карточка печатает ссылку на его аккаунт, и без предвыборки
+    каждая цель дала бы отдельный запрос.
     """
     by_type = defaultdict(list)
     for report in reports:
@@ -322,7 +333,11 @@ def targets_for(reports) -> dict[tuple[int, int], object]:
         model = ContentType.objects.get_for_id(ct_id).model_class()
         if model is None:
             continue
-        for obj in model.objects.filter(pk__in=ids):
+        qs = model.objects.filter(pk__in=ids)
+        author_field = _AUTHOR_FIELDS.get(model._meta.model_name)
+        if author_field:
+            qs = qs.select_related(author_field)
+        for obj in qs:
             loaded[(ct_id, obj.pk)] = obj
     return loaded
 
@@ -395,11 +410,23 @@ class ReportCard:
     target_note: str
     reporter: str
     created_at: datetime
+    # Ссылки на аккаунты заявителя и автора цели. Пустая строка —
+    # аноним, анонимизированный аккаунт или отсутствующий автор.
+    reporter_url: str = ""
+    target_author: str = ""
+    target_author_url: str = ""
 
 
 def build_card(report, target) -> ReportCard:
     """Карточка жалобы. `target=None` — цель не нашлась."""
+    from apps.moderation.users import account_url
+
     title, url, note = target_fields(target)
+    author = target_author(target)
+    if author is None:
+        author_label = ""
+    else:
+        author_label = author.display_name or author.email
     return ReportCard(
         report_id=report.pk,
         reason_label=str(report.get_reason_display()),
@@ -411,6 +438,9 @@ def build_card(report, target) -> ReportCard:
         target_note=note,
         reporter=reporter_label(report),
         created_at=report.created_at,
+        reporter_url=account_url(report.reporter),
+        target_author=author_label,
+        target_author_url=account_url(author),
     )
 
 

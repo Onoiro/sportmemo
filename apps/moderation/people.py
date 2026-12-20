@@ -25,7 +25,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import Status
 from apps.core.shortcuts import paginate
-from apps.moderation import services
+from apps.moderation import services, users
 
 # Порция очереди. Карточка человека с превью, а модератор смотрит
 # с телефона — столько же, сколько в очереди черновиков.
@@ -225,6 +225,9 @@ class PersonCard:
     photo_note: str
     image_url: str | None
     edit_url: str
+    # Ссылка на служебную страницу аккаунта автора. Пустая строка —
+    # у человека нет автора или аккаунт анонимизирован.
+    author_url: str = ""
 
 
 def build_card(person, photo=None) -> PersonCard:
@@ -258,6 +261,7 @@ def build_card(person, photo=None) -> PersonCard:
         photo_note=note,
         image_url=image_url,
         edit_url=reverse("catalog:person_update", args=[person.slug]),
+        author_url=users.account_url(person.created_by),
     )
 
 

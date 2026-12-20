@@ -1,0 +1,17 @@
+{% load i18n %}
+{% comment %}
+Служебная ссылка на страницу аккаунта автора. Адрес считает
+`moderator_account_url()`: обычный пользователь и гость получают пустую
+строку, и шаблон не решает, кому ссылка видна. Подпись можно заменить
+через `author_link_label`, если на странице уместнее своё слово.
+{% endcomment %}
+{% if author_account_url %}
+    <p class="moderator-author-link">
+        <i class="bi bi-person-badge" aria-hidden="true"></i>
+        {% if author_link_label %}
+            <a href="{{ author_account_url }}">{{ author_link_label }}</a>
+        {% else %}
+            <a href="{{ author_account_url }}">{% trans "Аккаунт автора" %}</a>
+        {% endif %}
+    </p>
+{% endif %}

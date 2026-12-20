@@ -30,6 +30,8 @@
 
     {% include "partials/moderation_notice.html" with obj=team %}
 
+    {% include "partials/moderator_author_link.html" %}
+
     {% if can_edit %}
         <p>
             <a class="btn btn-outline-secondary btn-sm"

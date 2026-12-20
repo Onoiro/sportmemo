@@ -52,7 +52,12 @@
             </p>
         {% endif %}
         <p class="person-card__author">
-            {{ card.author }} · {{ card.created_at|date:"j E Y" }}
+            {% if card.author_url %}
+                <a href="{{ card.author_url }}">{{ card.author }}</a>
+            {% else %}
+                {{ card.author }}
+            {% endif %}
+            · {{ card.created_at|date:"j E Y" }}
         </p>
         <p class="person-card__photo">
             {% if card.photo_url %}

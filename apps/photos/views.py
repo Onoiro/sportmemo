@@ -29,6 +29,7 @@ from apps.core.shortcuts import (
     get_visible_or_404,
     paginate,
 )
+from apps.moderation import users as moderation_users
 from apps.moderation.reports import resolve_author_reports
 from apps.moderation.services import initial_status_for
 from apps.photos import cabinet, contributions, people, services, share, teams
@@ -1168,6 +1169,11 @@ def photo_detail(request, pk):
         # статусы сам. Абсолютный адрес берёт представление — модуль
         # не знает про запрос.
         "share_links": share.share_links(request, photo),
+        # Ссылка на аккаунт автора — только модератору: аккаунт приватный,
+        # а гость и обычный пользователь не должны видеть служебную ссылку.
+        "author_account_url": moderation_users.moderator_account_url(
+            request, photo.uploaded_by
+        ),
         "meta": page_meta(
             request,
             title=title,

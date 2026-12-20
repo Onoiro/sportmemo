@@ -19,8 +19,10 @@ from django.core import mail
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.accounts.models import UserRole
+from apps.moderation import reports
 from apps.moderation.emails import notify_moderators_new_report
 from apps.moderation.forms import ReportResolutionForm
 from apps.moderation.models import (
@@ -691,3 +693,60 @@ class TestTeamTarget:
         html = client.get(reports_url()).content.decode()
 
         assert str(team) in html
+
+
+class TestAccountLinks:
+    """Карточка жалобы ведёт на аккаунты заявителя и автора цели."""
+
+    def test_reporter_url_points_to_account_page(self, moderator, photo):
+        reporter = UserFactory()
+        report = report_for(photo, reporter=reporter)
+        card = reports.build_card(report, photo)
+
+        assert card.reporter_url == reverse(
+            "moderation:user_detail", args=[reporter.pk]
+        )
+
+    def test_target_author_is_linked(self, moderator, photo):
+        report = report_for(photo)
+        card = reports.build_card(report, photo)
+
+        assert card.target_author
+        assert card.target_author_url == reverse(
+            "moderation:user_detail", args=[photo.uploaded_by.pk]
+        )
+
+    def test_anonymous_report_has_no_reporter_link(self, moderator, photo):
+        report = report_for(photo, reporter=None)
+        card = reports.build_card(report, photo)
+
+        assert card.reporter_url == ""
+
+    def test_missing_target_has_no_author(self, moderator, photo):
+        report = report_for(photo)
+        card = reports.build_card(report, None)
+
+        assert card.target_author == ""
+        assert card.target_author_url == ""
+
+    def test_anonymized_reporter_and_author_have_no_links(self, moderator, photo):
+        reporter = UserFactory()
+        reporter.anonymized_at = timezone.now()
+        reporter.save(update_fields=["anonymized_at"])
+        author = photo.uploaded_by
+        author.anonymized_at = timezone.now()
+        author.save(update_fields=["anonymized_at"])
+        report = report_for(photo, reporter=reporter)
+        card = reports.build_card(report, photo)
+
+        assert card.reporter_url == ""
+        assert card.target_author_url == ""
+
+    def test_page_shows_target_author_link(self, client, moderator, photo):
+        report_for(photo)
+        client.force_login(moderator)
+
+        html = client.get(reports_url()).content.decode()
+
+        assert "Автор объекта" in html
+        assert reverse("moderation:user_detail", args=[photo.uploaded_by.pk]) in html

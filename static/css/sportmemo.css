@@ -3208,3 +3208,14 @@ body.photo-lightbox-open {
 .moderation-user__back {
     margin: 2rem 0 0;
 }
+
+.moderator-author-link {
+    margin: 0 0 0.75rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.875rem;
+}
+
+.moderator-author-link a {
+    color: inherit;
+    text-decoration: underline;
+}

@@ -20,6 +20,7 @@ from django.db import connection
 from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.catalog.models import NameVisibility, Person
 from apps.core.models import Status
@@ -34,6 +35,7 @@ from tests.factories import (
     PhotoPersonFactory,
     TeamFactory,
     TeamMembershipFactory,
+    UserFactory,
 )
 
 pytestmark = pytest.mark.django_db
@@ -920,3 +922,29 @@ class TestContributorDraftReachesQueue:
         assert person.status == Status.DRAFT
         assert person.name_visibility == NameVisibility.FIRST_NAME_ONLY
         assert person.pk in card_pks(moderator)
+
+
+class TestAuthorLink:
+    """Карточка человека ведёт на аккаунт автора, если аккаунт есть."""
+
+    def test_author_url_points_to_account_page(self, moderator):
+        author = UserFactory()
+        person = PersonFactory(created_by=author)
+        card = people.build_card(person)
+
+        assert card.author_url == reverse("moderation:user_detail", args=[author.pk])
+
+    def test_person_without_author_has_no_link(self, moderator):
+        person = PersonFactory(created_by=None)
+        card = people.build_card(person)
+
+        assert card.author_url == ""
+
+    def test_anonymized_author_has_no_link(self, moderator):
+        author = UserFactory()
+        author.anonymized_at = timezone.now()
+        author.save(update_fields=["anonymized_at"])
+        person = PersonFactory(created_by=author)
+        card = people.build_card(person)
+
+        assert card.author_url == ""

@@ -8,13 +8,28 @@ from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from simple_history.admin import SimpleHistoryAdmin
 
-from apps.moderation import services
+from apps.moderation import services, users
 from apps.moderation.forms import ModerationRejectForm
 from apps.moderation.models import ModerationActionType
+
+
+def account_link(user):
+    """Ссылка на служебную страницу аккаунта для админки.
+
+    Правило «кому ссылка положена» одно — `users.account_url()`: у объекта
+    без автора и у анонимизированного аккаунта ссылки нет, а показывать
+    «Аккаунт удалён» в колонке списка незачем.
+    """
+    url = users.account_url(user)
+    if not url:
+        return "—"
+    return format_html('<a href="{}">{}</a>', url, _("Аккаунт"))
+
 
 # Наборы действий для `actions = ...` в наследниках. Держим их константами,
 # а не атрибутами миксинов: миксины не должны перетирать `actions` друг друга.
