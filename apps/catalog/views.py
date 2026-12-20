@@ -23,6 +23,7 @@ from apps.catalog.forms import EventForm, TeamForm
 from apps.catalog.models import Event, Person, Team, TeamMembership
 from apps.catalog.person_forms import (
     PersonContributeForm,
+    PersonCreateForm,
     PersonEditForm,
     PersonNamesForm,
     TeamMembershipFormSet,
@@ -65,6 +66,7 @@ from apps.moderation import users as moderation_users
 from apps.moderation.forms import ClaimForm
 from apps.moderation.reports import resolve_author_reports
 from apps.moderation.services import initial_status_for
+from apps.photos import contributions, people
 from apps.photos.models import Photo
 
 TEAM_PAGE_SIZE = 24
@@ -446,10 +448,73 @@ def person_list(request):
 
 
 @login_required
+@never_cache
 @require_http_methods(["GET", "POST"])
 def person_create(request):
-    """Форма нового человека: страница ждёт переноса формы в каталог."""
-    raise Http404("Новый человек")
+    """Завести человека из списка людей, без снимка.
+
+    Форма та же, что на фото, только без роли и позиции: отмечать человека
+    не на чем. Политика и сервис общие, поэтому статус и видимость имени
+    не расходятся с созданием на снимке (инвариант № 8).
+
+    Суточный предел проверяется после формы: невалидный ввод должен
+    показать свою ошибку, а не «лимит исчерпан».
+    """
+    if request.method == "POST":
+        form = PersonCreateForm(request.POST, user=request.user)
+        if form.is_valid():
+            if contributions.person_creation_limit_reached(request.user):
+                messages.error(
+                    request,
+                    _(
+                        "За сутки можно завести не больше %(limit)s человек. "
+                        "Попробуйте позже."
+                    )
+                    % {"limit": contributions.DAILY_PEOPLE_LIMIT},
+                )
+                return redirect("catalog:person_list")
+            person = people.create_person(
+                form.save(commit=False),
+                user=request.user,
+                alias=form.cleaned_data["alias"],
+            )
+            if person.is_published:
+                messages.success(request, _("Человек создан и опубликован."))
+            else:
+                messages.success(
+                    request,
+                    _("Человек создан и отправлен на проверку модератору."),
+                )
+            # Кнопка «Это я»: карточка заведена, теперь открываем страницу
+            # подтверждения заявки. Право проверяется заново — подделанный
+            # POST не откроет заявку тому, кому нельзя.
+            if request.POST.get("claim_self") and claims.is_claimable(
+                request.user, person
+            ):
+                return redirect(reverse("catalog:person_claim", args=[person.slug]))
+            return redirect(person.get_absolute_url())
+    else:
+        form = PersonCreateForm(user=request.user)
+
+    context = {
+        "form": form,
+        "duplicates": form.duplicates,
+        "policy": form.policy,
+        # Кнопка «Это я»: завести человека и сразу открыть заявку.
+        "can_claim_self": claims.can_claim_new_person(request.user),
+        "meta": page_meta(
+            request,
+            title=_("Новый человек"),
+            noindex=True,
+            nofollow=True,
+        ),
+        "breadcrumbs": [
+            {"url": reverse("core:home"), "label": _("Главная")},
+            {"url": reverse("catalog:person_list"), "label": _("Люди")},
+            {"label": _("Новый человек")},
+        ],
+    }
+    return render(request, "catalog/person_form.html", context)
 
 
 @require_GET

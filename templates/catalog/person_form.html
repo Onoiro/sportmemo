@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+    {% include "partials/breadcrumbs.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <header class="page-header">
+        <h1 class="page-header__title">{% trans "Новый человек" %}</h1>
+        <p class="page-header__lead">
+            {% trans "Появится на сайте после проверки модератором или сразу, если вы доверенный автор." %}
+        </p>
+    </header>
+
+    <form class="photo-form" method="post"
+          action="{% url 'catalog:person_create' %}" novalidate>
+        {% csrf_token %}
+
+        {% if not policy.can_choose_visibility %}
+            {% comment %}
+            Вкладчик заводит человека без выбора видимости: фамилия
+            публикуется, только если год рождения доказывает
+            совершеннолетие (инвариант № 8). Пояснение стоит до полей,
+            чтобы человек понял, зачем спрашивают год, и не удивлялся
+            черновику.
+            {% endcomment %}
+            <div class="alert alert-info" role="note">
+                {% trans "Фамилия публикуется, только если человек совершеннолетний: укажите год рождения. Человек появится на сайте после проверки модератором." %}
+            </div>
+        {% endif %}
+
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        {% if duplicates %}
+            {% comment %}
+            Та же мысль, что у формы команды: однофамильцев в бейсболе
+            много, и жёстко блокировать нельзя. Черновик чужого автора
+            показывается только подписью и статусом — ссылки на него нет.
+            {% endcomment %}
+            <div class="duplicate-notice" role="status">
+                <p class="duplicate-notice__title">
+                    {% trans "Человек с таким именем уже есть в архиве" %}
+                </p>
+                <ul class="duplicate-notice__list">
+                    {% for duplicate in duplicates %}
+                        <li>
+                            {% if duplicate.is_published %}
+                                <a href="{{ duplicate.get_absolute_url }}">{{ duplicate.public_name }}</a>
+                            {% else %}
+                                {{ duplicate.public_name }}
+                                <span class="text-body-secondary">
+                                    ({% trans "не опубликован" %})
+                                </span>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+                <p class="duplicate-notice__text">
+                    {% trans "Если это разные люди, отметьте подтверждение ниже." %}
+                </p>
+            </div>
+        {% endif %}
+
+        {% for field in form %}
+            {% if field.name == "confirm_duplicate" %}
+                {% if duplicates %}
+                    <div class="form-check photo-form__checkbox">
+                        {{ field }}
+                        <label class="form-check-label" for="{{ field.id_for_label }}">
+                            {{ field.label }}
+                        </label>
+                        {{ field.errors }}
+                    </div>
+                {% endif %}
+            {% else %}
+                <div class="photo-form__field">
+                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}
+                        <div class="form-text">{{ field.help_text }}</div>
+                    {% endif %}
+                    {{ field.errors }}
+                </div>
+            {% endif %}
+        {% endfor %}
+
+        <div class="photo-form__actions">
+            <button class="btn btn-primary" type="submit">{% trans "Завести человека" %}</button>
+            {% if can_claim_self %}
+                {% comment %}
+                Тот же человек, что на фото, — можно сразу открыть заявку
+                «Это я»: карточка черновик, и модератор подтвердит её
+                вместе с заявкой. Ведёт на страницу подтверждения, а не
+                создаёт заявку молча: сообщение о себе обязательно.
+                {% endcomment %}
+                <button class="btn btn-outline-primary" type="submit"
+                        name="claim_self" value="1">
+                    <i class="bi bi-person-check" aria-hidden="true"></i>
+                    {% trans "Это я" %}
+                </button>
+            {% endif %}
+            <a class="btn btn-outline-secondary" href="{% url 'catalog:person_list' %}">
+                {% trans "Отмена" %}
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}

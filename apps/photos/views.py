@@ -14,6 +14,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.catalog.models import Event, Team
+from apps.catalog.person_forms import PersonCreateForm
 from apps.catalog.person_rules import can_set_avatar, can_view_person
 from apps.comments.models import Comment
 from apps.comments.services import comments_context
@@ -37,7 +38,6 @@ from apps.photos import cabinet, contributions, people, services, share, teams
 from apps.photos.completeness import missing_items
 from apps.photos.exif import taken_year
 from apps.photos.forms import (
-    PersonCreateForm,
     PhotoContributeForm,
     PhotoDetailsForm,
     PhotoFileForm,

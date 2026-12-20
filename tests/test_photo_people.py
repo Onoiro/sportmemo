@@ -12,8 +12,9 @@ import pytest
 from django.urls import reverse
 
 from apps.catalog.models import NameKind, NameVisibility, Person, PersonName
+from apps.catalog.person_forms import PersonCreateForm
 from apps.core.models import Status
-from apps.photos.forms import PersonCreateForm, PhotoPersonForm
+from apps.photos.forms import PhotoPersonForm
 from apps.photos.models import Photo, PhotoPerson, PhotoPersonRole, PhotoTeam
 from apps.photos.people import (
     MAX_PHOTO_PEOPLE,

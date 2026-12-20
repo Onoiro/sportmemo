@@ -183,7 +183,7 @@
   - `person_creation_limit_reached(user)` — обычный аккаунт (не доверенный
     и не модератор) не больше `DAILY_PEOPLE_LIMIT` за скользящие 24 часа.
 
-### 5. [ ] **Форма `/people/new/`**
+### 5. [x] **Форма `/people/new/`**
 
 - Перенести `PersonCreateForm` в `apps/catalog/person_forms.py` (форма
   человека живёт в каталоге) и научить `photo=None`:
