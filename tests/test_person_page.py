@@ -1057,6 +1057,44 @@ class TestPersonClaimOnPage:
         assert client.post(url, {"message": "Это я."}).status_code == 404
         assert not PersonClaim.objects.exists()
 
+    def test_draft_author_sees_claim_link(self, client, draft_person, user):
+        client.force_login(user)
+
+        html = client.get(draft_person.get_absolute_url()).content.decode()
+
+        assert reverse("catalog:person_claim", args=[draft_person.slug]) in html
+
+    def test_draft_confirmation_page_shows_draft_notice(
+        self, client, draft_person, user
+    ):
+        client.force_login(user)
+
+        response = client.get(reverse("catalog:person_claim", args=[draft_person.slug]))
+
+        html = response.content.decode()
+        assert response.status_code == 200
+        assert "Карточка ещё не опубликована" in html
+        assert 'name="message"' in html
+        assert "Отправить заявку" in html
+
+    def test_draft_post_creates_claim(self, client, draft_person, user):
+        client.force_login(user)
+        url = reverse("catalog:person_claim", args=[draft_person.slug])
+
+        response = client.post(
+            url,
+            {
+                "message": "Это я на этом фото.",
+                "next": draft_person.get_absolute_url(),
+            },
+            follow=True,
+        )
+
+        claim = PersonClaim.objects.get(user=user, person=draft_person)
+        assert claim.status == PersonClaimStatus.NEW
+        assert response.redirect_chain[-1][0] == draft_person.get_absolute_url()
+        assert "Заявка на рассмотрении" in response.content.decode()
+
     def test_anonymous_get_redirects_to_login_with_next(self, client, person):
         url = reverse("catalog:person_claim", args=[person.slug])
 

@@ -1256,6 +1256,16 @@ class TestClaimsTemplate:
         assert "Карточка уже принадлежит другому аккаунту." in html
         assert "<details" in html
 
+    def test_draft_card_shows_draft_note_and_approve_button(self, client, moderator):
+        PersonClaimFactory(person=PersonFactory(status=Status.DRAFT))
+        client.force_login(moderator)
+
+        html = client.get(CLAIMS_URL).content.decode()
+
+        assert "Черновик: подтверждение опубликует карточку." in html
+        assert 'value="approve"' in html
+        assert "Карточка удалена." not in html
+
     def test_navbar_has_claims_link(self, client, moderator):
         client.force_login(moderator)
 

@@ -19,6 +19,12 @@
         {% if card.last_name %}
             <p class="person-card__last-name">{% trans "Фамилия" %}: {{ card.last_name }}</p>
         {% endif %}
+        {% if card.draft_note %}
+            <p class="claim-card__draft">
+                <i class="bi bi-file-earmark" aria-hidden="true"></i>
+                {{ card.draft_note }}
+            </p>
+        {% endif %}
         <p class="person-card__author claim-card__applicant">
             {% trans "Заявитель" %}:
             {% if card.applicant_url %}

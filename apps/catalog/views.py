@@ -859,6 +859,7 @@ def person_claim(request, slug):
         "person": person,
         "form": form,
         "state": state,
+        "draft_notice": claims.claim_page_note(person),
         "hero_photo": hero_photo,
         "first_membership": first_membership,
         "next_url": person.get_absolute_url(),

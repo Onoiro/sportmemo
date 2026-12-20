@@ -14,6 +14,10 @@
         </p>
     </header>
 
+    {% if draft_notice %}
+        <p class="person-claim__notice">{{ draft_notice }}</p>
+    {% endif %}
+
     <div class="person-claim__card">
         {% if hero_photo %}
             <img class="person-claim__photo" src="{{ hero_photo.thumbnail.url }}"
