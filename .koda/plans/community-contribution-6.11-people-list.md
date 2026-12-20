@@ -114,7 +114,7 @@
 
 ## 4. Шаги
 
-### 1. [ ] **Ветка и документы-задачи**
+### 1. [x] **Ветка и документы-задачи**
 
 - `git switch -c feature/people-list` от `master` (0.59.2).
 - `.koda/plans/community-contribution.md`: строки **6.11** и **6.12**
