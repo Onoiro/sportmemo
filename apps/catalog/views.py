@@ -60,6 +60,7 @@ from apps.core.shortcuts import (
     with_people_flag,
 )
 from apps.moderation import claims
+from apps.moderation.forms import ClaimForm
 from apps.moderation.reports import resolve_author_reports
 from apps.moderation.services import initial_status_for
 from apps.photos.models import Photo
@@ -794,35 +795,79 @@ def person_contribute(request, slug):
     return redirect(url)
 
 
-def _person_claim_fallback(request, slug):
-    """Страница человека для возврата анонима: адрес без запроса в базу.
-
-    Имя маршрута с параметром не построить без `slug`, поэтому `post_action`
-    получает функцию, а не строку.
-    """
-    return reverse("catalog:person_detail", args=[slug])
-
-
-@post_action(_person_claim_fallback)
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
 def person_claim(request, slug):
-    """Подать заявку «Это я» на карточку человека.
+    """Страница подтверждения заявки «Это я».
 
-    Объект берётся через `get_visible_or_404`: постороннему черновик — 404,
-    а заявка на скрытую карточку обошла бы решение модератора. Повторный
-    POST не плодит заявки: правило подачи живёт в `claims.submit_claim()`.
+    GET показывает объяснение и форму, POST отправляет заявку. Отдельная
+    страница нужна, чтобы случайный клик не создавал заявку: человек
+    читает, что произойдёт, и сам рассказывает о себе. Право подать
+    проверяет `claim_state_for()` — вторая проверка в шаблоне разошлась бы
+    с POST. Объект берётся через `get_visible_or_404`: постороннему
+    черновик — 404, а заявка на скрытую карточку обошла бы решение
+    модератора.
     """
     person = get_visible_or_404(Person, request=request, slug=slug)
-    back = safe_next(request, person.get_absolute_url())
-    if claims.open_claim_for(request.user, person) is not None:
+    state = claims.claim_state_for(request.user, person)
+    if state.key == claims.STATE_PENDING:
         messages.info(request, _("Заявка уже на рассмотрении."))
-        return redirect(back)
-
-    claim = claims.submit_claim(request.user, person)
-    if claim is None:
+        return redirect(person.get_absolute_url())
+    if not state.can_submit:
         messages.error(request, _("Эту карточку сейчас нельзя заявить."))
+        return redirect(person.get_absolute_url())
+
+    if request.method == "POST":
+        form = ClaimForm(request.POST)
+        if form.is_valid():
+            claim = claims.submit_claim(
+                request.user, person, form.cleaned_data["message"]
+            )
+            if claim is None:
+                messages.error(request, _("Эту карточку сейчас нельзя заявить."))
+            else:
+                messages.success(
+                    request,
+                    _(
+                        "Заявка отправлена. Модератор проверит её и может "
+                        "написать вам на почту."
+                    ),
+                )
+            return redirect(safe_next(request, person.get_absolute_url()))
+        status = 400
     else:
-        messages.success(request, _("Заявка отправлена. Модератор проверит её."))
-    return redirect(back)
+        form = ClaimForm()
+        status = 200
+
+    person = Person.public.select_related("avatar").get(pk=person.pk)
+    hero_photo = None
+    if person.avatar_id and person.avatar.is_public:
+        hero_photo = person.avatar
+    first_membership = person.memberships.select_related("team").order_by("pk").first()
+    context = {
+        "person": person,
+        "form": form,
+        "state": state,
+        "hero_photo": hero_photo,
+        "first_membership": first_membership,
+        "next_url": person.get_absolute_url(),
+        "meta": page_meta(
+            request,
+            title=_("Заявка «Это я»"),
+            description="",
+            noindex=True,
+            nofollow=True,
+        ),
+        "breadcrumbs": [
+            {"url": reverse("core:home"), "label": _("Главная")},
+            {"url": person.get_absolute_url(), "label": person.public_name},
+            {
+                "label": _("Заявка «Это я»"),
+            },
+        ],
+    }
+    return render(request, "catalog/person_claim.html", context, status=status)
 
 
 @post_action("core:home")

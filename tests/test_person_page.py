@@ -867,14 +867,14 @@ class TestIsFullNamePublic:
 
 
 class TestPersonClaimOnPage:
-    """Кнопка «Это я», состояние заявки и метка владельца."""
+    """Кнопка «Это я», страница подтверждения и метка владельца."""
 
     def test_guest_sees_no_claim_button(self, client, person):
         html = client.get(person.get_absolute_url()).content.decode()
 
         assert reverse("catalog:person_claim", args=[person.slug]) not in html
 
-    def test_user_sees_claim_button_on_free_card(self, client, person, other_user):
+    def test_user_sees_claim_link_on_free_card(self, client, person, other_user):
         client.force_login(other_user)
 
         html = client.get(person.get_absolute_url()).content.decode()
@@ -882,19 +882,53 @@ class TestPersonClaimOnPage:
         assert reverse("catalog:person_claim", args=[person.slug]) in html
         assert "Заявку проверит модератор" in html
 
-    def test_post_creates_claim_and_redirects_back(self, client, person, other_user):
+    def test_confirmation_page_shows_explanation_and_form(
+        self, client, person, other_user
+    ):
         client.force_login(other_user)
 
+        response = client.get(reverse("catalog:person_claim", args=[person.slug]))
+
+        html = response.content.decode()
+        assert response.status_code == 200
+        assert "Модератор проверит её" in html
+        assert person.public_name in html
+        assert 'name="message"' in html
+        assert "Отправить заявку" in html
+
+    def test_post_creates_claim_with_message_and_redirects_back(
+        self, client, person, other_user
+    ):
+        client.force_login(other_user)
+        url = reverse("catalog:person_claim", args=[person.slug])
+
         response = client.post(
-            reverse("catalog:person_claim", args=[person.slug]),
-            {"next": person.get_absolute_url()},
+            url,
+            {
+                "message": "Играл в команде в 1990-е.",
+                "next": person.get_absolute_url(),
+            },
             follow=True,
         )
 
         claim = PersonClaim.objects.get(user=other_user, person=person)
         assert claim.status == PersonClaimStatus.NEW
+        assert claim.message == "Играл в команде в 1990-е."
         assert response.redirect_chain[-1][0] == person.get_absolute_url()
         assert "Заявка на рассмотрении" in response.content.decode()
+
+    def test_pending_claim_redirects_from_confirmation_page(
+        self, client, person, other_user
+    ):
+        PersonClaimFactory(user=other_user, person=person)
+        client.force_login(other_user)
+
+        response = client.get(
+            reverse("catalog:person_claim", args=[person.slug]), follow=True
+        )
+
+        assert response.redirect_chain[-1][0] == person.get_absolute_url()
+        assert "Заявка уже на рассмотрении." in response.content.decode()
 
     def test_repeated_post_does_not_create_second_claim(
         self, client, person, other_user
@@ -902,11 +936,41 @@ class TestPersonClaimOnPage:
         client.force_login(other_user)
         url = reverse("catalog:person_claim", args=[person.slug])
 
-        client.post(url)
-        response = client.post(url, follow=True)
+        client.post(url, {"message": "Первый раз."})
+        response = client.post(url, {"message": "Второй раз."}, follow=True)
 
         assert PersonClaim.objects.filter(user=other_user, person=person).count() == 1
         assert "Заявка уже на рассмотрении" in response.content.decode()
+
+    def test_post_without_message_is_400(self, client, person, other_user):
+        client.force_login(other_user)
+
+        response = client.post(
+            reverse("catalog:person_claim", args=[person.slug]),
+            {"message": "   "},
+        )
+
+        assert response.status_code == 400
+        assert not PersonClaim.objects.exists()
+
+    def test_occupied_card_redirects_without_creating_claim(
+        self, client, person, user, other_user
+    ):
+        person.is_claimed = True
+        person.save(update_fields=["is_claimed", "updated_at"])
+        user.person = person
+        user.save(update_fields=["person"])
+        client.force_login(other_user)
+
+        response = client.post(
+            reverse("catalog:person_claim", args=[person.slug]),
+            {"message": "Это я."},
+            follow=True,
+        )
+
+        assert response.redirect_chain[-1][0] == person.get_absolute_url()
+        assert "Эту карточку сейчас нельзя заявить." in response.content.decode()
+        assert not PersonClaim.objects.exists()
 
     def test_pending_claim_shows_status_without_button(
         self, client, person, other_user
@@ -919,7 +983,9 @@ class TestPersonClaimOnPage:
         assert "Заявка на рассмотрении" in html
         assert reverse("catalog:person_claim", args=[person.slug]) not in html
 
-    def test_rejected_claim_shows_reason_and_button(self, client, person, other_user):
+    def test_rejected_claim_shows_reason_and_allows_new_claim(
+        self, client, person, other_user
+    ):
         PersonClaimFactory(
             user=other_user,
             person=person,
@@ -928,11 +994,22 @@ class TestPersonClaimOnPage:
         )
         client.force_login(other_user)
 
-        html = client.get(person.get_absolute_url()).content.decode()
+        page = client.get(person.get_absolute_url()).content.decode()
+        assert "Заявка отклонена" in page
+        assert "Это не вы" in page
+        assert reverse("catalog:person_claim", args=[person.slug]) in page
 
-        assert "Заявка отклонена" in html
-        assert "Это не вы" in html
-        assert reverse("catalog:person_claim", args=[person.slug]) in html
+        url = reverse("catalog:person_claim", args=[person.slug])
+        html = client.get(url).content.decode()
+        assert "Прошлая заявка отклонена: Это не вы" in html
+
+        response = client.post(
+            url, {"message": "Это я, теперь с подробностями."}, follow=True
+        )
+        assert response.redirect_chain[-1][0] == person.get_absolute_url()
+        assert PersonClaim.objects.filter(
+            user=other_user, person=person, status=PersonClaimStatus.NEW
+        ).exists()
 
     def test_owner_card_hides_button_and_shows_public_label(
         self, client, person, user, other_user
@@ -971,35 +1048,36 @@ class TestPersonClaimOnPage:
 
         assert reverse("catalog:person_claim", args=[person.slug]) not in html
 
-    def test_post_to_draft_is_404_for_stranger(self, client, draft_person, other_user):
+    def test_draft_is_404_for_stranger(self, client, draft_person, other_user):
         client.force_login(other_user)
+        url = reverse("catalog:person_claim", args=[draft_person.slug])
 
-        response = client.post(
-            reverse("catalog:person_claim", args=[draft_person.slug])
-        )
-
-        assert response.status_code == 404
+        assert client.get(url).status_code == 404
+        assert client.post(url, {"message": "Это я."}).status_code == 404
         assert not PersonClaim.objects.exists()
+
+    def test_anonymous_get_redirects_to_login_with_next(self, client, person):
+        url = reverse("catalog:person_claim", args=[person.slug])
+
+        response = client.get(url)
+
+        assert response.status_code == 302
+        assert response.url.startswith(reverse("account_login"))
+        query = parse_qs(urlsplit(response.url).query)
+        assert query["next"] == [url]
 
     def test_anonymous_post_redirects_to_login_with_next(self, client, person):
         response = client.post(reverse("catalog:person_claim", args=[person.slug]))
 
         assert response.status_code == 302
         assert response.url.startswith(reverse("account_login"))
-        query = parse_qs(urlsplit(response.url).query)
-        assert query["next"] == [person.get_absolute_url()]
 
     def test_next_rejects_foreign_host(self, client, person, other_user):
         client.force_login(other_user)
 
         response = client.post(
             reverse("catalog:person_claim", args=[person.slug]),
-            {"next": "https://evil.example/"},
+            {"message": "Это я.", "next": "https://evil.example/"},
         )
 
         assert response.url == person.get_absolute_url()
-
-    def test_get_is_405(self, client, person):
-        response = client.get(reverse("catalog:person_claim", args=[person.slug]))
-
-        assert response.status_code == 405

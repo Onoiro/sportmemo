@@ -1408,6 +1408,51 @@ body.photo-lightbox-open {
     margin: 0 0 0.25rem;
 }
 
+.person-claim__card {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    margin: 0 0 1rem;
+}
+
+.person-claim__photo {
+    width: 120px;
+    height: 120px;
+    object-fit: cover;
+    border-radius: 0.5rem;
+}
+
+.person-claim__name {
+    margin: 0 0 0.25rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
+.person-claim__years,
+.person-claim__team {
+    margin: 0 0 0.25rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.9375rem;
+}
+
+.person-claim__notice {
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border-left: 3px solid var(--bs-warning);
+    background: var(--bs-tertiary-bg);
+    border-radius: 0.25rem;
+}
+
+.person-claim__notice--reason {
+    border-left-color: var(--bs-danger);
+}
+
+.person-claim__actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
 .name-variants {
     list-style: none;
     margin: 0;

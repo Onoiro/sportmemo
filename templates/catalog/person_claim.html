@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+    {% include "partials/breadcrumbs.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <header class="page-header">
+        <h1 class="page-header__title">{% trans "Заявка «Это я»" %}</h1>
+        <p class="page-header__lead">
+            {% trans "Если карточка ниже - это вы, подтвердите заявку. Модератор проверит её и свяжет карточку с вашим аккаунтом. После подтверждения вы сможете править карточку сами." %}
+        </p>
+    </header>
+
+    <div class="person-claim__card">
+        {% if hero_photo %}
+            <img class="person-claim__photo" src="{{ hero_photo.thumbnail.url }}"
+                 alt="{% trans "Главное фото" %}"
+                 width="120" height="120" decoding="async">
+        {% endif %}
+        <div class="person-claim__body">
+            <p class="person-claim__name">{{ person.public_name }}</p>
+            {% if person.birth_year and person.death_year %}
+                <p class="person-claim__years">
+                    {{ person.birth_year }} — {{ person.death_year }}
+                </p>
+            {% elif person.birth_year %}
+                <p class="person-claim__years">
+                    {% blocktranslate with year=person.birth_year %}род. {{ year }}{% endblocktranslate %}
+                </p>
+            {% elif person.death_year %}
+                <p class="person-claim__years">
+                    {% blocktranslate with year=person.death_year %}ум. {{ year }}{% endblocktranslate %}
+                </p>
+            {% endif %}
+            {% if first_membership %}
+                <p class="person-claim__team">{{ first_membership.team.full_name }}</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <p class="person-claim__notice">
+        {% trans "Если вы не уверены, что это ваша карточка, не отправляйте заявку." %}
+    </p>
+
+    {% if state.reason %}
+        <p class="person-claim__notice person-claim__notice--reason">
+            {% blocktranslate with reason=state.reason %}Прошлая заявка отклонена: {{ reason }}{% endblocktranslate %}
+        </p>
+    {% endif %}
+
+    <form class="person-claim__form" method="post"
+          action="{% url 'catalog:person_claim' person.slug %}" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next_url }}">
+
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="mb-3">
+            <label class="form-label" for="{{ form.message.id_for_label }}">{{ form.message.label }}</label>
+            {{ form.message }}
+            <div class="form-text">{{ form.message.help_text }}</div>
+            {{ form.message.errors }}
+        </div>
+
+        <div class="person-claim__actions">
+            <button class="btn btn-primary" type="submit">
+                {% trans "Отправить заявку" %}
+            </button>
+            <a class="btn btn-outline-secondary" href="{{ next_url }}">
+                {% trans "Отмена" %}
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}
