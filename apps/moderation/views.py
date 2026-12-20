@@ -21,6 +21,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.comments.targets import resolve_target, target_key
 from apps.core.auth import post_action, safe_next
+from apps.core.models import Status
 from apps.core.seo import page_meta
 from apps.moderation import claims, people, queue, reports, services, users
 from apps.moderation.emails import notify_moderators_new_report
@@ -602,8 +603,16 @@ def claim_decide(request, pk):
             if blocker:
                 messages.error(request, blocker)
                 return redirect(next_url)
+            # Признак запоминается до вызова сервиса: после публикации
+            # карточка уже не черновик, а сообщение должно сказать правду.
+            was_draft = claim.person.status == Status.DRAFT
             decided = services.approve_claim(claim, request.user)
-            success = _("Заявка подтверждена: карточка связана с аккаунтом.")
+            if was_draft:
+                success = _(
+                    "Заявка подтверждена: карточка опубликована и связана с аккаунтом."
+                )
+            else:
+                success = _("Заявка подтверждена: карточка связана с аккаунтом.")
         elif action == "reject":
             form = QueueRejectForm(request.POST)
             if not form.is_valid():

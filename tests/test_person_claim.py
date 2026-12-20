@@ -600,6 +600,14 @@ def _claim_actions(claim):
     )
 
 
+def _person_actions(person):
+    """Записи журнала по карточке человека: их пишет только сервис решений."""
+    return ModerationAction.objects.filter(
+        content_type=ContentType.objects.get_for_model(type(person)),
+        object_id=person.pk,
+    )
+
+
 class TestApproveClaim:
     def test_approve_links_user_and_marks_person(
         self, moderator, django_capture_on_commit_callbacks
@@ -743,6 +751,91 @@ class TestApproveClaim:
         assert person_actions.count() == 1
         assert person_actions.first().action == ModerationActionType.PUBLISH
         assert person_actions.first().moderator == moderator
+
+    def test_published_person_is_not_published_again(
+        self, moderator, django_capture_on_commit_callbacks
+    ):
+        claim = PersonClaimFactory()
+        person = claim.person
+
+        with django_capture_on_commit_callbacks(execute=True):
+            assert services.approve_claim(claim, moderator)
+
+        assert person.status == Status.PUBLISHED
+        assert not _person_actions(person).exists()
+        assert _claim_actions(claim).count() == 1
+        assert _claim_actions(claim).first().action == (
+            ModerationActionType.CLAIM_APPROVED
+        )
+
+    @pytest.mark.parametrize(
+        "status",
+        [Status.HIDDEN, Status.REJECTED],
+    )
+    def test_hidden_or_rejected_person_is_blocked(
+        self, moderator, status, django_capture_on_commit_callbacks
+    ):
+        person = PersonFactory(status=status)
+        claim = PersonClaimFactory(person=person)
+        applicant = claim.user
+
+        with django_capture_on_commit_callbacks(execute=True):
+            assert not services.approve_claim(claim, moderator)
+
+        claim.refresh_from_db()
+        applicant.refresh_from_db()
+        person.refresh_from_db()
+        assert claim.status == PersonClaimStatus.NEW
+        assert applicant.person_id is None
+        assert not person.is_claimed
+        assert person.status == status
+        assert not _claim_actions(claim).exists()
+        assert not _person_actions(person).exists()
+        assert mail.outbox == []
+
+    def test_deleted_person_is_blocked(
+        self, moderator, django_capture_on_commit_callbacks
+    ):
+        person = PersonFactory(status=Status.PUBLISHED)
+        person.deleted_at = timezone.now()
+        person.save(update_fields=["deleted_at"])
+        claim = PersonClaimFactory(person=person)
+        applicant = claim.user
+
+        with django_capture_on_commit_callbacks(execute=True):
+            assert not services.approve_claim(claim, moderator)
+
+        claim.refresh_from_db()
+        applicant.refresh_from_db()
+        person.refresh_from_db()
+        assert claim.status == PersonClaimStatus.NEW
+        assert applicant.person_id is None
+        assert not person.is_claimed
+        assert not _claim_actions(claim).exists()
+        assert not _person_actions(person).exists()
+        assert mail.outbox == []
+
+    def test_publish_failure_returns_false(
+        self, moderator, monkeypatch, django_capture_on_commit_callbacks
+    ):
+        person = PersonFactory(status=Status.DRAFT)
+        claim = PersonClaimFactory(person=person)
+        applicant = claim.user
+        monkeypatch.setattr(services, "publish_object", lambda *a, **k: False)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            assert not services.approve_claim(claim, moderator)
+
+        claim.refresh_from_db()
+        applicant.refresh_from_db()
+        person.refresh_from_db()
+        assert claim.status == PersonClaimStatus.NEW
+        assert applicant.person_id is None
+        assert not person.is_claimed
+        assert person.status == Status.DRAFT
+        assert not _claim_actions(claim).exists()
+        assert not _person_actions(person).exists()
+        assert mail.outbox == []
 
     def test_blocked_claim_writes_no_journal_and_sends_no_email(
         self, moderator, django_capture_on_commit_callbacks
@@ -1204,6 +1297,31 @@ class TestClaimDecideApprove:
         assert "Заявка подтверждена: карточка связана с аккаунтом." in (
             response.content.decode()
         )
+
+    def test_approve_draft_publishes_and_shows_message(
+        self, client, moderator, django_capture_on_commit_callbacks
+    ):
+        person = PersonFactory(status=Status.DRAFT)
+        claim = PersonClaimFactory(person=person)
+        applicant = claim.user
+        client.force_login(moderator)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            response = client.post(
+                decide_url(claim.pk), {"action": "approve"}, follow=True
+            )
+
+        claim.refresh_from_db()
+        applicant.refresh_from_db()
+        person.refresh_from_db()
+        assert response.status_code == 200
+        assert person.status == Status.PUBLISHED
+        assert applicant.person_id == person.pk
+        assert person.is_claimed
+        assert claim.status == PersonClaimStatus.APPROVED
+        html = response.content.decode()
+        assert "Заявка подтверждена: карточка опубликована и связана" in html
+        assert "с аккаунтом." in html
 
     def test_approve_returns_to_next(self, client, moderator):
         claim = PersonClaimFactory()
