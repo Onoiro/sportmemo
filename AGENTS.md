@@ -253,7 +253,7 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.58.0; development branch `feature/person-card-unified`; 2957
+- Version: 0.59.0; development branch `feature/person-card-unified`; 2983
   tests pass on 3.12 and 3.13 (`make test`); linter clean (`make lint`).
   The person card rework is closed (plan
   [`plans/person-card-unified.md`](.koda/plans/person-card-unified.md)):
@@ -271,7 +271,11 @@ constructor". Legal pages and SMTP are stage 5.
   the confirmation page `GET/POST /people/<slug>/claim/` behind a link button,
   applicant data and message on the queue card, the moderator account page
   `/moderation/users/<pk>/` and links to it in queues, on public pages
-  (moderator only) and in the admin. The
+  (moderator only) and in the admin; step 5 (0.59.0, plan
+  [`plans/person-card-unified-5-claim-draft.md`](.koda/plans/person-card-unified-5-claim-draft.md))
+  allowed the "This is me" claim on a draft card: approval publishes the draft through
+  `publish_object()` in the same transaction, the queue shows a draft note and the
+  confirmation page shows a notice. The
   `feature/person-card-polish` branch is merged into `master` (0.54.3) but
   is not deployed until the single form is ready. In 0.55.0 (step 1 of the
   person card rework) the person page has one "Career" block: confirmed
@@ -658,8 +662,8 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   roster. The page holds the "Edit" and "Add details" actions (6.10), the "What is missing"
   block, comments and both feedback links. A signed-in user without a link sees the
   "This is me" link to the confirmation page `/people/<slug>/claim/` (GET: explanation, a
-  short card and a "Tell about yourself" field; POST: send the claim) on a free published
-  card: a random click creates no claim, and the message is required and visible to a
+  short card and a "Tell about yourself" field; POST: send the claim) on a free card they
+  can see, including a draft: a random click creates no claim, and the message is required and visible to a
   moderator only. A moderator checks the claim, and after approval the owner edits their
   own card. While a claim is open the button is replaced by "Claim under review"; after a
   rejection the page shows the reason and the button again. A card with an owner
@@ -1885,18 +1889,23 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   exists for a moderator decision.
 - **Claim rules have one home: `apps/moderation/claims.py`.** `person_has_owner()` (the
   `is_claimed` flag or an existing `User.person` link) blocks a taken card; `is_claimable()`
-  checks a signed-in, not anonymized user without their own card, a published free card and no
-  open claim; `submit_claim()` returns the existing open claim on a race; `claim_state_for()`
-  gives the ready state for the page; `claim_blocker()` gives the reason why a claim cannot be
-  approved. The queue and the service ask these functions, not a template or a view.
+  checks a signed-in, not anonymized user without their own card, a free card in `draft` or
+  `published` status (not deleted) and no open claim; a hidden, rejected or merged card cannot
+  be claimed. `_card_claimable()` holds the card state check; `is_claimable()` does not check
+  whether the draft is visible — `get_visible_or_404()` in the view does. `submit_claim()`
+  returns the existing open claim on a race; `claim_state_for()` gives the ready state for the
+  page; `claim_blocker()` gives the reason why a claim cannot be approved (a draft is not
+  blocked; blockers are a deleted, hidden, rejected or taken card). The queue and the service ask these functions, not a template or a view.
 - **The card owner in code is `Person.owner_user`** (a property): a safe reverse `OneToOne`,
   `None` for an inactive or anonymized user. `is_person_owner()` from `person_rules.py` stays
   the right check and does not duplicate this property.
 - **A claim decision is `approve_claim()` / `reject_claim()` in the service.** Approval sets
   `user.person`, `person.is_claimed = True`, status, moderator and date; rejection requires a
-  reason (`ValueError` on a blank one). `ModerationAction` is logged on the claim
-  (`claim_approved` / `claim_rejected`), not on the person: it is a decision on the claim, and
-  `Person` changes are in its history. `PersonClaim` in the admin is read-only.
+  reason (`ValueError` on a blank one). A draft is published through `publish_object()` in the
+  same transaction, before the link is set; a publish failure returns `False` and links
+  nothing. Publishing writes a separate `PUBLISH` entry on the person, and `approve_claim()`
+  writes `CLAIM_APPROVED` on the claim: the log stays true. `name_visibility` does not change
+  on approval (protection of minors, invariant 8). `PersonClaim` in the admin is read-only.
 - **A moderator's own claim is excluded from the list and gives 404 in the action** before the
   status check — like people and reports. The queue is shared by all moderators: `Person` has
   no sport. Approval re-checks `claim_blocker()` in the service: the applicant could get
@@ -1928,8 +1937,10 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   `claims.py`): `EmailAddress` by `user_id`, photo and comment counters via
   `values(...).annotate(Count(...))` — one query per metric per page, not per card. The template
   prints ready fields (`applicant`, `applicant_email`, `applicant_email_url`, `applicant_url`,
-  `applicant_joined`, `applicant_email_status`, `applicant_activity`, `message_text`) and
-  compares nothing with statuses.
+  `applicant_joined`, `applicant_email_status`, `applicant_activity`, `message_text`,
+  `draft_note`) and compares nothing with statuses. `draft_note` is the ready note
+  "Draft: approval will publish the card." for a draft and an empty string otherwise. On the
+  confirmation page the applicant sees the ready `claim_page_note()` text for a draft.
 - **The moderator account page `/moderation/users/<pk>/` lives in `apps/moderation/users.py`.**
   It is closed by role, not by scope (a user has no sport): a non-moderator gets 403, a missing
   number gets 404, the page is `noindex, nofollow` and `never_cache`, and only reads. Photos,

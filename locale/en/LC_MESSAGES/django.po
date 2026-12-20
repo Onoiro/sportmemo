@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 14:36+0300\n"
+"POT-Creation-Date: 2026-12-20 19:38+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -223,7 +223,7 @@ msgstr "users"
 msgid "Удалённый пользователь"
 msgstr "Deleted user"
 
-#: apps/accounts/services.py:111 apps/moderation/claims.py:373
+#: apps/accounts/services.py:111 apps/moderation/claims.py:410
 #: apps/moderation/users.py:92 apps/moderation/users.py:129
 msgid "Аккаунт удалён"
 msgstr "Account deleted"
@@ -236,14 +236,14 @@ msgstr "Profile updated"
 #: apps/catalog/views.py:264 apps/catalog/views.py:289
 #: apps/catalog/views.py:370 apps/catalog/views.py:414
 #: apps/catalog/views.py:526 apps/catalog/views.py:655
-#: apps/catalog/views.py:873 apps/catalog/views.py:975
-#: apps/catalog/views.py:1020 apps/catalog/views.py:1051
-#: apps/catalog/views.py:1114 apps/catalog/views.py:1157
-#: apps/catalog/views.py:1184 apps/core/views.py:136 apps/core/views.py:164
+#: apps/catalog/views.py:874 apps/catalog/views.py:976
+#: apps/catalog/views.py:1021 apps/catalog/views.py:1052
+#: apps/catalog/views.py:1115 apps/catalog/views.py:1158
+#: apps/catalog/views.py:1185 apps/core/views.py:136 apps/core/views.py:164
 #: apps/core/views.py:187 apps/core/views.py:260 apps/core/views.py:306
-#: apps/moderation/views.py:193 apps/moderation/views.py:240
-#: apps/moderation/views.py:397 apps/moderation/views.py:535
-#: apps/moderation/views.py:660 apps/moderation/views.py:709
+#: apps/moderation/views.py:194 apps/moderation/views.py:241
+#: apps/moderation/views.py:398 apps/moderation/views.py:536
+#: apps/moderation/views.py:669 apps/moderation/views.py:718
 #: apps/photos/views.py:431 apps/photos/views.py:554 apps/photos/views.py:617
 #: apps/photos/views.py:938 apps/photos/views.py:948 apps/photos/views.py:1010
 #: apps/photos/views.py:1110 apps/photos/views.py:1235 apps/search/views.py:40
@@ -938,7 +938,7 @@ msgstr "The person already has the maximum number of teams (%(limit)s)."
 
 #: apps/catalog/person_rules.py:33 apps/catalog/views.py:257
 #: apps/catalog/views.py:265 apps/catalog/views.py:371
-#: apps/catalog/views.py:976 apps/catalog/views.py:1021
+#: apps/catalog/views.py:977 apps/catalog/views.py:1022
 #: apps/photos/models.py:431 apps/search/services.py:108
 #: templates/catalog/team_list.html:11 templates/core/home.html:148
 #: templates/partials/footer.html:12 templates/partials/navbar.html:15
@@ -979,8 +979,8 @@ msgid "Команды архива SportMemo: города, годы основ�
 msgstr "Teams in the SportMemo archive: cities, founding years and photos."
 
 #: apps/catalog/views.py:284 apps/catalog/views.py:290
-#: apps/catalog/views.py:415 apps/catalog/views.py:1115
-#: apps/catalog/views.py:1158 apps/search/services.py:114
+#: apps/catalog/views.py:415 apps/catalog/views.py:1116
+#: apps/catalog/views.py:1159 apps/search/services.py:114
 #: templates/catalog/event_list.html:11 templates/partials/footer.html:13
 #: templates/partials/navbar.html:18
 msgid "События"
@@ -1018,13 +1018,13 @@ msgstr "Edit details"
 msgid "Дополнение сведений"
 msgstr "Add details"
 
-#: apps/catalog/views.py:657 apps/catalog/views.py:1023
-#: apps/catalog/views.py:1160
+#: apps/catalog/views.py:657 apps/catalog/views.py:1024
+#: apps/catalog/views.py:1161
 msgid "Редактирование"
 msgstr "Edit"
 
-#: apps/catalog/views.py:742 apps/catalog/views.py:1001
-#: apps/catalog/views.py:1138 apps/photos/views.py:467
+#: apps/catalog/views.py:742 apps/catalog/views.py:1002
+#: apps/catalog/views.py:1139 apps/photos/views.py:467
 msgid "Изменения сохранены."
 msgstr "Changes saved."
 
@@ -1048,49 +1048,49 @@ msgstr "This card cannot be claimed now."
 msgid "Заявка отправлена. Модератор проверит её и может написать вам на почту."
 msgstr "The claim is sent. A moderator will check it and may email you."
 
-#: apps/catalog/views.py:867 apps/catalog/views.py:876
+#: apps/catalog/views.py:868 apps/catalog/views.py:877
 #: templates/catalog/person_claim.html:11
 msgid "Заявка «Это я»"
 msgstr "“This is me” claim"
 
-#: apps/catalog/views.py:902
+#: apps/catalog/views.py:903
 msgid "Фотография не найдена."
 msgstr "Photo not found."
 
-#: apps/catalog/views.py:906
+#: apps/catalog/views.py:907
 msgid "Человек не отмечен на этой фотографии."
 msgstr "The person is not marked on this photo."
 
-#: apps/catalog/views.py:910
+#: apps/catalog/views.py:911
 msgid "Это фото уже главное."
 msgstr "This photo is already the main one."
 
-#: apps/catalog/views.py:915
+#: apps/catalog/views.py:916
 msgid "Фото стало главным."
 msgstr "The photo is now the main one."
 
-#: apps/catalog/views.py:946
+#: apps/catalog/views.py:947
 msgid "Команда создана и опубликована."
 msgstr "The team is created and published."
 
-#: apps/catalog/views.py:950
+#: apps/catalog/views.py:951
 msgid "Команда создана и отправлена на проверку модератору."
 msgstr "The team is created and sent to a moderator for review."
 
-#: apps/catalog/views.py:965 apps/catalog/views.py:970
-#: apps/catalog/views.py:977
+#: apps/catalog/views.py:966 apps/catalog/views.py:971
+#: apps/catalog/views.py:978
 msgid "Новая команда"
 msgstr "New team"
 
-#: apps/catalog/views.py:966 apps/catalog/views.py:1105
+#: apps/catalog/views.py:967 apps/catalog/views.py:1106
 msgid "Создать"
 msgstr "Create"
 
-#: apps/catalog/views.py:1010 apps/catalog/views.py:1015
+#: apps/catalog/views.py:1011 apps/catalog/views.py:1016
 msgid "Редактирование команды"
 msgstr "Edit team"
 
-#: apps/catalog/views.py:1011 apps/catalog/views.py:1148
+#: apps/catalog/views.py:1012 apps/catalog/views.py:1149
 #: templates/accounts/profile.html:99 templates/catalog/person_edit.html:129
 #: templates/photos/contribute.html:47
 #: templates/photos/partials/people.html:106
@@ -1098,30 +1098,30 @@ msgstr "Edit team"
 msgid "Сохранить"
 msgstr "Save"
 
-#: apps/catalog/views.py:1046 apps/catalog/views.py:1052
+#: apps/catalog/views.py:1047 apps/catalog/views.py:1053
 #: templates/accounts/profile.html:56 templates/accounts/profile.html:62
 #: templates/catalog/my_teams.html:11 templates/partials/navbar.html:164
 msgid "Мои команды"
 msgstr "My teams"
 
-#: apps/catalog/views.py:1085
+#: apps/catalog/views.py:1086
 msgid "Событие создано и опубликовано."
 msgstr "The event is created and published."
 
-#: apps/catalog/views.py:1089
+#: apps/catalog/views.py:1090
 msgid "Событие создано и отправлено на проверку модератору."
 msgstr "The event is created and sent to a moderator for review."
 
-#: apps/catalog/views.py:1104 apps/catalog/views.py:1109
-#: apps/catalog/views.py:1116
+#: apps/catalog/views.py:1105 apps/catalog/views.py:1110
+#: apps/catalog/views.py:1117
 msgid "Новое событие"
 msgstr "New event"
 
-#: apps/catalog/views.py:1147 apps/catalog/views.py:1152
+#: apps/catalog/views.py:1148 apps/catalog/views.py:1153
 msgid "Редактирование события"
 msgstr "Edit event"
 
-#: apps/catalog/views.py:1179 apps/catalog/views.py:1185
+#: apps/catalog/views.py:1180 apps/catalog/views.py:1186
 #: templates/accounts/profile.html:67 templates/accounts/profile.html:73
 #: templates/catalog/my_events.html:11 templates/partials/navbar.html:167
 msgid "Мои события"
@@ -1589,54 +1589,74 @@ msgid_plural "%(count)d жалоб пропущено: нет области м�
 msgstr[0] "%(count)d report skipped: not in your moderation scope."
 msgstr[1] "%(count)d reports skipped: not in your moderation scope."
 
-#: apps/moderation/claims.py:135
+#: apps/moderation/claims.py:150
 msgid "Заявитель не найден."
 msgstr "Applicant not found."
 
-#: apps/moderation/claims.py:137
+#: apps/moderation/claims.py:152
 msgid "Аккаунт заявителя недоступен."
 msgstr "The applicant account is not available."
 
-#: apps/moderation/claims.py:139
+#: apps/moderation/claims.py:154
 msgid "У заявителя уже есть карточка."
 msgstr "The applicant already has a card."
 
-#: apps/moderation/claims.py:143
-msgid "Карточка не опубликована."
-msgstr "The card is not published."
+#: apps/moderation/claims.py:158
+msgid "Карточка удалена."
+msgstr "The card is deleted."
 
-#: apps/moderation/claims.py:145
+#: apps/moderation/claims.py:160
+msgid "Карточка скрыта модератором."
+msgstr "The card is hidden by a moderator."
+
+#: apps/moderation/claims.py:162
+msgid "Карточка отклонена."
+msgstr "The card is rejected."
+
+#: apps/moderation/claims.py:164
 msgid "Карточка уже принадлежит другому аккаунту."
 msgstr "The card already belongs to another account."
 
-#: apps/moderation/claims.py:188
+#: apps/moderation/claims.py:208
 msgid "Заявка на рассмотрении"
 msgstr "Claim under review"
 
-#: apps/moderation/claims.py:197
+#: apps/moderation/claims.py:217
 msgid "Заявка отклонена"
 msgstr "Claim rejected"
 
-#: apps/moderation/claims.py:218
+#: apps/moderation/claims.py:238
 msgid "Это я — подтверждено модератором"
 msgstr "This is me — confirmed by a moderator"
 
-#: apps/moderation/claims.py:219
+#: apps/moderation/claims.py:239
 msgid "Карточку ведёт сам человек"
 msgstr "The person runs this card"
 
-#: apps/moderation/claims.py:274 apps/moderation/models.py:182
+#: apps/moderation/claims.py:294 apps/moderation/models.py:182
 msgid "заявитель неизвестен"
 msgstr "applicant unknown"
 
-#: apps/moderation/claims.py:376
+#: apps/moderation/claims.py:338
+msgid ""
+"Карточка ещё не опубликована: модератор опубликует её вместе с "
+"подтверждением заявки."
+msgstr ""
+"The card is not published yet: a moderator will publish it together with "
+"the claim approval."
+
+#: apps/moderation/claims.py:413
 #, python-format
 msgid "Фото: %(photos)d · Комментариев: %(comments)d"
 msgstr "Photos: %(photos)d · Comments: %(comments)d"
 
-#: apps/moderation/claims.py:396
+#: apps/moderation/claims.py:433
 msgid "Заявитель не оставил пояснения."
 msgstr "The applicant did not leave a message."
+
+#: apps/moderation/claims.py:435
+msgid "Черновик: подтверждение опубликует карточку."
+msgstr "Draft: approval will publish the card."
 
 #: apps/moderation/digest.py:144
 #, python-format
@@ -1670,8 +1690,8 @@ msgstr "“This is me” claim"
 msgid "заявитель"
 msgstr "reporter"
 
-#: apps/moderation/digest.py:285 apps/moderation/views.py:530
-#: apps/moderation/views.py:536 apps/moderation/views.py:661
+#: apps/moderation/digest.py:285 apps/moderation/views.py:531
+#: apps/moderation/views.py:537 apps/moderation/views.py:670
 #: templates/moderation/claims.html:11
 #: templates/moderation/email/digest_notification.txt:12
 #: templates/moderation/user_detail.html:56 templates/partials/navbar.html:153
@@ -1744,8 +1764,9 @@ msgstr "Only a moderator will see this. A few words help to check the claim."
 
 #: apps/moderation/forms.py:102
 msgid "Напишите пару слов о себе: модератору нужно понять, что карточка ваша."
-msgstr "Write a few words about yourself: a moderator needs to see that the "
-"card is yours."
+msgstr ""
+"Write a few words about yourself: a moderator needs to see that the card is "
+"yours."
 
 #: apps/moderation/forms.py:126
 #: templates/moderation/email/claim_decision.txt:10
@@ -2036,27 +2057,27 @@ msgstr "Deleted"
 msgid "Без подписи"
 msgstr "No caption"
 
-#: apps/moderation/views.py:110 templates/partials/report_link.html:19
+#: apps/moderation/views.py:111 templates/partials/report_link.html:19
 msgid "Уточнить сведения"
 msgstr "Correct the details"
 
-#: apps/moderation/views.py:110 templates/partials/report_link.html:23
+#: apps/moderation/views.py:111 templates/partials/report_link.html:23
 msgid "Сообщить о нарушении"
 msgstr "Report a violation"
 
-#: apps/moderation/views.py:118 apps/moderation/views.py:151
+#: apps/moderation/views.py:119 apps/moderation/views.py:152
 msgid "Спасибо! Модератор проверит."
 msgstr "Thank you! A moderator will check it."
 
-#: apps/moderation/views.py:123
+#: apps/moderation/views.py:124
 msgid "Жалоба на этот объект уже отправлена."
 msgstr "A report about this object has already been sent."
 
-#: apps/moderation/views.py:148
+#: apps/moderation/views.py:149
 msgid "Спасибо! Уточнение отправлено автору."
 msgstr "Thank you! The correction was sent to the author."
 
-#: apps/moderation/views.py:159
+#: apps/moderation/views.py:160
 #, python-format
 msgid ""
 "Если жалоба о приватности или правах, ответить вам мы сможем только по "
@@ -2065,90 +2086,94 @@ msgstr ""
 "If the report is about privacy or rights, we can answer you only at "
 "%(email)s."
 
-#: apps/moderation/views.py:235 apps/moderation/views.py:241
+#: apps/moderation/views.py:236 apps/moderation/views.py:242
 #: templates/moderation/queue.html:11
 msgid "Очередь черновиков"
 msgstr "Draft queue"
 
-#: apps/moderation/views.py:316 apps/moderation/views.py:357
-#: apps/moderation/views.py:462 apps/moderation/views.py:496
-#: apps/moderation/views.py:593 apps/moderation/views.py:622
-#: apps/moderation/views.py:786 apps/moderation/views.py:806
+#: apps/moderation/views.py:317 apps/moderation/views.py:358
+#: apps/moderation/views.py:463 apps/moderation/views.py:497
+#: apps/moderation/views.py:594 apps/moderation/views.py:631
+#: apps/moderation/views.py:795 apps/moderation/views.py:815
 msgid "Уже обработано"
 msgstr "Already handled"
 
-#: apps/moderation/views.py:322
+#: apps/moderation/views.py:323
 #, python-format
 msgid "%(kind)s: опубликовано."
 msgstr "%(kind)s: published."
 
-#: apps/moderation/views.py:331
+#: apps/moderation/views.py:332
 #, python-format
 msgid "Людей опубликовано: %(count)s."
 msgstr "People published: %(count)s."
 
-#: apps/moderation/views.py:337
+#: apps/moderation/views.py:338
 #, python-format
 msgid "Своих людей публикует другой модератор: %(count)s."
 msgstr "Another moderator publishes your own people: %(count)s."
 
-#: apps/moderation/views.py:348
+#: apps/moderation/views.py:349
 #, python-format
 msgid "%(kind)s: отклонено, автор увидит причину."
 msgstr "%(kind)s: rejected, the author will see the reason."
 
-#: apps/moderation/views.py:352 apps/moderation/views.py:491
-#: apps/moderation/views.py:617 apps/moderation/views.py:808
+#: apps/moderation/views.py:353 apps/moderation/views.py:492
+#: apps/moderation/views.py:626 apps/moderation/views.py:817
 msgid "Неизвестное действие"
 msgstr "Unknown action"
 
-#: apps/moderation/views.py:392 apps/moderation/views.py:398
+#: apps/moderation/views.py:393 apps/moderation/views.py:399
 #: apps/search/services.py:120
 #: templates/moderation/email/digest_notification.txt:11
 #: templates/moderation/people.html:11 templates/partials/navbar.html:147
 msgid "Люди"
 msgstr "People"
 
-#: apps/moderation/views.py:471
+#: apps/moderation/views.py:472
 msgid "Неизвестная видимость имени"
 msgstr "Unknown name visibility"
 
-#: apps/moderation/views.py:480
+#: apps/moderation/views.py:481
 msgid "Человек опубликован."
 msgstr "The person is published."
 
-#: apps/moderation/views.py:489
+#: apps/moderation/views.py:490
 msgid "Человек отклонён, автор увидит причину."
 msgstr "The person is rejected, the author will see the reason."
 
-#: apps/moderation/views.py:606
+#: apps/moderation/views.py:612
+msgid "Заявка подтверждена: карточка опубликована и связана с аккаунтом."
+msgstr "The claim is approved: the card is published and linked to the account."
+
+#: apps/moderation/views.py:615
 msgid "Заявка подтверждена: карточка связана с аккаунтом."
 msgstr "The claim is approved: the card is linked to the account."
 
-#: apps/moderation/views.py:615
+#: apps/moderation/views.py:624
 msgid "Заявка отклонена, заявитель увидит причину."
 msgstr "The claim is rejected. The applicant will see the reason."
 
-#: apps/moderation/views.py:704 apps/moderation/views.py:710
+#: apps/moderation/views.py:713 apps/moderation/views.py:719
 #: templates/moderation/email/digest_notification.txt:13
 #: templates/moderation/report_list.html:11
 #: templates/moderation/user_detail.html:200 templates/partials/navbar.html:159
 msgid "Жалобы"
 msgstr "Reports"
 
-#: apps/moderation/views.py:792
+#: apps/moderation/views.py:801
 msgid "Жалоба взята в работу"
 msgstr "The report is taken in work"
 
-#: apps/moderation/views.py:793
+#: apps/moderation/views.py:802
 msgid "Жалоба уже в работе"
 msgstr "The report is already in work"
 
-#: apps/moderation/views.py:802
+#: apps/moderation/views.py:811
 msgid "Жалоба решена"
 msgstr "Report resolved"
 
-#: apps/moderation/views.py:805
+#: apps/moderation/views.py:814
 msgid "Жалоба отклонена"
 msgstr "Report rejected"
 
@@ -3048,7 +3073,7 @@ msgid "Подтвердите, что адрес %(email)s принадлежи�
 msgstr "Please confirm that the address %(email)s belongs to you."
 
 #: templates/account/email_confirm.html:22
-#: templates/moderation/partials/claim_card.html:73
+#: templates/moderation/partials/claim_card.html:79
 msgid "Подтвердить"
 msgstr "Confirm"
 
@@ -3168,7 +3193,7 @@ msgstr "Save password"
 #: templates/admin/core/merge_form.html:48
 #: templates/admin/moderation/reject_form.html:47
 #: templates/admin/moderation/report_decide.html:52
-#: templates/catalog/event_form.html:101 templates/catalog/person_claim.html:75
+#: templates/catalog/event_form.html:101 templates/catalog/person_claim.html:79
 #: templates/catalog/person_edit.html:131 templates/catalog/team_form.html:102
 #: templates/moderation/report_form.html:69
 #: templates/photos/person_form.html:120
@@ -3337,8 +3362,9 @@ msgstr "Your account is not linked to any person in the archive yet."
 msgid ""
 "Если ваша карточка уже есть в архиве, откройте её, нажмите «Это я» и "
 "расскажите о себе — модератор проверит заявку."
-msgstr "If your card is already in the archive, open it, click “This is me” "
-"and tell us about yourself — a moderator will check the claim."
+msgstr ""
+"If your card is already in the archive, open it, click “This is me” and tell "
+"us about yourself — a moderator will check the claim."
 
 #: templates/accounts/profile.html:58
 msgid "Команды, которые вы завели в архиве."
@@ -3521,7 +3547,7 @@ msgstr "Back to the photo"
 #: templates/catalog/my_teams.html:38
 #: templates/catalog/partials/person_actions.html:14
 #: templates/catalog/team_detail.html:40
-#: templates/moderation/partials/claim_card.html:54
+#: templates/moderation/partials/claim_card.html:60
 #: templates/moderation/partials/person_card.html:82
 #: templates/photos/photo_detail.html:97
 msgid "Редактировать"
@@ -3677,14 +3703,14 @@ msgid "Применить"
 msgstr "Apply"
 
 #: templates/catalog/partials/person_card.html:19
-#: templates/catalog/person_claim.html:31
+#: templates/catalog/person_claim.html:35
 #: templates/catalog/person_detail.html:37
 #, python-format
 msgid "род. %(year)s"
 msgstr "born %(year)s"
 
 #: templates/catalog/partials/person_card.html:21
-#: templates/catalog/person_claim.html:35
+#: templates/catalog/person_claim.html:39
 #: templates/catalog/person_detail.html:41
 #, python-format
 msgid "ум. %(year)s"
@@ -3697,8 +3723,9 @@ msgstr "This is me"
 #: templates/catalog/partials/person_claim.html:23
 msgid ""
 "Если на карточке вы - нажмите и расскажите о себе. Заявку проверит модератор."
-msgstr "If the card is you, click and tell us about yourself. A moderator "
-"will check the claim."
+msgstr ""
+"If the card is you, click and tell us about yourself. A moderator will check "
+"the claim."
 
 #: templates/catalog/partials/person_membership_row.html:44
 #: templates/photos/partials/details_fields.html:86
@@ -3758,26 +3785,26 @@ msgid ""
 "Если карточка ниже - это вы, подтвердите заявку. Модератор проверит её и "
 "свяжет карточку с вашим аккаунтом. После подтверждения вы сможете править "
 "карточку сами."
-msgstr "If the card below is you, confirm the claim. A moderator will check "
-"it and link the card to your account. After approval you can edit the "
-"card yourself."
+msgstr ""
+"If the card below is you, confirm the claim. A moderator will check it and "
+"link the card to your account. After approval you can edit the card yourself."
 
-#: templates/catalog/person_claim.html:20
+#: templates/catalog/person_claim.html:24
 #: templates/catalog/person_detail.html:19
 #: templates/photos/partials/people.html:39
 msgid "Главное фото"
 msgstr "Main photo"
 
-#: templates/catalog/person_claim.html:45
+#: templates/catalog/person_claim.html:49
 msgid "Если вы не уверены, что это ваша карточка, не отправляйте заявку."
 msgstr "If you are not sure the card is yours, do not send the claim."
 
-#: templates/catalog/person_claim.html:50
+#: templates/catalog/person_claim.html:54
 #, python-format
 msgid "Прошлая заявка отклонена: %(reason)s"
 msgstr "Previous claim was rejected: %(reason)s"
 
-#: templates/catalog/person_claim.html:72
+#: templates/catalog/person_claim.html:76
 msgid "Отправить заявку"
 msgstr "Send claim"
 
@@ -4333,11 +4360,11 @@ msgid ""
 "написать вам на почту. После подтверждения вы правите свою карточку сами: "
 "сведения, команды, варианты имени и биографию. Фамилию несовершеннолетнего "
 "по-прежнему открывает только модератор."
-msgstr "If your card is already in the archive, open it and click “This is "
-"me”. Tell us about yourself: city, team, years. A moderator will "
-"check the claim and may email you. After approval you edit your own "
-"card: details, teams, name variants and biography. Only a moderator "
-"can still open a minor's surname."
+msgstr ""
+"If your card is already in the archive, open it and click “This is me”. Tell "
+"us about yourself: city, team, years. A moderator will check the claim and "
+"may email you. After approval you edit your own card: details, teams, name "
+"variants and biography. Only a moderator can still open a minor's surname."
 
 #: templates/core/rules.html:49
 #, python-format
@@ -4535,8 +4562,9 @@ msgstr ""
 msgid ""
 "Проверьте сообщение заявителя, его аккаунт и карточку. Если сомневаетесь, "
 "напишите заявителю на почту."
-msgstr "Check the applicant's message, account and card. If you have doubts, "
-"email the applicant."
+msgstr ""
+"Check the applicant's message, account and card. If you have doubts, email "
+"the applicant."
 
 #: templates/moderation/claims.html:36
 msgid "Заявок нет"
@@ -4599,7 +4627,7 @@ msgstr "Note"
 
 #: templates/moderation/email/new_report_notification.txt:6
 #: templates/moderation/email/new_report_notification.txt:7
-#: templates/moderation/partials/claim_card.html:23
+#: templates/moderation/partials/claim_card.html:29
 msgid "Заявитель"
 msgstr "Reporter"
 
@@ -4639,19 +4667,19 @@ msgstr ""
 msgid "Решение по вашей жалобе"
 msgstr "Decision on your report"
 
-#: templates/moderation/partials/claim_card.html:39
+#: templates/moderation/partials/claim_card.html:45
 msgid "на сайте с"
 msgstr "on the site since"
 
-#: templates/moderation/partials/claim_card.html:52
+#: templates/moderation/partials/claim_card.html:58
 msgid "Карточка"
 msgstr "Card"
 
-#: templates/moderation/partials/claim_card.html:56
+#: templates/moderation/partials/claim_card.html:62
 msgid "Аккаунт заявителя"
 msgstr "Applicant account"
 
-#: templates/moderation/partials/claim_card.html:77
+#: templates/moderation/partials/claim_card.html:83
 msgid ""
 "Напишите, почему карточка не может принадлежать этому аккаунту. Причину "
 "увидит заявитель."
@@ -5267,6 +5295,9 @@ msgstr "Showing the first %(shown)s of %(total)s"
 #: templates/search/partials/suggestions.html:12
 msgid "Возможно, вы искали"
 msgstr "Did you mean"
+
+#~ msgid "Карточка не опубликована."
+#~ msgstr "The card is not published."
 
 #~ msgid "Заявку проверит модератор"
 #~ msgstr "A moderator will check the claim"
