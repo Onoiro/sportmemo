@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 22:26+0300\n"
+"POT-Creation-Date: 2026-12-20 23:16+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -236,14 +236,14 @@ msgid "Профиль обновлён"
 msgstr "Профиль обновлён"
 
 #: apps/accounts/views.py:45 apps/accounts/views.py:104
-#: apps/catalog/views.py:267 apps/catalog/views.py:292
-#: apps/catalog/views.py:373 apps/catalog/views.py:417
-#: apps/catalog/views.py:443 apps/catalog/views.py:512
-#: apps/catalog/views.py:623 apps/catalog/views.py:752
-#: apps/catalog/views.py:972 apps/catalog/views.py:1074
-#: apps/catalog/views.py:1119 apps/catalog/views.py:1150
-#: apps/catalog/views.py:1213 apps/catalog/views.py:1256
-#: apps/catalog/views.py:1283 apps/core/views.py:136 apps/core/views.py:164
+#: apps/catalog/views.py:251 apps/catalog/views.py:276
+#: apps/catalog/views.py:357 apps/catalog/views.py:401
+#: apps/catalog/views.py:430 apps/catalog/views.py:499
+#: apps/catalog/views.py:610 apps/catalog/views.py:739
+#: apps/catalog/views.py:959 apps/catalog/views.py:1061
+#: apps/catalog/views.py:1106 apps/catalog/views.py:1137
+#: apps/catalog/views.py:1200 apps/catalog/views.py:1243
+#: apps/catalog/views.py:1270 apps/core/views.py:136 apps/core/views.py:164
 #: apps/core/views.py:187 apps/core/views.py:260 apps/core/views.py:306
 #: apps/moderation/views.py:194 apps/moderation/views.py:241
 #: apps/moderation/views.py:398 apps/moderation/views.py:536
@@ -307,67 +307,92 @@ msgstr "Биография"
 msgid "Даты и место"
 msgstr "Даты и место"
 
-#: apps/catalog/filters.py:25
+#: apps/catalog/filters.py:37
 #, python-format
 msgid "%(start)s-е"
 msgstr "%(start)s-е"
 
-#: apps/catalog/filters.py:28
+#: apps/catalog/filters.py:40
 msgid "По названию"
 msgstr "По названию"
 
-#: apps/catalog/filters.py:29
+#: apps/catalog/filters.py:41 apps/catalog/person_list.py:33
 msgid "По числу фотографий"
 msgstr "По числу фотографий"
 
-#: apps/catalog/filters.py:38
+#: apps/catalog/filters.py:50
 msgid "Сначала новые"
 msgstr "Сначала новые"
 
-#: apps/catalog/filters.py:39
+#: apps/catalog/filters.py:51
 msgid "Сначала старые"
 msgstr "Сначала старые"
 
-#: apps/catalog/filters.py:216
+#: apps/catalog/filters.py:228
 msgid "Сортировка"
 msgstr "Сортировка"
 
-#: apps/catalog/filters.py:274 apps/catalog/filters.py:322
+#: apps/catalog/filters.py:286 apps/catalog/filters.py:334
 #: apps/catalog/forms.py:57 apps/catalog/forms.py:208
 msgid "Город"
 msgstr "Город"
 
-#: apps/catalog/filters.py:274 apps/catalog/filters.py:322
+#: apps/catalog/filters.py:286 apps/catalog/filters.py:334
 msgid "Все города"
 msgstr "Все города"
 
-#: apps/catalog/filters.py:277 apps/catalog/forms.py:58
+#: apps/catalog/filters.py:289 apps/catalog/forms.py:58
 msgid "Год основания"
 msgstr "Год основания"
 
-#: apps/catalog/filters.py:278
+#: apps/catalog/filters.py:290
 msgid "Все десятилетия"
 msgstr "Все десятилетия"
 
-#: apps/catalog/filters.py:320 apps/catalog/forms.py:207
-#: apps/photos/completeness.py:32 apps/photos/forms.py:301
-#: templates/admin/photos/photo/similar.html:31
+#: apps/catalog/filters.py:332 apps/catalog/filters.py:441
+#: apps/catalog/forms.py:207 apps/photos/completeness.py:32
+#: apps/photos/forms.py:301 templates/admin/photos/photo/similar.html:31
 #: templates/catalog/partials/roster_form.html:11
 #: templates/photos/photo_detail.html:116
 msgid "Год"
 msgstr "Год"
 
-#: apps/catalog/filters.py:320 templates/catalog/partials/roster_form.html:13
+#: apps/catalog/filters.py:332 apps/catalog/filters.py:441
+#: templates/catalog/partials/roster_form.html:13
 msgid "Все годы"
 msgstr "Все годы"
 
-#: apps/catalog/filters.py:321 apps/catalog/forms.py:204
+#: apps/catalog/filters.py:333 apps/catalog/forms.py:204
 msgid "Тип события"
 msgstr "Тип события"
 
-#: apps/catalog/filters.py:321
+#: apps/catalog/filters.py:333
 msgid "Все типы"
 msgstr "Все типы"
+
+#: apps/catalog/filters.py:439 apps/catalog/person_forms.py:505
+#: apps/moderation/queue.py:47 apps/photos/completeness.py:33
+#: apps/photos/forms.py:250 apps/photos/forms.py:638 apps/photos/models.py:431
+#: apps/search/services.py:158 templates/admin/photos/photo/similar.html:32
+#: templates/moderation/user_detail.html:173
+msgid "Команда"
+msgstr "Команда"
+
+#: apps/catalog/filters.py:439
+#: templates/photos/partials/identify_filter.html:13
+msgid "Все команды"
+msgstr "Все команды"
+
+#: apps/catalog/filters.py:440 apps/moderation/queue.py:53
+#: apps/photos/completeness.py:34 apps/photos/forms.py:262
+#: apps/search/services.py:164 templates/moderation/user_detail.html:188
+#: templates/photos/photo_detail.html:144
+msgid "Событие"
+msgstr "Событие"
+
+#: apps/catalog/filters.py:440
+msgid "Все события"
+msgstr "Все события"
 
 #: apps/catalog/forms.py:21
 msgid ""
@@ -887,14 +912,6 @@ msgstr "Несколько имён разделяйте запятой. Пов�
 msgid "У человека может быть не больше %(limit)s вариантов имени."
 msgstr "У человека может быть не больше %(limit)s вариантов имени."
 
-#: apps/catalog/person_forms.py:505 apps/moderation/queue.py:47
-#: apps/photos/completeness.py:33 apps/photos/forms.py:250
-#: apps/photos/forms.py:638 apps/photos/models.py:431
-#: apps/search/services.py:158 templates/admin/photos/photo/similar.html:32
-#: templates/moderation/user_detail.html:173
-msgid "Команда"
-msgstr "Команда"
-
 #: apps/catalog/person_forms.py:511 apps/photos/forms.py:649
 msgid "Начните вводить — появятся команды из архива."
 msgstr "Начните вводить — появятся команды из архива."
@@ -970,9 +987,13 @@ msgstr "Такая команда уже указана."
 msgid "У человека уже максимум команд (%(limit)s)."
 msgstr "У человека уже максимум команд (%(limit)s)."
 
-#: apps/catalog/person_rules.py:34 apps/catalog/views.py:260
-#: apps/catalog/views.py:268 apps/catalog/views.py:374
-#: apps/catalog/views.py:1075 apps/catalog/views.py:1120
+#: apps/catalog/person_list.py:32
+msgid "По имени"
+msgstr "По имени"
+
+#: apps/catalog/person_rules.py:34 apps/catalog/views.py:244
+#: apps/catalog/views.py:252 apps/catalog/views.py:358
+#: apps/catalog/views.py:1062 apps/catalog/views.py:1107
 #: apps/photos/models.py:431 apps/search/services.py:108
 #: templates/catalog/team_list.html:11 templates/core/home.html:149
 #: templates/partials/footer.html:12 templates/partials/navbar.html:15
@@ -988,54 +1009,54 @@ msgstr "Варианты имени"
 msgid "Фотографии"
 msgstr "Фотографии"
 
-#: apps/catalog/views.py:82
+#: apps/catalog/views.py:86
 msgid "Этап"
 msgstr "Этап"
 
-#: apps/catalog/views.py:83
+#: apps/catalog/views.py:87
 msgid "Счёт"
 msgstr "Счёт"
 
-#: apps/catalog/views.py:84
+#: apps/catalog/views.py:88
 msgid "Результат"
 msgstr "Результат"
 
-#: apps/catalog/views.py:85
+#: apps/catalog/views.py:89
 msgid "Иннингов"
 msgstr "Иннингов"
 
-#: apps/catalog/views.py:86
+#: apps/catalog/views.py:90
 msgid "Команд"
 msgstr "Команд"
 
-#: apps/catalog/views.py:262
+#: apps/catalog/views.py:246
 msgid "Команды архива SportMemo: города, годы основания и фотографии."
 msgstr "Команды архива SportMemo: города, годы основания и фотографии."
 
-#: apps/catalog/views.py:287 apps/catalog/views.py:293
-#: apps/catalog/views.py:418 apps/catalog/views.py:1214
-#: apps/catalog/views.py:1257 apps/search/services.py:114
+#: apps/catalog/views.py:271 apps/catalog/views.py:277
+#: apps/catalog/views.py:402 apps/catalog/views.py:1201
+#: apps/catalog/views.py:1244 apps/search/services.py:114
 #: templates/catalog/event_list.html:11 templates/partials/footer.html:13
 #: templates/partials/navbar.html:18
 msgid "События"
 msgstr "События"
 
-#: apps/catalog/views.py:288
+#: apps/catalog/views.py:272
 msgid "Турниры, серии и товарищеские встречи в архиве SportMemo."
 msgstr "Турниры, серии и товарищеские встречи в архиве SportMemo."
 
-#: apps/catalog/views.py:360
+#: apps/catalog/views.py:344
 #, python-format
 msgid "Команда «%(name)s» в архиве SportMemo."
 msgstr "Команда «%(name)s» в архиве SportMemo."
 
-#: apps/catalog/views.py:406
+#: apps/catalog/views.py:390
 #, python-format
 msgid "Событие «%(name)s» в архиве SportMemo."
 msgstr "Событие «%(name)s» в архиве SportMemo."
 
-#: apps/catalog/views.py:437 apps/catalog/views.py:444
-#: apps/catalog/views.py:513 apps/moderation/views.py:393
+#: apps/catalog/views.py:423 apps/catalog/views.py:431
+#: apps/catalog/views.py:500 apps/moderation/views.py:393
 #: apps/moderation/views.py:399 apps/search/services.py:120
 #: templates/catalog/person_list.html:11 templates/core/home.html:158
 #: templates/moderation/email/digest_notification.txt:11
@@ -1044,121 +1065,121 @@ msgstr "Событие «%(name)s» в архиве SportMemo."
 msgid "Люди"
 msgstr "Люди"
 
-#: apps/catalog/views.py:439
+#: apps/catalog/views.py:425
 msgid "Люди в архиве SportMemo: игроки, тренеры и участники команд."
 msgstr "Люди в архиве SportMemo: игроки, тренеры и участники команд."
 
-#: apps/catalog/views.py:470
+#: apps/catalog/views.py:457
 #, python-format
 msgid "За сутки можно завести не больше %(limit)s человек. Попробуйте позже."
 msgstr "За сутки можно завести не больше %(limit)s человек. Попробуйте позже."
 
-#: apps/catalog/views.py:482
+#: apps/catalog/views.py:469
 msgid "Человек создан и опубликован."
 msgstr "Человек создан и опубликован."
 
-#: apps/catalog/views.py:486
+#: apps/catalog/views.py:473
 msgid "Человек создан и отправлен на проверку модератору."
 msgstr "Человек создан и отправлен на проверку модератору."
 
-#: apps/catalog/views.py:507 apps/catalog/views.py:514 apps/photos/views.py:959
+#: apps/catalog/views.py:494 apps/catalog/views.py:501 apps/photos/views.py:959
 #: apps/photos/views.py:972 apps/photos/views.py:985
 #: templates/catalog/person_form.html:11 templates/photos/person_form.html:11
 msgid "Новый человек"
 msgstr "Новый человек"
 
-#: apps/catalog/views.py:609
+#: apps/catalog/views.py:596
 #, python-format
 msgid "Человек %(name)s в архиве SportMemo."
 msgstr "Человек %(name)s в архиве SportMemo."
 
-#: apps/catalog/views.py:686
+#: apps/catalog/views.py:673
 #, python-format
 msgid "Карьера, строка %(row)s"
 msgstr "Карьера, строка %(row)s"
 
-#: apps/catalog/views.py:746 templates/catalog/person_edit.html:13
+#: apps/catalog/views.py:733 templates/catalog/person_edit.html:13
 msgid "Редактирование сведений"
 msgstr "Редактирование сведений"
 
-#: apps/catalog/views.py:746 apps/catalog/views.py:754
+#: apps/catalog/views.py:733 apps/catalog/views.py:741
 msgid "Дополнение сведений"
 msgstr "Дополнение сведений"
 
-#: apps/catalog/views.py:754 apps/catalog/views.py:1122
-#: apps/catalog/views.py:1259
+#: apps/catalog/views.py:741 apps/catalog/views.py:1109
+#: apps/catalog/views.py:1246
 msgid "Редактирование"
 msgstr "Редактирование"
 
-#: apps/catalog/views.py:839 apps/catalog/views.py:1100
-#: apps/catalog/views.py:1237 apps/photos/views.py:475
+#: apps/catalog/views.py:826 apps/catalog/views.py:1087
+#: apps/catalog/views.py:1224 apps/photos/views.py:475
 msgid "Изменения сохранены."
 msgstr "Изменения сохранены."
 
-#: apps/catalog/views.py:847 apps/photos/views.py:662
+#: apps/catalog/views.py:834 apps/photos/views.py:662
 msgid "Спасибо! Сведения дополнены."
 msgstr "Спасибо! Сведения дополнены."
 
-#: apps/catalog/views.py:849
+#: apps/catalog/views.py:836
 msgid "Сведения уже дополнили. Спасибо!"
 msgstr "Сведения уже дополнили. Спасибо!"
 
-#: apps/catalog/views.py:923
+#: apps/catalog/views.py:910
 msgid "Заявка уже на рассмотрении."
 msgstr "Заявка уже на рассмотрении."
 
-#: apps/catalog/views.py:926 apps/catalog/views.py:936
+#: apps/catalog/views.py:913 apps/catalog/views.py:923
 msgid "Эту карточку сейчас нельзя заявить."
 msgstr "Эту карточку сейчас нельзя заявить."
 
-#: apps/catalog/views.py:941
+#: apps/catalog/views.py:928
 msgid "Заявка отправлена. Модератор проверит её и может написать вам на почту."
 msgstr ""
 "Заявка отправлена. Модератор проверит её и может написать вам на почту."
 
-#: apps/catalog/views.py:966 apps/catalog/views.py:975
+#: apps/catalog/views.py:953 apps/catalog/views.py:962
 #: templates/catalog/person_claim.html:11
 msgid "Заявка «Это я»"
 msgstr "Заявка «Это я»"
 
-#: apps/catalog/views.py:1001
+#: apps/catalog/views.py:988
 msgid "Фотография не найдена."
 msgstr "Фотография не найдена."
 
-#: apps/catalog/views.py:1005
+#: apps/catalog/views.py:992
 msgid "Человек не отмечен на этой фотографии."
 msgstr "Человек не отмечен на этой фотографии."
 
-#: apps/catalog/views.py:1009
+#: apps/catalog/views.py:996
 msgid "Это фото уже главное."
 msgstr "Это фото уже главное."
 
-#: apps/catalog/views.py:1014
+#: apps/catalog/views.py:1001
 msgid "Фото стало главным."
 msgstr "Фото стало главным."
 
-#: apps/catalog/views.py:1045
+#: apps/catalog/views.py:1032
 msgid "Команда создана и опубликована."
 msgstr "Команда создана и опубликована."
 
-#: apps/catalog/views.py:1049
+#: apps/catalog/views.py:1036
 msgid "Команда создана и отправлена на проверку модератору."
 msgstr "Команда создана и отправлена на проверку модератору."
 
-#: apps/catalog/views.py:1064 apps/catalog/views.py:1069
-#: apps/catalog/views.py:1076
+#: apps/catalog/views.py:1051 apps/catalog/views.py:1056
+#: apps/catalog/views.py:1063
 msgid "Новая команда"
 msgstr "Новая команда"
 
-#: apps/catalog/views.py:1065 apps/catalog/views.py:1204
+#: apps/catalog/views.py:1052 apps/catalog/views.py:1191
 msgid "Создать"
 msgstr "Создать"
 
-#: apps/catalog/views.py:1109 apps/catalog/views.py:1114
+#: apps/catalog/views.py:1096 apps/catalog/views.py:1101
 msgid "Редактирование команды"
 msgstr "Редактирование команды"
 
-#: apps/catalog/views.py:1110 apps/catalog/views.py:1247
+#: apps/catalog/views.py:1097 apps/catalog/views.py:1234
 #: templates/accounts/profile.html:99 templates/catalog/person_edit.html:129
 #: templates/photos/contribute.html:47
 #: templates/photos/partials/people.html:109
@@ -1166,30 +1187,30 @@ msgstr "Редактирование команды"
 msgid "Сохранить"
 msgstr "Сохранить"
 
-#: apps/catalog/views.py:1145 apps/catalog/views.py:1151
+#: apps/catalog/views.py:1132 apps/catalog/views.py:1138
 #: templates/accounts/profile.html:56 templates/accounts/profile.html:62
 #: templates/catalog/my_teams.html:11 templates/partials/navbar.html:167
 msgid "Мои команды"
 msgstr "Мои команды"
 
-#: apps/catalog/views.py:1184
+#: apps/catalog/views.py:1171
 msgid "Событие создано и опубликовано."
 msgstr "Событие создано и опубликовано."
 
-#: apps/catalog/views.py:1188
+#: apps/catalog/views.py:1175
 msgid "Событие создано и отправлено на проверку модератору."
 msgstr "Событие создано и отправлено на проверку модератору."
 
-#: apps/catalog/views.py:1203 apps/catalog/views.py:1208
-#: apps/catalog/views.py:1215
+#: apps/catalog/views.py:1190 apps/catalog/views.py:1195
+#: apps/catalog/views.py:1202
 msgid "Новое событие"
 msgstr "Новое событие"
 
-#: apps/catalog/views.py:1246 apps/catalog/views.py:1251
+#: apps/catalog/views.py:1233 apps/catalog/views.py:1238
 msgid "Редактирование события"
 msgstr "Редактирование события"
 
-#: apps/catalog/views.py:1278 apps/catalog/views.py:1284
+#: apps/catalog/views.py:1265 apps/catalog/views.py:1271
 #: templates/accounts/profile.html:67 templates/accounts/profile.html:73
 #: templates/catalog/my_events.html:11 templates/partials/navbar.html:170
 msgid "Мои события"
@@ -2070,13 +2091,6 @@ msgstr "снимок не указан"
 #: apps/moderation/people.py:147
 msgid "снимок удалён"
 msgstr "снимок удалён"
-
-#: apps/moderation/queue.py:53 apps/photos/completeness.py:34
-#: apps/photos/forms.py:262 apps/search/services.py:164
-#: templates/moderation/user_detail.html:188
-#: templates/photos/photo_detail.html:144
-msgid "Событие"
-msgstr "Событие"
 
 #: apps/moderation/queue.py:59 apps/photos/forms.py:57
 #: templates/admin/photos/photo/similar.html:30
@@ -3648,17 +3662,20 @@ msgstr[3] "Найдено %(counter)s событий"
 msgid "Создать событие"
 msgstr "Создать событие"
 
-#: templates/catalog/event_list.html:39 templates/catalog/team_list.html:39
+#: templates/catalog/event_list.html:39 templates/catalog/person_list.html:39
+#: templates/catalog/team_list.html:39
 msgid "По выбранным условиям ничего не найдено"
 msgstr "По выбранным условиям ничего не найдено"
 
-#: templates/catalog/event_list.html:41 templates/catalog/team_list.html:41
+#: templates/catalog/event_list.html:41 templates/catalog/person_list.html:41
+#: templates/catalog/team_list.html:41
 msgid "Попробуйте изменить условия или сбросить фильтры."
 msgstr "Попробуйте изменить условия или сбросить фильтры."
 
 #: templates/catalog/event_list.html:45
 #: templates/catalog/partials/filters.html:36
-#: templates/catalog/team_list.html:45 templates/photos/identify.html:36
+#: templates/catalog/person_list.html:45 templates/catalog/team_list.html:45
+#: templates/photos/identify.html:36
 #: templates/photos/partials/identify_filter.html:23
 msgid "Сбросить фильтры"
 msgstr "Сбросить фильтры"
@@ -3954,11 +3971,11 @@ msgstr[1] "Найдено %(counter)s человека"
 msgstr[2] "Найдено %(counter)s человек"
 msgstr[3] "Найдено %(counter)s человек"
 
-#: templates/catalog/person_list.html:35
+#: templates/catalog/person_list.html:52
 msgid "В архиве пока нет людей"
 msgstr "В архиве пока нет людей"
 
-#: templates/catalog/person_list.html:37
+#: templates/catalog/person_list.html:54
 msgid "Люди появятся здесь, когда их добавят и опубликуют."
 msgstr "Люди появятся здесь, когда их добавят и опубликуют."
 
@@ -5109,10 +5126,6 @@ msgstr "Создать событие «%(name)s»"
 #: templates/photos/partials/identify_filter.html:11
 msgid "Фильтр по команде"
 msgstr "Фильтр по команде"
-
-#: templates/photos/partials/identify_filter.html:13
-msgid "Все команды"
-msgstr "Все команды"
 
 #: templates/photos/partials/people.html:56
 msgid "Сделать главным"
