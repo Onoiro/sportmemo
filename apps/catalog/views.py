@@ -18,7 +18,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
-from apps.catalog.filters import event_filters, team_filters
+from apps.catalog.filters import event_filters, person_filters, team_filters
 from apps.catalog.forms import EventForm, TeamForm
 from apps.catalog.models import Event, Person, Team, TeamMembership
 from apps.catalog.person_forms import (
@@ -28,7 +28,7 @@ from apps.catalog.person_forms import (
     PersonNamesForm,
     TeamMembershipFormSet,
 )
-from apps.catalog.person_list import PERSON_PAGE_SIZE, public_people
+from apps.catalog.person_list import PERSON_PAGE_SIZE
 from apps.catalog.person_rules import (
     can_change_visibility,
     can_contribute_person,
@@ -409,19 +409,22 @@ def event_detail(request, slug):
 
 @require_GET
 def person_list(request):
-    """Список опубликованных людей в алфавитном порядке.
+    """Список опубликованных людей с фильтрами по команде, событию и году.
 
-    Порядок задаёт `public_people()`: по публичному имени, скрытые имена
-    в конце. Шаблон печатает `public_name` и не сравнивает видимость сам.
+    Отбор и порядок разбирает `apps/catalog/filters.py`: там же живут
+    справочники вариантов и нормализованный запрос для `canonical`.
     """
+    filters = person_filters(request)
     context = {
-        "page_obj": paginate(request, public_people(), PERSON_PAGE_SIZE),
+        "page_obj": paginate(request, filters.queryset, PERSON_PAGE_SIZE),
+        "filters": filters.panel,
         "meta": page_meta(
             request,
             title=_("Люди"),
             description=_(
                 "Люди в архиве SportMemo: игроки, тренеры и участники команд."
             ),
+            canonical_query=filters.query,
         ),
         "breadcrumbs": [
             {"url": reverse("core:home"), "label": _("Главная")},

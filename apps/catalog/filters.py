@@ -19,7 +19,19 @@ from django.http import QueryDict
 from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.models import Event, EventType, Team
-from apps.core.shortcuts import photos_count, team_photos_count
+from apps.catalog.person_list import (
+    DEFAULT_PERSON_SORT,
+    PERSON_SORT_CHOICES,
+    PERSON_SORT_ORDER,
+    filter_by_event,
+    filter_by_team,
+    filter_by_year,
+    person_photos_count,
+    person_years,
+    public_people,
+)
+from apps.core.models import Status
+from apps.core.shortcuts import photos_count, team_photos_count, visible_people
 
 # Подпись десятилетия: «1980-е». Год в подписи — начало десятилетия.
 DECADE_LABEL = _("%(start)s-е")
@@ -331,6 +343,113 @@ def event_filters(request):
             "type": event_type,
             "city": city,
             "sort": "" if sort == DEFAULT_EVENT_SORT else sort,
+        }
+    )
+    return ListFilters(queryset=queryset, panel=panel, query=query)
+
+
+def person_team_choices():
+    """Команды, связанные хотя бы с одним видимым человеком.
+
+    Команда попадает в список, если человек состоит в ней или отмечен
+    на её видимом фото: иначе фильтр не нашёл бы людей, известных только
+    по снимкам. Справочник строится по всей публичной выборке.
+    """
+    # Импорт внутри функции: `photos` зависит от `catalog`, и импорт
+    # на уровне модуля дал бы цикл при загрузке приложений.
+    from apps.catalog.models import TeamMembership
+    from apps.photos.models import PhotoPerson, PhotoTeam
+
+    people = visible_people()
+    membership_ids = TeamMembership.objects.filter(person__in=people).values_list(
+        "team_id", flat=True
+    )
+    main_ids = (
+        PhotoPerson.objects.filter(
+            person__in=people,
+            photo__status=Status.PUBLISHED,
+            photo__deleted_at__isnull=True,
+        )
+        .exclude(photo__team__isnull=True)
+        .values_list("photo__team_id", flat=True)
+    )
+    extra_ids = PhotoTeam.objects.filter(
+        photo__photo_persons__person__in=people,
+        photo__status=Status.PUBLISHED,
+        photo__deleted_at__isnull=True,
+    ).values_list("team_id", flat=True)
+    ids = set(membership_ids) | set(main_ids) | set(extra_ids)
+    teams = Team.public.published().filter(pk__in=ids).order_by("name")
+    return [(str(team.pk), str(team)) for team in teams]
+
+
+def person_event_choices():
+    """События, на видимых фото которых есть хотя бы один видимый человек."""
+    from apps.photos.models import PhotoPerson
+
+    event_ids = PhotoPerson.objects.filter(
+        person__in=visible_people(),
+        photo__status=Status.PUBLISHED,
+        photo__deleted_at__isnull=True,
+        photo__event__isnull=False,
+    ).values_list("photo__event_id", flat=True)
+    events = (
+        Event.public.published()
+        .filter(pk__in=event_ids)
+        .order_by(F("year").desc(nulls_last=True), "name")
+    )
+    return [(str(event.pk), str(event)) for event in events]
+
+
+def person_year_choices():
+    """Годы, известные по видимым людям, от новых к старым."""
+    return [(str(year), str(year)) for year in person_years()]
+
+
+def person_filters(request):
+    """Фильтры списка людей: команда, событие, год и сортировка.
+
+    Справочники считаются по всей публичной выборке, а не по отфильтрованной:
+    иначе выбранная команда исчезла бы из списка после выбора года.
+    """
+    teams = person_team_choices()
+    events = person_event_choices()
+    years = person_year_choices()
+
+    team = selected_value(request, "team", {value for value, _ in teams})
+    event = selected_value(request, "event", {value for value, _ in events})
+    year = selected_value(request, "year", {value for value, _ in years})
+    sort = (
+        selected_value(request, "sort", set(PERSON_SORT_ORDER)) or DEFAULT_PERSON_SORT
+    )
+
+    queryset = public_people()
+    if team:
+        queryset = filter_by_team(queryset, int(team))
+    if event:
+        queryset = filter_by_event(queryset, int(event))
+    if year:
+        queryset = filter_by_year(queryset, int(year))
+    if sort == "photos":
+        queryset = queryset.annotate(photos_total=person_photos_count())
+    queryset = queryset.order_by(*PERSON_SORT_ORDER[sort])
+
+    panel = FilterPanel(
+        fields=(
+            _select("team", _("Команда"), _("Все команды"), teams, team),
+            _select("event", _("Событие"), _("Все события"), events, event),
+            _select("year", _("Год"), _("Все годы"), years, year),
+        ),
+        sort=_sort_field(PERSON_SORT_CHOICES, sort),
+        has_active=bool(team or event or year),
+        reset_url=_reset_url(request, sort, DEFAULT_PERSON_SORT),
+    )
+    query = _query(
+        {
+            "team": team,
+            "event": event,
+            "year": year,
+            "sort": "" if sort == DEFAULT_PERSON_SORT else sort,
         }
     )
     return ListFilters(queryset=queryset, panel=panel, query=query)
