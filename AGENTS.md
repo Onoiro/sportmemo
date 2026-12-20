@@ -253,8 +253,15 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.59.0; development branch `feature/person-card-unified`; 2983
-  tests pass on 3.12 and 3.13 (`make test`); linter clean (`make lint`).
+- Version: 0.60.0; development branch `feature/people-list`; tests pass
+  on 3.12 and 3.13 (`make test`); linter clean (`make lint`).
+  Sub-stage 6.11 (plan
+  [`plans/community-contribution-6.11-people-list.md`](.koda/plans/community-contribution-6.11-people-list.md))
+  is closed: the public `/people/` list sorted by the public name with 24 per page,
+  creating a person without a photo at `/people/new/` (the same form, policy and
+  service as on a photo), entries in the navbar, footer, home page tile and
+  `StaticSitemap`, and the daily limit of 20 for ordinary accounts. Next is 6.12
+  (people list filters).
   The person card rework is closed (plan
   [`plans/person-card-unified.md`](.koda/plans/person-card-unified.md)):
   step 1 (0.55.0) merged "Career" from memberships and photo facts without
@@ -656,10 +663,12 @@ Components and pages. The rules for visibility, privacy and their reasoning live
 - Pages: `/teams/` (24 per page) and `/events/` (20) are lists; `/years/` and `/years/<year>/`
   (24 photos) are by year, plus a "Events of the year" block; `/photos/<pk>/` is a photo;
   `/teams/<slug>/` and `/events/<slug>/` are "visiting cards" (facts header, description,
-  attributes, gallery, links); `/people/<slug>/` is a person (main photo, public name, life
-  years, biography, attributes, "Career", "Photos", "Also known as"). There is
-  deliberately no `/people/` list: you can only reach a person page from a photo or from a team
-  roster. The page holds the "Edit" and "Add details" actions (6.10), the "What is missing"
+  attributes, gallery, links); `/people/` (24 per page) is the people list, `/people/new/`
+  creates a person without a photo (6.11), and `/people/<slug>/` is a person (main photo,
+  public name, life years, biography, attributes, "Career", "Photos", "Also known as").
+  The list is sorted by the public name, not by the hidden last name, and is indexed;
+  hidden names go last by `pk`. Entries: navbar, footer, the home page tile and
+  `StaticSitemap`. The page holds the "Edit" and "Add details" actions (6.10), the "What is missing"
   block, comments and both feedback links. A signed-in user without a link sees the
   "This is me" link to the confirmation page `/people/<slug>/claim/` (GET: explanation, a
   short card and a "Tell about yourself" field; POST: send the claim) on a free card they
@@ -674,6 +683,14 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   and a trusted user on a published person; any signed-in user on a published person fills
   only empty fields. `/people/<slug>/contribute/` redirects there and keeps the query;
   `noindex`, `never_cache`.
+- `/people/new/` (6.11) creates a person without a photo: the same form, visibility policy
+  and service as on a photo (`PersonCreateForm(photo=None)`, `person_creation_policy()`,
+  `create_person()`). It is open to signed-in users and is `noindex, nofollow`; an ordinary
+  account gets `draft` and `first_name_only` without a provably adult birth year, a trusted
+  author gets `published` and chooses visibility, a moderator gets `draft` and chooses
+  visibility. The daily limit `DAILY_PEOPLE_LIMIT` (20 per rolling 24 hours) applies to
+  ordinary accounts; a trusted author and a moderator have no limit. The "This is me" button
+  creates the card and goes to `/people/<slug>/claim/`; it never creates a claim silently.
 - Attributes (`Team.attributes`, `Event.attributes`) are rendered as "label, value" pairs via
   `attribute_items()` (`apps/catalog/views.py`): the service key `demo` is hidden, known keys
   are translated, unknown keys are shown as is, lists are joined with commas.
@@ -2278,3 +2295,20 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   `PhotoPerson.added_by` and history; the photo author is not listed; no email
   is printed, and an anonymised account gives "Deleted user".** A status change
   by a moderator alone is not a contribution: the caption was not added to.
+- **The people list is sorted by the public name, not by the hidden last name.**
+  The rule lives in `apps/catalog/person_list.py` (`public_people()`): with
+  `first_name_only` the order is by first name, with `hidden` names go last by
+  `pk`. Sorting by `last_name` would reveal the last name through position even
+  when the name itself is not shown. The card is the shared
+  `catalog/partials/person_card.html`, with no photo or teams, and there is no N+1.
+- **A person without a photo is created by the same form with `photo=None`, the
+  same policy and the same service as on a photo.** `PersonCreateForm`
+  (`apps/catalog/person_forms.py`) and `person_creation_policy()` /
+  `_save_new_person()` (`apps/photos/people.py`) are shared by both paths; with
+  `photo=None` the privileged users are a trusted author and a moderator
+  (`user.can_moderate(None)`). A second copy of the rule would drift from the first.
+- **Creating people without a photo uses the same daily limit of 20 for ordinary
+  accounts** (`DAILY_PEOPLE_LIMIT`, `person_creation_limit_reached()` in
+  `apps/photos/contributions.py`); a trusted author and a moderator have no limit.
+  The counter reads `Person.objects` with `created_by=user` over rolling 24 hours;
+  deleted and merged people still count, so the limit cannot be bypassed by deletion.
