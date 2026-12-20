@@ -181,3 +181,9 @@ class TestPeopleEntryPoints:
 
         for name in ("catalog:team_list", "catalog:event_list", "core:year_list"):
             assert reverse(name) in html
+
+    def test_footer_links_people(self, client):
+        url = reverse("catalog:person_list")
+        html = client.get(reverse("core:home")).content.decode()
+
+        assert f'href="{url}"' in html
