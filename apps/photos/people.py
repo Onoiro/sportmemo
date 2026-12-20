@@ -94,7 +94,7 @@ class PersonCreationPolicy:
 
 
 def person_creation_policy(user, photo, *, birth_year=None) -> PersonCreationPolicy:
-    """Правило создания человека на фото.
+    """Правило создания человека: на фото и без него.
 
     Привилегированный — автор, модератор области и доверенный: он выбирает
     видимость имени, а статус даёт `initial_status_for()`. Остальные
@@ -108,12 +108,17 @@ def person_creation_policy(user, photo, *, birth_year=None) -> PersonCreationPol
 
     Доверенный добавлен явно: он публикует своё сразу, но чужое фото
     не правит, поэтому `can_edit_photo()` его не покрывает.
+
+    `photo=None` — человек заводится без снимка (список людей). Автора
+    фото тогда нет, и привилегированный — доверенный или модератор:
+    у человека нет вида спорта, и `can_moderate(None)` спрашивает роль
+    без области (инвариант № 1).
     """
-    privileged = (
-        user is not None
-        and user.is_authenticated
-        and (can_edit_photo(user, photo) or user.is_trusted)
-    )
+    authenticated = user is not None and user.is_authenticated
+    if photo is None:
+        privileged = authenticated and (user.is_trusted or user.can_moderate(None))
+    else:
+        privileged = authenticated and (can_edit_photo(user, photo) or user.is_trusted)
     if privileged:
         return PersonCreationPolicy(
             status=initial_status_for(user),
@@ -381,6 +386,45 @@ def remove_person(photo, link) -> bool:
     return bool(deleted)
 
 
+def _save_new_person(person, user, alias="", photo=None) -> Person:
+    """Записать нового человека: политика, статус, видимость и вариант имени.
+
+    Один путь для создания на фото и без него: статус и видимость имени
+    берутся из политики, а не из формы. Обычный вкладчик не выбирает
+    видимость, и `full` из подделанного POST не должен опубликовать
+    фамилию (инвариант № 8).
+
+    Введённое в поиске имя пишется в `PersonName`: «Алеша Петров» иначе
+    не найдётся ни поиском, ни триграммами. Мусорный вариант (пустой или
+    равный полному имени) не пишется — он мешал бы слиянию дубликатов.
+    """
+    alias = " ".join(str(alias or "").split())
+    policy = person_creation_policy(user, photo, birth_year=person.birth_year)
+    person.status = policy.status
+    if policy.name_visibility is not None:
+        person.name_visibility = policy.name_visibility
+    person.created_by = user
+    person.save()
+    if alias and _normalize(alias) != _normalize(person.full_name):
+        PersonName.objects.get_or_create(
+            person=person,
+            value=alias,
+            defaults={"kind": NameKind.ALT_SPELLING},
+        )
+    return person
+
+
+def create_person(person, *, user, alias="") -> Person:
+    """Сохранить человека без фото одной транзакцией.
+
+    Список людей — входная точка архива: завести человека теперь можно
+    и без снимка. Правило то же, что на фото, только без отметки;
+    привилегированный выбирает видимость, остальные получают черновик.
+    """
+    with transaction.atomic():
+        return _save_new_person(person, user, alias)
+
+
 def create_person_for_photo(
     photo, person, *, user, role, position="", alias=""
 ) -> Person:
@@ -390,32 +434,15 @@ def create_person_for_photo(
     отметка создаётся сразу. Ошибка на втором шаге откатила бы и человека,
     иначе в архиве остался бы сирота без единого снимка.
 
-    Введённое в поиске имя пишется в `PersonName`: «Алеша Петров» иначе
-    не найдётся ни поиском, ни триграммами. Мусорный вариант (пустой или
-    равный полному имени) не пишется — он мешал бы слиянию дубликатов.
-
-    Статус и видимость имени берутся из политики, а не из формы: обычный
-    вкладчик не выбирает видимость, и `full` из подделанного POST не должен
-    опубликовать фамилию (инвариант № 8).
+    Статус, видимость и вариант имени пишет общий `_save_new_person()`:
+    правило одно на создание с фото и без него.
     """
-    alias = " ".join(str(alias or "").split())
     with transaction.atomic():
         # Предел проверяется до сохранения человека: заведённый без
         # отметки человек остался бы в архиве сиротой, а откатывать
         # успешное создание молча — терять ввод автора.
         if people_limit_reached(photo):
             raise ValueError("Предел людей на фото исчерпан")
-        policy = person_creation_policy(user, photo, birth_year=person.birth_year)
-        person.status = policy.status
-        if policy.name_visibility is not None:
-            person.name_visibility = policy.name_visibility
-        person.created_by = user
-        person.save()
-        if alias and _normalize(alias) != _normalize(person.full_name):
-            PersonName.objects.get_or_create(
-                person=person,
-                value=alias,
-                defaults={"kind": NameKind.ALT_SPELLING},
-            )
+        _save_new_person(person, user, alias, photo=photo)
         add_person(photo, person, user=user, role=role, position=position)
     return person

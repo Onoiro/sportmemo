@@ -19,6 +19,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
+from apps.catalog.models import Person
 from apps.core.authors import user_label
 from apps.photos.models import Photo, PhotoPerson, PhotoTeam
 
@@ -147,6 +148,32 @@ def people_limit_reached(user, photo) -> bool:
     if not limits_apply(user, photo):
         return False
     return contributions_today(user).people >= DAILY_PEOPLE_LIMIT
+
+
+def created_people_today(user) -> int:
+    """Сколько людей человек завёл за последние 24 часа.
+
+    Считаются все карточки, включая удалённые и слитые: иначе лимит
+    обходился бы удалением. Окно скользящее, как у вклада в чужие фото.
+    """
+    if user is None or not user.is_authenticated:
+        return 0
+    since = timezone.now() - timedelta(hours=24)
+    return Person.objects.filter(created_by=user, created_at__gte=since).count()
+
+
+def person_creation_limit_reached(user) -> bool:
+    """Исчерпан ли суточный лимит создания людей без фото.
+
+    Лимит только для обычного аккаунта: доверенный и модератор отвечают
+    за качество сами. Предел тот же, что у отметок на фото, — иначе
+    спам карточками шёл бы в обход отметок.
+    """
+    if user is None or not user.is_authenticated:
+        return False
+    if user.is_trusted or user.is_moderator:
+        return False
+    return created_people_today(user) >= DAILY_PEOPLE_LIMIT
 
 
 def photo_contributors(photo) -> list[str]:
