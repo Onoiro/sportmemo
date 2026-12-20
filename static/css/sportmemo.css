@@ -2234,6 +2234,33 @@ body.photo-lightbox-open {
     padding-bottom: 0.75rem;
 }
 
+/* Данные заявителя: email, регистрация, подтверждение, активность.
+   Строка переносится по элементам, а не по словам внутри них. */
+.claim-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    margin: 0.25rem 0 0;
+    color: var(--bs-secondary-color);
+    font-size: 0.8125rem;
+}
+
+.claim-card__meta-item {
+    white-space: nowrap;
+}
+
+/* Сообщение заявителя читается как цитата: переносы строк сохраняются,
+   длинное слово без пробелов не растягивает карточку. */
+.claim-card__message {
+    margin: 0.5rem 0 0;
+    padding: 0.5rem 0.75rem;
+    background-color: var(--bs-tertiary-bg);
+    border-left: 3px solid var(--bs-border-color);
+    border-radius: var(--sm-radius);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
 .claim-card__links {
     display: flex;
     flex-wrap: wrap;

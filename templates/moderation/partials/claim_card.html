@@ -19,14 +19,42 @@
         {% if card.last_name %}
             <p class="person-card__last-name">{% trans "Фамилия" %}: {{ card.last_name }}</p>
         {% endif %}
-        <p class="person-card__author">
-            {% trans "Заявитель" %}: {{ card.applicant }} · {{ card.created_at|date:"j E Y" }}
+        <p class="person-card__author claim-card__applicant">
+            {% trans "Заявитель" %}:
+            {% if card.applicant_url %}
+                <a href="{{ card.applicant_url }}">{{ card.applicant }}</a>
+            {% else %}
+                {{ card.applicant }}
+            {% endif %}
+            · {{ card.created_at|date:"j E Y" }}
         </p>
+        <p class="claim-card__meta">
+            {% if card.applicant_email_url %}
+                <span class="claim-card__meta-item">
+                    <a href="{{ card.applicant_email_url }}">{{ card.applicant_email }}</a>
+                </span>
+            {% endif %}
+            {% if card.applicant_joined %}
+                <span class="claim-card__meta-item">
+                    {% trans "на сайте с" %} {{ card.applicant_joined|date:"j E Y" }}
+                </span>
+            {% endif %}
+            {% if card.applicant_email_status %}
+                <span class="claim-card__meta-item">{{ card.applicant_email_status }}</span>
+            {% endif %}
+            {% if card.applicant_activity %}
+                <span class="claim-card__meta-item">{{ card.applicant_activity }}</span>
+            {% endif %}
+        </p>
+        <p class="claim-card__message">{{ card.message_text }}</p>
         <p class="claim-card__links">
             {% if card.person_url %}
                 <a href="{{ card.person_url }}">{% trans "Карточка" %}</a>
             {% endif %}
             <a href="{{ card.edit_url }}">{% trans "Редактировать" %}</a>
+            {% if card.applicant_url %}
+                <a href="{{ card.applicant_url }}">{% trans "Аккаунт заявителя" %}</a>
+            {% endif %}
         </p>
     </div>
     <div class="person-card__actions">

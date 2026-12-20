@@ -3,13 +3,15 @@
 from urllib.parse import quote
 
 import pytest
+from allauth.account.models import EmailAddress
 from django.contrib import admin
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.contenttypes.models import ContentType
 from django.core import mail
 from django.core.exceptions import PermissionDenied
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.test import RequestFactory
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -26,7 +28,13 @@ from apps.moderation.models import (
     PersonClaim,
     PersonClaimStatus,
 )
-from tests.factories import PersonClaimFactory, PersonFactory, UserFactory
+from tests.factories import (
+    CommentFactory,
+    PersonClaimFactory,
+    PersonFactory,
+    PhotoFactory,
+    UserFactory,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -853,6 +861,110 @@ class TestClaimsQueue:
         card = page_cards(moderator)[0]
 
         assert card.blocker == ""
+
+
+class TestClaimCardApplicant:
+    """Карточка заявки показывает заявителя так, чтобы было что решать."""
+
+    def test_card_has_applicant_details(self, moderator):
+        user = UserFactory(email="claimant@example.com")
+        PhotoFactory(uploaded_by=user)
+        photo = PhotoFactory(uploaded_by=user)
+        CommentFactory(author=user, object_id=photo.pk)
+        CommentFactory(author=user, object_id=photo.pk)
+        claim = PersonClaimFactory(user=user, message="Играл в «Соколах».")
+
+        card = page_cards(moderator)[0]
+
+        assert card.applicant == (user.display_name or user.email)
+        assert card.applicant_url == reverse("moderation:user_detail", args=[user.pk])
+        assert card.applicant_email == "claimant@example.com"
+        assert card.applicant_email_url == "mailto:claimant@example.com"
+        assert card.applicant_joined == user.date_joined
+        assert card.applicant_email_status == "email не подтверждён"
+        assert card.applicant_activity == "Фото: 2 · Комментариев: 2"
+        assert card.message_text == "Играл в «Соколах»."
+        assert card.pk == claim.pk
+
+    def test_verified_email_is_reported(self, moderator):
+        user = UserFactory(email="verified@example.com")
+        EmailAddress.objects.create(
+            user=user, email=user.email, primary=True, verified=True
+        )
+        PersonClaimFactory(user=user)
+
+        card = page_cards(moderator)[0]
+
+        assert card.applicant_email_status == "email подтверждён"
+
+    def test_empty_message_has_placeholder(self, moderator):
+        PersonClaimFactory(message="")
+
+        card = page_cards(moderator)[0]
+
+        assert card.message_text == "Заявитель не оставил пояснения."
+
+    def test_missing_applicant_gives_empty_fields(self, moderator):
+        PersonClaimFactory(user=None)
+
+        card = page_cards(moderator)[0]
+
+        assert card.applicant == "заявитель неизвестен"
+        assert card.applicant_url == ""
+        assert card.applicant_email == ""
+        assert card.applicant_email_url == ""
+        assert card.applicant_joined is None
+        assert card.applicant_email_status == ""
+        assert card.applicant_activity == ""
+
+    def test_anonymized_applicant_has_no_mailto(self, moderator):
+        user = UserFactory(anonymized_at=timezone.now())
+        PersonClaimFactory(user=user)
+
+        card = page_cards(moderator)[0]
+
+        assert card.applicant_url == ""
+        assert card.applicant_email == ""
+        assert card.applicant_email_url == ""
+        assert card.applicant_email_status == "Аккаунт удалён"
+
+    def test_query_count_does_not_grow_with_cards(self, moderator):
+        PersonClaimFactory()
+
+        def count_queries():
+            with CaptureQueriesContext(connection) as ctx:
+                page_cards(moderator)
+            return len(ctx)
+
+        with_one = count_queries()
+        PersonClaimFactory()
+        PersonClaimFactory()
+
+        assert count_queries() == with_one
+
+    def test_template_prints_applicant_and_message(self, client, moderator):
+        user = UserFactory(email="claimant@example.com")
+        PersonClaimFactory(
+            user=user,
+            message="Первая строка\nвторая строка",
+        )
+        client.force_login(moderator)
+
+        html = client.get(CLAIMS_URL).content.decode()
+
+        assert reverse("moderation:user_detail", args=[user.pk]) in html
+        assert "mailto:claimant@example.com" in html
+        assert "Первая строка" in html
+        assert "Аккаунт заявителя" in html
+        assert "Проверьте сообщение заявителя" in html
+
+    def test_template_prints_placeholder_for_empty_message(self, client, moderator):
+        PersonClaimFactory(message="")
+        client.force_login(moderator)
+
+        html = client.get(CLAIMS_URL).content.decode()
+
+        assert "Заявитель не оставил пояснения." in html
 
 
 class TestClaimsPageAccess:

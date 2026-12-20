@@ -15,13 +15,16 @@
 from dataclasses import dataclass
 from datetime import datetime
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.shortcuts import paginate
+from apps.moderation import users
 from apps.moderation.models import PersonClaim, PersonClaimStatus
 
 # Порция очереди заявок: та же, что у людей и черновиков, — модератор
@@ -42,10 +45,17 @@ def person_has_owner(person) -> bool:
     `is_claimed` без связи (ручная правка в админке, битые данные) тоже
     считается занятостью: ошибка в сторону «не даём подать» исправляется
     модератором, обратная — утечкой прав.
+
+    Обратное `OneToOne` вместо отдельного `exists()`: связь уникальна,
+    а `select_related("person__user")` в очереди тогда даёт ответ без
+    запроса на каждую карточку.
     """
     if person.is_claimed:
         return True
-    return get_user_model().objects.filter(person=person).exists()
+    try:
+        return person.user is not None
+    except ObjectDoesNotExist:
+        return False
 
 
 def open_claim_for(user, person):
@@ -234,7 +244,7 @@ def open_claims():
     """
     return (
         PersonClaim.objects.filter(status=PersonClaimStatus.NEW)
-        .select_related("person", "user")
+        .select_related("person", "person__user", "user")
         .order_by("created_at", "pk")
     )
 
@@ -272,6 +282,10 @@ class ClaimCard:
     Шаблон печатает значения и ничего не сравнивает — то же правило,
     что у `PersonCard` и `QueueCard`. `blocker` — готовая причина, по
     которой подтвердить нельзя; она же вторая линия защиты в сервисе.
+
+    Данные заявителя (email, дата регистрации, подтверждение email,
+    счётчики активности) нужны модератору для решения: он может написать
+    человеку и посмотреть его вклад в архив.
     """
 
     pk: int
@@ -282,6 +296,13 @@ class ClaimCard:
     person_url: str | None
     edit_url: str
     blocker: str
+    applicant_url: str
+    applicant_email: str
+    applicant_email_url: str
+    applicant_joined: datetime | None
+    applicant_email_status: str
+    applicant_activity: str
+    message_text: str
 
 
 def _person_url(person) -> str | None:
@@ -296,24 +317,91 @@ def _person_url(person) -> str | None:
     return None
 
 
-def build_card(claim) -> ClaimCard:
-    """Карточка заявки: имя, заявитель, ссылки и причина блокировки."""
-    person = claim.person
-    return ClaimCard(
-        pk=claim.pk,
-        name=person.public_name,
-        last_name=person.last_name,
-        applicant=claim_applicant_label(claim),
-        created_at=claim.created_at,
-        person_url=_person_url(person),
-        edit_url=reverse("catalog:person_update", args=[person.slug]),
-        blocker=claim_blocker(claim) or "",
+def _activity_counts(model_name, field, user_ids) -> dict[int, int]:
+    """Счётчики объектов пользователя одним запросом на показатель.
+
+    `field` — имя FK на пользователя; выборка по `*_id__in`, поэтому
+    число запросов не растёт с числом заявок в порции.
+    """
+    ids = list(user_ids)
+    if not ids:
+        return {}
+    model = apps.get_model(model_name)
+    rows = (
+        model.objects.filter(**{f"{field}__in": ids})
+        .values(field)
+        .annotate(total=Count("pk"))
     )
+    return {row[field]: row["total"] for row in rows}
+
+
+def build_cards(claims_list) -> list[ClaimCard]:
+    """Карточки заявок; данные заявителей собираются пачкой.
+
+    Активность и подтверждение email берутся одним запросом на показатель
+    на всю порцию: очередь модератора не должна расти числом запросов
+    с числом заявок.
+    """
+    claim_list = list(claims_list)
+    user_ids = {claim.user_id for claim in claim_list if claim.user_id is not None}
+    User = get_user_model()
+    applicants = {user.pk: user for user in User.objects.filter(pk__in=user_ids)}
+    email_statuses = users.email_statuses(user_ids)
+    photo_counts = _activity_counts("photos.Photo", "uploaded_by", user_ids)
+    comment_counts = _activity_counts("comments.Comment", "author", user_ids)
+
+    cards = []
+    for claim in claim_list:
+        applicant = applicants.get(claim.user_id)
+        person = claim.person
+        if applicant is None:
+            applicant_label = claim_applicant_label(claim)
+            applicant_url = ""
+            applicant_email = ""
+            applicant_email_url = ""
+            applicant_joined = None
+            email_status = ""
+            activity = ""
+        else:
+            applicant_label = applicant.display_name or applicant.email
+            applicant_url = users.account_url(applicant)
+            email = "" if applicant.is_anonymized else applicant.email
+            applicant_email = email
+            applicant_email_url = f"mailto:{email}" if email else ""
+            applicant_joined = applicant.date_joined
+            if applicant.is_anonymized:
+                email_status = str(_("Аккаунт удалён"))
+            else:
+                email_status = email_statuses.get(applicant.pk, "")
+            activity = str(_("Фото: %(photos)d · Комментариев: %(comments)d")) % {
+                "photos": photo_counts.get(applicant.pk, 0),
+                "comments": comment_counts.get(applicant.pk, 0),
+            }
+        cards.append(
+            ClaimCard(
+                pk=claim.pk,
+                name=person.public_name,
+                last_name=person.last_name,
+                applicant=applicant_label,
+                created_at=claim.created_at,
+                person_url=_person_url(person),
+                edit_url=reverse("catalog:person_update", args=[person.slug]),
+                blocker=claim_blocker(claim) or "",
+                applicant_url=applicant_url,
+                applicant_email=applicant_email,
+                applicant_email_url=applicant_email_url,
+                applicant_joined=applicant_joined,
+                applicant_email_status=email_status,
+                applicant_activity=activity,
+                message_text=claim.message or str(_("Заявитель не оставил пояснения.")),
+            )
+        )
+    return cards
 
 
 def claims_page(user, request):
     """Страница очереди заявок: `(page_obj, cards)` со старых заявок."""
     qs = pending_claims(user)
     page_obj = paginate(request, qs, CLAIMS_PAGE_SIZE)
-    cards = [build_card(claim) for claim in page_obj.object_list]
+    cards = build_cards(page_obj.object_list)
     return page_obj, cards
