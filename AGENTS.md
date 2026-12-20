@@ -253,15 +253,21 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.60.0; development branch `feature/people-list`; tests pass
+- Version: 0.61.0; development branch `feature/people-filters`; tests pass
   on 3.12 and 3.13 (`make test`); linter clean (`make lint`).
+  Sub-stage 6.12 (plan
+  [`plans/community-contribution-6.12-people-filters.md`](.koda/plans/community-contribution-6.12-people-filters.md))
+  is closed: the `/people/` list has filters by team, event and year and sorting
+  by the number of visible photos; the selection rule lives in `person_list.py`,
+  option lookups and `person_filters()` live in `filters.py`. The choice is
+  single, as for teams and events. Next is 6.13 (multiple choice in list
+  filters, deferred) or a sub-stage by the owner's decision.
   Sub-stage 6.11 (plan
   [`plans/community-contribution-6.11-people-list.md`](.koda/plans/community-contribution-6.11-people-list.md))
-  is closed: the public `/people/` list sorted by the public name with 24 per page,
-  creating a person without a photo at `/people/new/` (the same form, policy and
-  service as on a photo), entries in the navbar, footer, home page tile and
-  `StaticSitemap`, and the daily limit of 20 for ordinary accounts. Next is 6.12
-  (people list filters).
+  was closed earlier: the public `/people/` list sorted by the public name with
+  24 per page, creating a person without a photo at `/people/new/` (the same form,
+  policy and service as on a photo), entries in the navbar, footer, home page tile
+  and `StaticSitemap`, and the daily limit of 20 for ordinary accounts.
   The person card rework is closed (plan
   [`plans/person-card-unified.md`](.koda/plans/person-card-unified.md)):
   step 1 (0.55.0) merged "Career" from memberships and photo facts without
@@ -667,7 +673,15 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   creates a person without a photo (6.11), and `/people/<slug>/` is a person (main photo,
   public name, life years, biography, attributes, "Career", "Photos", "Also known as").
   The list is sorted by the public name, not by the hidden last name, and is indexed;
-  hidden names go last by `pk`. Entries: navbar, footer, the home page tile and
+  hidden names go last by `pk`. List filters (6.12) are by team, event and year plus
+  sorting by name or by the number of visible photos; the panel is the shared
+  `catalog/partials/filters.html`, and the choice is single (multiple is P6-13).
+  A team counts membership and a mark on a visible photo where the team is primary
+  or extra; an event counts only a mark on a visible photo of that event (not
+  `EventTeam`); a year counts memberships by the `roster.py` rule and `Photo.year`
+  of visible photos. Option lookups use published data only, an invalid parameter
+  is not applied, and the second page is `noindex, follow`.
+  Entries: navbar, footer, the home page tile and
   `StaticSitemap`. The page holds the "Edit" and "Add details" actions (6.10), the "What is missing"
   block, comments and both feedback links. A signed-in user without a link sees the
   "This is me" link to the confirmation page `/people/<slug>/claim/` (GET: explanation, a
@@ -2301,6 +2315,29 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   `pk`. Sorting by `last_name` would reveal the last name through position even
   when the name itself is not shown. The card is the shared
   `catalog/partials/person_card.html`, with no photo or teams, and there is no N+1.
+- **The people selection and sorting live in `apps/catalog/person_list.py`, and
+  option lookups and `person_filters()` live in `apps/catalog/filters.py`.**
+  The template never compares `request.GET` and gets a ready panel, as for teams
+  and events. Option lookups use the whole public queryset, an invalid parameter
+  counts as "filter not applied", and `canonical` is built from normalized
+  parameters. Models from `photos` are imported inside functions: at module level
+  they would create a `catalog` ↔ `photos` import cycle.
+- **The team filter uses `Exists` over membership and both photo links.** It
+  matches membership (`TeamMembership.team`) and a mark on a visible photo where
+  the team is primary (`Photo.team`) or extra (`Photo.extra_teams`). The selection
+  uses `Exists` without joins, so a person found through two links appears once.
+  Membership alone would lose people marked on photos of the team.
+- **The event filter goes through `Photo.event` only.** The `EventTeam` link is
+  not used: a person could play for the team in another year, and the filter
+  would show all its people instead of the tournament participants.
+- **The membership period rule lives in one place — `apps/catalog/roster.py`.**
+  `membership_years()`, `team_fallback_year()` and the batch `team_fallback_years()`
+  live there, and the year filter counts by them, not by its own copy. Photo years
+  are `Photo.year` of visible photos with a mark of the person.
+- **Sorting by photo count counts only visible photos with a mark.**
+  `person_photos_count()` is `Count(..., distinct=True)` filtered by `published`
+  and `deleted_at__isnull=True`; ties fall back to the name, and hidden names go
+  last for any sorting.
 - **A person without a photo is created by the same form with `photo=None`, the
   same policy and the same service as on a photo.** `PersonCreateForm`
   (`apps/catalog/person_forms.py`) and `person_creation_policy()` /
