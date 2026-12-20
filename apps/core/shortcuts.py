@@ -75,6 +75,18 @@ def visible_photos():
     return Photo.public.published()
 
 
+def visible_people():
+    """Люди, разрешённые к публичному показу.
+
+    Та же точка входа, что у фото: `public.published()` отсекает черновики,
+    скрытых, отклонённых, удалённых и слитых. Модель импортируется внутри
+    функции, чтобы не создать цикл `core` ↔ `catalog`.
+    """
+    from apps.catalog.models import Person
+
+    return Person.public.published()
+
+
 def with_people_flag(queryset):
     """Подготовка карточек галереи: флаг людей и команды фото.
 
