@@ -259,6 +259,8 @@ def approve_claim(claim, moderator) -> bool:
     with transaction.atomic():
         applicant = claim.user
         person = claim.person
+        if person.status == Status.DRAFT and not publish_object(person, moderator):
+            return False
         applicant.person = person
         applicant.save(update_fields=["person"])
         person.is_claimed = True

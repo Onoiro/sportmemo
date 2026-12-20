@@ -217,9 +217,28 @@ class TestIsClaimable:
 
         assert not claims.is_claimable(user, person)
 
-    def test_draft_card_cannot_be_claimed(self):
+    def test_draft_card_can_be_claimed(self):
         user = UserFactory()
         person = PersonFactory(status=Status.DRAFT)
+
+        assert claims.is_claimable(user, person)
+
+    def test_hidden_card_cannot_be_claimed(self):
+        user = UserFactory()
+        person = PersonFactory(status=Status.HIDDEN)
+
+        assert not claims.is_claimable(user, person)
+
+    def test_rejected_card_cannot_be_claimed(self):
+        user = UserFactory()
+        person = PersonFactory(status=Status.REJECTED)
+
+        assert not claims.is_claimable(user, person)
+
+    def test_deleted_card_cannot_be_claimed(self):
+        user = UserFactory()
+        person = PersonFactory(status=Status.PUBLISHED)
+        person.soft_delete()
 
         assert not claims.is_claimable(user, person)
 
@@ -287,9 +306,32 @@ class TestSubmitClaim:
 
         assert claims.submit_claim(user, person) is None
 
-    def test_draft_card_returns_none(self):
+    def test_draft_card_creates_claim(self):
         user = UserFactory()
         person = PersonFactory(status=Status.DRAFT)
+
+        claim = claims.submit_claim(user, person)
+
+        assert claim is not None
+        assert claim.status == PersonClaimStatus.NEW
+        assert claim.person == person
+
+    def test_hidden_card_returns_none(self):
+        user = UserFactory()
+        person = PersonFactory(status=Status.HIDDEN)
+
+        assert claims.submit_claim(user, person) is None
+
+    def test_rejected_card_returns_none(self):
+        user = UserFactory()
+        person = PersonFactory(status=Status.REJECTED)
+
+        assert claims.submit_claim(user, person) is None
+
+    def test_deleted_card_returns_none(self):
+        user = UserFactory()
+        person = PersonFactory(status=Status.PUBLISHED)
+        person.soft_delete()
 
         assert claims.submit_claim(user, person) is None
 
@@ -349,10 +391,27 @@ class TestClaimBlocker:
 
         assert claims.claim_blocker(claim)
 
-    def test_draft_card(self):
+    def test_draft_card_has_no_blocker(self):
         claim = PersonClaimFactory(person=PersonFactory(status=Status.DRAFT))
 
-        assert claims.claim_blocker(claim)
+        assert claims.claim_blocker(claim) is None
+
+    def test_deleted_card(self):
+        person = PersonFactory(status=Status.PUBLISHED)
+        claim = PersonClaimFactory(person=person)
+        person.soft_delete()
+
+        assert claims.claim_blocker(claim) == "Карточка удалена."
+
+    def test_hidden_card(self):
+        claim = PersonClaimFactory(person=PersonFactory(status=Status.HIDDEN))
+
+        assert claims.claim_blocker(claim) == "Карточка скрыта модератором."
+
+    def test_rejected_card(self):
+        claim = PersonClaimFactory(person=PersonFactory(status=Status.REJECTED))
+
+        assert claims.claim_blocker(claim) == "Карточка отклонена."
 
     def test_card_owned_by_another_account(self):
         person = PersonFactory(status=Status.PUBLISHED)
@@ -425,13 +484,34 @@ class TestClaimStateFor:
 
         assert state.key == claims.STATE_NONE
 
-    def test_draft_card_gets_none(self):
+    def test_draft_card_is_available(self):
         user = UserFactory()
         person = PersonFactory(status=Status.DRAFT)
 
         state = claims.claim_state_for(user, person)
 
-        assert state.key == claims.STATE_NONE
+        assert state.key == claims.STATE_AVAILABLE
+        assert state.can_submit
+        assert state.action_url.endswith("/claim/")
+
+    def test_hidden_card_gets_none(self):
+        user = UserFactory()
+        person = PersonFactory(status=Status.HIDDEN)
+
+        assert claims.claim_state_for(user, person).key == claims.STATE_NONE
+
+    def test_rejected_card_gets_none(self):
+        user = UserFactory()
+        person = PersonFactory(status=Status.REJECTED)
+
+        assert claims.claim_state_for(user, person).key == claims.STATE_NONE
+
+    def test_deleted_card_gets_none(self):
+        user = UserFactory()
+        person = PersonFactory(status=Status.PUBLISHED)
+        person.soft_delete()
+
+        assert claims.claim_state_for(user, person).key == claims.STATE_NONE
 
     def test_rejected_shows_reason_and_allows_resubmit(self):
         claim = PersonClaimFactory(
@@ -631,15 +711,38 @@ class TestApproveClaim:
         claim.refresh_from_db()
         assert claim.status == PersonClaimStatus.NEW
 
-    def test_unpublished_person_is_blocked(self, moderator):
+    def test_draft_person_is_published_and_linked(
+        self, moderator, django_capture_on_commit_callbacks
+    ):
         claim = PersonClaimFactory()
-        claim.person.status = Status.DRAFT
-        claim.person.save(update_fields=["status"])
+        applicant = claim.user
+        person = claim.person
+        person.status = Status.DRAFT
+        person.save(update_fields=["status"])
 
-        assert not services.approve_claim(claim, moderator)
+        with django_capture_on_commit_callbacks(execute=True):
+            assert services.approve_claim(claim, moderator)
 
         claim.refresh_from_db()
-        assert claim.status == PersonClaimStatus.NEW
+        applicant.refresh_from_db()
+        person.refresh_from_db()
+        assert person.status == Status.PUBLISHED
+        assert person.moderated_by == moderator
+        assert person.moderated_at is not None
+        assert applicant.person_id == person.pk
+        assert person.is_claimed
+        assert claim.status == PersonClaimStatus.APPROVED
+        assert len(mail.outbox) == 1
+        actions = _claim_actions(claim)
+        assert actions.count() == 1
+        assert actions.first().action == ModerationActionType.CLAIM_APPROVED
+        person_actions = ModerationAction.objects.filter(
+            content_type=ContentType.objects.get_for_model(type(person)),
+            object_id=person.pk,
+        )
+        assert person_actions.count() == 1
+        assert person_actions.first().action == ModerationActionType.PUBLISH
+        assert person_actions.first().moderator == moderator
 
     def test_blocked_claim_writes_no_journal_and_sends_no_email(
         self, moderator, django_capture_on_commit_callbacks
@@ -861,6 +964,35 @@ class TestClaimsQueue:
         card = page_cards(moderator)[0]
 
         assert card.blocker == ""
+
+    def test_card_has_draft_note_for_draft(self, moderator):
+        PersonClaimFactory(person=PersonFactory(status=Status.DRAFT))
+
+        card = page_cards(moderator)[0]
+
+        assert card.draft_note == "Черновик: подтверждение опубликует карточку."
+        assert card.blocker == ""
+
+    def test_card_has_no_draft_note_for_published(self, moderator):
+        PersonClaimFactory()
+
+        card = page_cards(moderator)[0]
+
+        assert card.draft_note == ""
+
+
+class TestClaimPageNote:
+    def test_draft_card_has_notice(self):
+        person = PersonFactory(status=Status.DRAFT)
+
+        note = claims.claim_page_note(person)
+
+        assert "не опубликована" in note
+
+    def test_published_card_has_no_notice(self):
+        person = PersonFactory(status=Status.PUBLISHED)
+
+        assert claims.claim_page_note(person) == ""
 
 
 class TestClaimCardApplicant:

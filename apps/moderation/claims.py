@@ -23,6 +23,7 @@ from django.db.models import Count, Q
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.models import Status
 from apps.core.shortcuts import paginate
 from apps.moderation import users
 from apps.moderation.models import PersonClaim, PersonClaimStatus
@@ -80,12 +81,26 @@ def latest_claim_for(user, person):
     )
 
 
+def _card_claimable(person) -> bool:
+    """Можно ли заявить карточку по её состоянию.
+
+    Черновик разрешён: подтверждение заявки и публикация карточки — одно
+    решение. Скрытую и отклонённую заявить нельзя — это решение
+    модератора, а удалённую и слитую — их просто нет.
+    """
+    if person.is_deleted:
+        return False
+    return person.status in (Status.DRAFT, Status.PUBLISHED)
+
+
 def is_claimable(user, person) -> bool:
     """Может ли пользователь подать заявку на эту карточку.
 
-    Одна карточка на аккаунт (решение № 11), заявка — только на
-    опубликованную карточку: подтверждение связи со скрытой обошло бы
-    решение модератора.
+    Одна карточка на аккаунт (решение № 11); заявка — на черновик или
+    опубликованную карточку, но не на скрытую, отклонённую, удалённую
+    или слитую. Видимость черновика проверяет представление
+    (`get_visible_or_404`), а не эта функция: она отвечает только на
+    вопрос «можно ли заявить».
     """
     if user is None or not user.is_authenticated:
         return False
@@ -93,7 +108,7 @@ def is_claimable(user, person) -> bool:
         return False
     if user.person_id is not None:
         return False
-    if not person.is_published:
+    if not _card_claimable(person):
         return False
     if person_has_owner(person):
         return False
@@ -139,8 +154,12 @@ def claim_blocker(claim) -> str | None:
         return str(_("У заявителя уже есть карточка."))
 
     person = claim.person
-    if not person.is_published:
-        return str(_("Карточка не опубликована."))
+    if person.is_deleted:
+        return str(_("Карточка удалена."))
+    if person.status == Status.HIDDEN:
+        return str(_("Карточка скрыта модератором."))
+    if person.status == Status.REJECTED:
+        return str(_("Карточка отклонена."))
     if person_has_owner(person) and person.owner_user != applicant:
         return str(_("Карточка уже принадлежит другому аккаунту."))
     return None
@@ -173,8 +192,9 @@ def claim_state_for(user, person) -> ClaimState:
     """Что показать на странице человека вместо кнопки «Это я».
 
     Порядок проверок задаёт приоритет: открытая заявка важнее занятости
-    карточки (её всё равно разберёт модератор), а занятость и черновик
-    важнее прежнего отклонения — подать заново на такую карточку нельзя.
+    карточки (её всё равно разберёт модератор), а занятость и состояние
+    карточки важнее прежнего отклонения — подать заново на такую карточку
+    нельзя.
     """
     if user is None or not user.is_authenticated or user.is_anonymized:
         return _state_none()
@@ -189,7 +209,7 @@ def claim_state_for(user, person) -> ClaimState:
         )
     if person_has_owner(person):
         return _state_none()
-    if not person.is_published:
+    if not _card_claimable(person):
         return _state_none()
     if latest is not None and latest.status == PersonClaimStatus.REJECTED:
         return ClaimState(
@@ -303,6 +323,23 @@ class ClaimCard:
     applicant_email_status: str
     applicant_activity: str
     message_text: str
+    draft_note: str
+
+
+def claim_page_note(person) -> str:
+    """Уведомление на странице подтверждения заявки.
+
+    Для черновика заявитель должен знать, что карточка ещё не
+    опубликована и её опубликует подтверждение заявки.
+    """
+    if person.status == Status.DRAFT:
+        return str(
+            _(
+                "Карточка ещё не опубликована: модератор опубликует её "
+                "вместе с подтверждением заявки."
+            )
+        )
+    return ""
 
 
 def _person_url(person) -> str | None:
@@ -394,6 +431,11 @@ def build_cards(claims_list) -> list[ClaimCard]:
                 applicant_email_status=email_status,
                 applicant_activity=activity,
                 message_text=claim.message or str(_("Заявитель не оставил пояснения.")),
+                draft_note=(
+                    str(_("Черновик: подтверждение опубликует карточку."))
+                    if person.status == Status.DRAFT
+                    else ""
+                ),
             )
         )
     return cards
