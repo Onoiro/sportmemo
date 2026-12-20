@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 23:56+0300\n"
+"POT-Creation-Date: 2026-12-20 14:36+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -19,41 +19,50 @@ msgstr ""
 "n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || "
 "(n%100>=11 && n%100<=14)? 2 : 3);\n"
 
-#: apps/accounts/admin.py:48 apps/accounts/views.py:43
+#: apps/accounts/admin.py:52 apps/accounts/views.py:43
 #: apps/accounts/views.py:46 apps/accounts/views.py:105
 #: templates/accounts/profile.html:11 templates/partials/navbar.html:173
 msgid "Профиль"
 msgstr "Профиль"
 
-#: apps/accounts/admin.py:50
+#: apps/accounts/admin.py:56
 msgid "Модерация"
 msgstr "Модерация"
 
-#: apps/accounts/admin.py:54 templates/accounts/profile.html:105
+#: apps/accounts/admin.py:60 templates/accounts/profile.html:105
 msgid "Согласия"
 msgstr "Согласия"
 
-#: apps/accounts/admin.py:65 apps/photos/admin.py:214
+#: apps/accounts/admin.py:71 apps/photos/admin.py:217
 msgid "Права"
 msgstr "Права"
 
-#: apps/accounts/admin.py:76
+#: apps/accounts/admin.py:82
 msgid "Даты"
 msgstr "Даты"
 
-#: apps/accounts/admin.py:89 apps/core/models.py:297
+#: apps/accounts/admin.py:95
+msgid "Страница аккаунта"
+msgstr "Страница аккаунта"
+
+#: apps/accounts/admin.py:106 apps/core/admin_mixins.py:31
+#: templates/accounts/profile.html:17
+msgid "Аккаунт"
+msgstr "Аккаунт"
+
+#: apps/accounts/admin.py:108 apps/core/models.py:297
 msgid "виды спорта"
 msgstr "виды спорта"
 
-#: apps/accounts/admin.py:98
+#: apps/accounts/admin.py:117
 msgid "все"
 msgstr "все"
 
-#: apps/accounts/admin.py:128
+#: apps/accounts/admin.py:147
 msgid "Анонимизировать аккаунт"
 msgstr "Анонимизировать аккаунт"
 
-#: apps/accounts/admin.py:143
+#: apps/accounts/admin.py:162
 #, python-format
 msgid "%(count)d аккаунт анонимизирован."
 msgid_plural "%(count)d аккаунтов анонимизировано."
@@ -127,7 +136,7 @@ msgid "пользователь"
 msgstr "пользователь"
 
 #: apps/accounts/models.py:13 apps/core/models.py:64
-#: apps/moderation/models.py:214
+#: apps/moderation/models.py:217
 msgid "модератор"
 msgstr "модератор"
 
@@ -213,10 +222,12 @@ msgid "пользователи"
 msgstr "пользователи"
 
 #: apps/accounts/models.py:114 apps/core/authors.py:35
+#: apps/moderation/users.py:331
 msgid "Удалённый пользователь"
 msgstr "Удалённый пользователь"
 
-#: apps/accounts/services.py:111
+#: apps/accounts/services.py:111 apps/moderation/claims.py:373
+#: apps/moderation/users.py:92 apps/moderation/users.py:129
 msgid "Аккаунт удалён"
 msgstr "Аккаунт удалён"
 
@@ -225,19 +236,20 @@ msgid "Профиль обновлён"
 msgstr "Профиль обновлён"
 
 #: apps/accounts/views.py:45 apps/accounts/views.py:104
-#: apps/catalog/views.py:262 apps/catalog/views.py:287
-#: apps/catalog/views.py:365 apps/catalog/views.py:406
-#: apps/catalog/views.py:515 apps/catalog/views.py:644
-#: apps/catalog/views.py:920 apps/catalog/views.py:965
-#: apps/catalog/views.py:996 apps/catalog/views.py:1059
-#: apps/catalog/views.py:1102 apps/catalog/views.py:1129 apps/core/views.py:136
-#: apps/core/views.py:164 apps/core/views.py:187 apps/core/views.py:260
-#: apps/core/views.py:306 apps/moderation/views.py:192
-#: apps/moderation/views.py:239 apps/moderation/views.py:396
-#: apps/moderation/views.py:534 apps/moderation/views.py:668
-#: apps/photos/views.py:430 apps/photos/views.py:553 apps/photos/views.py:616
-#: apps/photos/views.py:937 apps/photos/views.py:947 apps/photos/views.py:1009
-#: apps/photos/views.py:1109 apps/photos/views.py:1229 apps/search/views.py:40
+#: apps/catalog/views.py:264 apps/catalog/views.py:289
+#: apps/catalog/views.py:370 apps/catalog/views.py:414
+#: apps/catalog/views.py:526 apps/catalog/views.py:655
+#: apps/catalog/views.py:873 apps/catalog/views.py:975
+#: apps/catalog/views.py:1020 apps/catalog/views.py:1051
+#: apps/catalog/views.py:1114 apps/catalog/views.py:1157
+#: apps/catalog/views.py:1184 apps/core/views.py:136 apps/core/views.py:164
+#: apps/core/views.py:187 apps/core/views.py:260 apps/core/views.py:306
+#: apps/moderation/views.py:193 apps/moderation/views.py:240
+#: apps/moderation/views.py:397 apps/moderation/views.py:535
+#: apps/moderation/views.py:660 apps/moderation/views.py:709
+#: apps/photos/views.py:431 apps/photos/views.py:554 apps/photos/views.py:617
+#: apps/photos/views.py:938 apps/photos/views.py:948 apps/photos/views.py:1010
+#: apps/photos/views.py:1110 apps/photos/views.py:1235 apps/search/views.py:40
 #: templates/partials/footer.html:21
 msgid "Главная"
 msgstr "Главная"
@@ -261,31 +273,36 @@ msgstr "Подтверждение отправить не удалось. На�
 msgid "Удаление аккаунта"
 msgstr "Удаление аккаунта"
 
-#: apps/catalog/admin.py:69 apps/catalog/admin.py:179
+#: apps/catalog/admin.py:72 apps/catalog/admin.py:202
 msgid "Содержание"
 msgstr "Содержание"
 
-#: apps/catalog/admin.py:71 apps/catalog/admin.py:131 apps/catalog/admin.py:181
-#: apps/comments/admin.py:42 apps/photos/admin.py:218
+#: apps/catalog/admin.py:74 apps/catalog/admin.py:144 apps/catalog/admin.py:204
+#: apps/comments/admin.py:42 apps/photos/admin.py:228
 msgid "Публикация"
 msgstr "Публикация"
 
-#: apps/catalog/admin.py:75 apps/catalog/admin.py:135 apps/catalog/admin.py:185
-#: apps/comments/admin.py:45 apps/photos/admin.py:222
+#: apps/catalog/admin.py:78 apps/catalog/admin.py:148 apps/catalog/admin.py:208
+#: apps/comments/admin.py:45 apps/photos/admin.py:232
 msgid "Служебное"
 msgstr "Служебное"
 
-#: apps/catalog/admin.py:125
+#: apps/catalog/admin.py:92 apps/catalog/admin.py:162 apps/catalog/admin.py:222
+#: apps/photos/admin.py:260 templates/partials/moderator_author_link.html:14
+msgid "Аккаунт автора"
+msgstr "Аккаунт автора"
+
+#: apps/catalog/admin.py:138
 msgid "Приватность"
 msgstr "Приватность"
 
-#: apps/catalog/admin.py:127 apps/catalog/person_forms.py:91
-#: templates/catalog/person_detail.html:94
+#: apps/catalog/admin.py:140 apps/catalog/person_forms.py:91
+#: templates/catalog/person_detail.html:96
 #: templates/catalog/person_edit.html:112
 msgid "Биография"
 msgstr "Биография"
 
-#: apps/catalog/admin.py:176
+#: apps/catalog/admin.py:199
 msgid "Даты и место"
 msgstr "Даты и место"
 
@@ -335,7 +352,7 @@ msgstr "Все десятилетия"
 #: apps/photos/completeness.py:32 apps/photos/forms.py:302
 #: templates/admin/photos/photo/similar.html:31
 #: templates/catalog/partials/roster_form.html:11
-#: templates/photos/photo_detail.html:113
+#: templates/photos/photo_detail.html:116
 msgid "Год"
 msgstr "Год"
 
@@ -764,6 +781,7 @@ msgstr "Имя"
 #: apps/catalog/person_rules.py:31 apps/catalog/person_rules.py:47
 #: apps/photos/forms.py:838 templates/moderation/partials/claim_card.html:20
 #: templates/moderation/partials/person_card.html:46
+#: templates/moderation/user_detail.html:73
 msgid "Фамилия"
 msgstr "Фамилия"
 
@@ -783,7 +801,7 @@ msgid "Год смерти"
 msgstr "Год смерти"
 
 #: apps/catalog/person_forms.py:90 apps/photos/forms.py:841
-#: templates/moderation/partials/person_card.html:92
+#: templates/moderation/partials/person_card.html:97
 msgid "Видимость имени"
 msgstr "Видимость имени"
 
@@ -833,6 +851,7 @@ msgstr "У человека может быть не больше %(limit)s ва
 #: apps/photos/completeness.py:33 apps/photos/forms.py:251
 #: apps/photos/forms.py:639 apps/photos/models.py:431
 #: apps/search/services.py:158 templates/admin/photos/photo/similar.html:32
+#: templates/moderation/user_detail.html:173
 msgid "Команда"
 msgstr "Команда"
 
@@ -850,7 +869,8 @@ msgstr "По год"
 
 #: apps/catalog/person_forms.py:350 apps/photos/forms.py:714
 #: apps/photos/forms.py:772 apps/photos/forms.py:805
-#: templates/accounts/profile.html:29 templates/photos/partials/people.html:86
+#: templates/accounts/profile.html:29 templates/moderation/user_detail.html:30
+#: templates/photos/partials/people.html:86
 msgid "Роль"
 msgstr "Роль"
 
@@ -917,9 +937,9 @@ msgstr "Такая команда уже указана."
 msgid "У человека уже максимум команд (%(limit)s)."
 msgstr "У человека уже максимум команд (%(limit)s)."
 
-#: apps/catalog/person_rules.py:33 apps/catalog/views.py:255
-#: apps/catalog/views.py:263 apps/catalog/views.py:366
-#: apps/catalog/views.py:921 apps/catalog/views.py:966
+#: apps/catalog/person_rules.py:33 apps/catalog/views.py:257
+#: apps/catalog/views.py:265 apps/catalog/views.py:371
+#: apps/catalog/views.py:976 apps/catalog/views.py:1021
 #: apps/photos/models.py:431 apps/search/services.py:108
 #: templates/catalog/team_list.html:11 templates/core/home.html:148
 #: templates/partials/footer.html:12 templates/partials/navbar.html:15
@@ -931,142 +951,148 @@ msgid "Варианты имени"
 msgstr "Варианты имени"
 
 #: apps/catalog/person_rules.py:35 apps/search/services.py:126
-#: templates/catalog/person_detail.html:154
+#: templates/catalog/person_detail.html:156
 msgid "Фотографии"
 msgstr "Фотографии"
 
-#: apps/catalog/views.py:77
+#: apps/catalog/views.py:79
 msgid "Этап"
 msgstr "Этап"
 
-#: apps/catalog/views.py:78
+#: apps/catalog/views.py:80
 msgid "Счёт"
 msgstr "Счёт"
 
-#: apps/catalog/views.py:79
+#: apps/catalog/views.py:81
 msgid "Результат"
 msgstr "Результат"
 
-#: apps/catalog/views.py:80
+#: apps/catalog/views.py:82
 msgid "Иннингов"
 msgstr "Иннингов"
 
-#: apps/catalog/views.py:81
+#: apps/catalog/views.py:83
 msgid "Команд"
 msgstr "Команд"
 
-#: apps/catalog/views.py:257
+#: apps/catalog/views.py:259
 msgid "Команды архива SportMemo: города, годы основания и фотографии."
 msgstr "Команды архива SportMemo: города, годы основания и фотографии."
 
-#: apps/catalog/views.py:282 apps/catalog/views.py:288
-#: apps/catalog/views.py:407 apps/catalog/views.py:1060
-#: apps/catalog/views.py:1103 apps/search/services.py:114
+#: apps/catalog/views.py:284 apps/catalog/views.py:290
+#: apps/catalog/views.py:415 apps/catalog/views.py:1115
+#: apps/catalog/views.py:1158 apps/search/services.py:114
 #: templates/catalog/event_list.html:11 templates/partials/footer.html:13
 #: templates/partials/navbar.html:18
 msgid "События"
 msgstr "События"
 
-#: apps/catalog/views.py:283
+#: apps/catalog/views.py:285
 msgid "Турниры, серии и товарищеские встречи в архиве SportMemo."
 msgstr "Турниры, серии и товарищеские встречи в архиве SportMemo."
 
-#: apps/catalog/views.py:352
+#: apps/catalog/views.py:357
 #, python-format
 msgid "Команда «%(name)s» в архиве SportMemo."
 msgstr "Команда «%(name)s» в архиве SportMemo."
 
-#: apps/catalog/views.py:398
+#: apps/catalog/views.py:403
 #, python-format
 msgid "Событие «%(name)s» в архиве SportMemo."
 msgstr "Событие «%(name)s» в архиве SportMemo."
 
-#: apps/catalog/views.py:501
+#: apps/catalog/views.py:512
 #, python-format
 msgid "Человек %(name)s в архиве SportMemo."
 msgstr "Человек %(name)s в архиве SportMemo."
 
-#: apps/catalog/views.py:578
+#: apps/catalog/views.py:589
 #, python-format
 msgid "Карьера, строка %(row)s"
 msgstr "Карьера, строка %(row)s"
 
-#: apps/catalog/views.py:638 templates/catalog/person_edit.html:13
+#: apps/catalog/views.py:649 templates/catalog/person_edit.html:13
 msgid "Редактирование сведений"
 msgstr "Редактирование сведений"
 
-#: apps/catalog/views.py:638 apps/catalog/views.py:646
+#: apps/catalog/views.py:649 apps/catalog/views.py:657
 msgid "Дополнение сведений"
 msgstr "Дополнение сведений"
 
-#: apps/catalog/views.py:646 apps/catalog/views.py:968
-#: apps/catalog/views.py:1105
+#: apps/catalog/views.py:657 apps/catalog/views.py:1023
+#: apps/catalog/views.py:1160
 msgid "Редактирование"
 msgstr "Редактирование"
 
-#: apps/catalog/views.py:731 apps/catalog/views.py:946
-#: apps/catalog/views.py:1083 apps/photos/views.py:466
+#: apps/catalog/views.py:742 apps/catalog/views.py:1001
+#: apps/catalog/views.py:1138 apps/photos/views.py:467
 msgid "Изменения сохранены."
 msgstr "Изменения сохранены."
 
-#: apps/catalog/views.py:739 apps/photos/views.py:653
+#: apps/catalog/views.py:750 apps/photos/views.py:654
 msgid "Спасибо! Сведения дополнены."
 msgstr "Спасибо! Сведения дополнены."
 
-#: apps/catalog/views.py:741
+#: apps/catalog/views.py:752
 msgid "Сведения уже дополнили. Спасибо!"
 msgstr "Сведения уже дополнили. Спасибо!"
 
-#: apps/catalog/views.py:817
+#: apps/catalog/views.py:825
 msgid "Заявка уже на рассмотрении."
 msgstr "Заявка уже на рассмотрении."
 
-#: apps/catalog/views.py:822
+#: apps/catalog/views.py:828 apps/catalog/views.py:838
 msgid "Эту карточку сейчас нельзя заявить."
 msgstr "Эту карточку сейчас нельзя заявить."
 
-#: apps/catalog/views.py:824
-msgid "Заявка отправлена. Модератор проверит её."
-msgstr "Заявка отправлена. Модератор проверит её."
+#: apps/catalog/views.py:843
+msgid "Заявка отправлена. Модератор проверит её и может написать вам на почту."
+msgstr "Заявка отправлена. Модератор проверит её и может написать вам на "
+"почту."
 
-#: apps/catalog/views.py:847
+#: apps/catalog/views.py:867 apps/catalog/views.py:876
+#: templates/catalog/person_claim.html:11
+msgid "Заявка «Это я»"
+msgstr "Заявка «Это я»"
+
+#: apps/catalog/views.py:902
 msgid "Фотография не найдена."
 msgstr "Фотография не найдена."
 
-#: apps/catalog/views.py:851
+#: apps/catalog/views.py:906
 msgid "Человек не отмечен на этой фотографии."
 msgstr "Человек не отмечен на этой фотографии."
 
-#: apps/catalog/views.py:855
+#: apps/catalog/views.py:910
 msgid "Это фото уже главное."
 msgstr "Это фото уже главное."
 
-#: apps/catalog/views.py:860
+#: apps/catalog/views.py:915
 msgid "Фото стало главным."
 msgstr "Фото стало главным."
 
-#: apps/catalog/views.py:891
+#: apps/catalog/views.py:946
 msgid "Команда создана и опубликована."
 msgstr "Команда создана и опубликована."
 
-#: apps/catalog/views.py:895
+#: apps/catalog/views.py:950
 msgid "Команда создана и отправлена на проверку модератору."
 msgstr "Команда создана и отправлена на проверку модератору."
 
-#: apps/catalog/views.py:910 apps/catalog/views.py:915
-#: apps/catalog/views.py:922
+#: apps/catalog/views.py:965 apps/catalog/views.py:970
+#: apps/catalog/views.py:977
 msgid "Новая команда"
 msgstr "Новая команда"
 
-#: apps/catalog/views.py:911 apps/catalog/views.py:1050
+#: apps/catalog/views.py:966 apps/catalog/views.py:1105
 msgid "Создать"
 msgstr "Создать"
 
-#: apps/catalog/views.py:955 apps/catalog/views.py:960
+#: apps/catalog/views.py:1010 apps/catalog/views.py:1015
 msgid "Редактирование команды"
 msgstr "Редактирование команды"
 
-#: apps/catalog/views.py:956 apps/catalog/views.py:1093
+#: apps/catalog/views.py:1011 apps/catalog/views.py:1148
 #: templates/accounts/profile.html:99 templates/catalog/person_edit.html:129
 #: templates/photos/contribute.html:47
 #: templates/photos/partials/people.html:106
@@ -1074,30 +1100,30 @@ msgstr "Редактирование команды"
 msgid "Сохранить"
 msgstr "Сохранить"
 
-#: apps/catalog/views.py:991 apps/catalog/views.py:997
+#: apps/catalog/views.py:1046 apps/catalog/views.py:1052
 #: templates/accounts/profile.html:56 templates/accounts/profile.html:62
 #: templates/catalog/my_teams.html:11 templates/partials/navbar.html:164
 msgid "Мои команды"
 msgstr "Мои команды"
 
-#: apps/catalog/views.py:1030
+#: apps/catalog/views.py:1085
 msgid "Событие создано и опубликовано."
 msgstr "Событие создано и опубликовано."
 
-#: apps/catalog/views.py:1034
+#: apps/catalog/views.py:1089
 msgid "Событие создано и отправлено на проверку модератору."
 msgstr "Событие создано и отправлено на проверку модератору."
 
-#: apps/catalog/views.py:1049 apps/catalog/views.py:1054
-#: apps/catalog/views.py:1061
+#: apps/catalog/views.py:1104 apps/catalog/views.py:1109
+#: apps/catalog/views.py:1116
 msgid "Новое событие"
 msgstr "Новое событие"
 
-#: apps/catalog/views.py:1092 apps/catalog/views.py:1097
+#: apps/catalog/views.py:1147 apps/catalog/views.py:1152
 msgid "Редактирование события"
 msgstr "Редактирование события"
 
-#: apps/catalog/views.py:1124 apps/catalog/views.py:1130
+#: apps/catalog/views.py:1179 apps/catalog/views.py:1185
 #: templates/accounts/profile.html:67 templates/accounts/profile.html:73
 #: templates/catalog/my_events.html:11 templates/partials/navbar.html:167
 msgid "Мои события"
@@ -1166,12 +1192,12 @@ msgid "ответ на"
 msgstr "ответ на"
 
 #: apps/comments/models.py:88 apps/moderation/models.py:53
-#: apps/moderation/models.py:226
+#: apps/moderation/models.py:229
 msgid "тип объекта"
 msgstr "тип объекта"
 
 #: apps/comments/models.py:91 apps/moderation/models.py:56
-#: apps/moderation/models.py:229
+#: apps/moderation/models.py:232
 msgid "id объекта"
 msgstr "id объекта"
 
@@ -1195,11 +1221,11 @@ msgstr "Комментарий отправлен на проверку моде
 msgid "Комментарий добавлен."
 msgstr "Комментарий добавлен."
 
-#: apps/core/admin_mixins.py:44
+#: apps/core/admin_mixins.py:59
 msgid "Опубликовать выбранные"
 msgstr "Опубликовать выбранные"
 
-#: apps/core/admin_mixins.py:52 apps/core/admin_mixins.py:69
+#: apps/core/admin_mixins.py:67 apps/core/admin_mixins.py:84
 #, python-format
 msgid "%(count)d объект обновлён."
 msgid_plural "%(count)d объектов обновлено."
@@ -1208,23 +1234,23 @@ msgstr[1] "%(count)d объекта обновлено."
 msgstr[2] "%(count)d объектов обновлено."
 msgstr[3] "%(count)d объектов обновлено."
 
-#: apps/core/admin_mixins.py:61
+#: apps/core/admin_mixins.py:76
 msgid "Скрыть выбранные"
 msgstr "Скрыть выбранные"
 
-#: apps/core/admin_mixins.py:78
+#: apps/core/admin_mixins.py:93
 msgid "Отклонить выбранные"
 msgstr "Отклонить выбранные"
 
-#: apps/core/admin_mixins.py:93
+#: apps/core/admin_mixins.py:108
 msgid "Мягко удалить выбранные"
 msgstr "Мягко удалить выбранные"
 
-#: apps/core/admin_mixins.py:95
+#: apps/core/admin_mixins.py:110
 msgid "удалено модератором"
 msgstr "удалено модератором"
 
-#: apps/core/admin_mixins.py:104
+#: apps/core/admin_mixins.py:119
 #, python-format
 msgid "%(count)d объект удалён."
 msgid_plural "%(count)d объектов удалено."
@@ -1233,15 +1259,15 @@ msgstr[1] "%(count)d объекта удалено."
 msgstr[2] "%(count)d объектов удалено."
 msgstr[3] "%(count)d объектов удалено."
 
-#: apps/core/admin_mixins.py:113
+#: apps/core/admin_mixins.py:128
 msgid "Восстановить выбранные"
 msgstr "Восстановить выбранные"
 
-#: apps/core/admin_mixins.py:115
+#: apps/core/admin_mixins.py:130
 msgid "восстановлено модератором"
 msgstr "восстановлено модератором"
 
-#: apps/core/admin_mixins.py:124
+#: apps/core/admin_mixins.py:139
 #, python-format
 msgid "%(count)d объект восстановлен."
 msgid_plural "%(count)d объектов восстановлено."
@@ -1250,7 +1276,7 @@ msgstr[1] "%(count)d объекта восстановлено."
 msgstr[2] "%(count)d объектов восстановлено."
 msgstr[3] "%(count)d объектов восстановлено."
 
-#: apps/core/admin_mixins.py:155
+#: apps/core/admin_mixins.py:170
 #, python-format
 msgid "%(count)d объект пропущен: нет области модерации."
 msgid_plural "%(count)d объектов пропущено: нет области модерации."
@@ -1259,7 +1285,7 @@ msgstr[1] "%(count)d объекта пропущено: нет области м
 msgstr[2] "%(count)d объектов пропущено: нет области модерации."
 msgstr[3] "%(count)d объектов пропущено: нет области модерации."
 
-#: apps/core/admin_mixins.py:203
+#: apps/core/admin_mixins.py:218
 #, python-format
 msgid "%(count)d объект отклонён."
 msgid_plural "%(count)d объектов отклонено."
@@ -1268,30 +1294,30 @@ msgstr[1] "%(count)d объекта отклонено."
 msgstr[2] "%(count)d объектов отклонено."
 msgstr[3] "%(count)d объектов отклонено."
 
-#: apps/core/admin_mixins.py:222 templates/admin/moderation/reject_form.html:9
+#: apps/core/admin_mixins.py:237 templates/admin/moderation/reject_form.html:9
 #: templates/admin/moderation/reject_form.html:14
 #: templates/moderation/partials/reject_form.html:25
 msgid "Отклонить с причиной"
 msgstr "Отклонить с причиной"
 
-#: apps/core/admin_mixins.py:239
+#: apps/core/admin_mixins.py:254
 msgid "Слить дубликаты в один объект"
 msgstr "Слить дубликаты в один объект"
 
-#: apps/core/admin_mixins.py:295
+#: apps/core/admin_mixins.py:310
 msgid "Выберите целевой объект из списка"
 msgstr "Выберите целевой объект из списка"
 
-#: apps/core/admin_mixins.py:303
+#: apps/core/admin_mixins.py:318
 msgid "слито модератором"
 msgstr "слито модератором"
 
-#: apps/core/admin_mixins.py:310
+#: apps/core/admin_mixins.py:325
 #, python-format
 msgid "Слито в объект #%(target)d"
 msgstr "Слито в объект #%(target)d"
 
-#: apps/core/admin_mixins.py:317
+#: apps/core/admin_mixins.py:332
 #, python-format
 msgid "%(count)d объект слит в «%(target)s»."
 msgid_plural "%(count)d объектов слито в «%(target)s»."
@@ -1300,7 +1326,7 @@ msgstr[1] "%(count)d объекта слито в «%(target)s»."
 msgstr[2] "%(count)d объектов слито в «%(target)s»."
 msgstr[3] "%(count)d объектов слито в «%(target)s»."
 
-#: apps/core/admin_mixins.py:328 templates/admin/core/merge_form.html:9
+#: apps/core/admin_mixins.py:343 templates/admin/core/merge_form.html:9
 #: templates/admin/core/merge_form.html:14
 msgid "Слияние дубликатов"
 msgstr "Слияние дубликатов"
@@ -1386,10 +1412,12 @@ msgid "Письмо отправлено на %(email)s"
 msgstr "Письмо отправлено на %(email)s"
 
 #: apps/core/management/commands/mail_check.py:78
+#: templates/moderation/user_detail.html:35
 msgid "да"
 msgstr "да"
 
 #: apps/core/management/commands/mail_check.py:78
+#: templates/moderation/user_detail.html:37
 msgid "нет"
 msgstr "нет"
 
@@ -1418,7 +1446,7 @@ msgid "отклонено"
 msgstr "отклонено"
 
 #: apps/core/models.py:56 apps/moderation/models.py:77
-#: apps/moderation/models.py:141
+#: apps/moderation/models.py:144
 msgid "статус"
 msgstr "статус"
 
@@ -1451,10 +1479,10 @@ msgid "порядок сортировки"
 msgstr "порядок сортировки"
 
 #: apps/core/schema.py:150 apps/moderation/people.py:145
-#: apps/moderation/queue.py:255 apps/photos/models.py:375
-#: apps/photos/views.py:619 apps/photos/views.py:950 apps/photos/views.py:1118
-#: apps/photos/views.py:1122 templates/photos/my_photos.html:71
-#: templates/photos/photo_detail.html:68
+#: apps/moderation/queue.py:259 apps/moderation/users.py:203
+#: apps/photos/models.py:375 apps/photos/views.py:620 apps/photos/views.py:951
+#: apps/photos/views.py:1119 apps/photos/views.py:1123
+#: templates/photos/my_photos.html:71 templates/photos/photo_detail.html:68
 msgid "Фотография"
 msgstr "Фотография"
 
@@ -1527,7 +1555,7 @@ msgstr ""
 "конкретного снимка или имени."
 
 #: apps/core/views.py:254 apps/core/views.py:261 apps/core/views.py:307
-#: apps/photos/views.py:1112 templates/core/home.html:157
+#: apps/photos/views.py:1113 templates/core/home.html:157
 #: templates/core/year_list.html:11 templates/partials/footer.html:14
 #: templates/partials/navbar.html:21
 msgid "Годы"
@@ -1537,7 +1565,7 @@ msgstr "Годы"
 msgid "Хронология архива SportMemo: годы и фотографии каждого года."
 msgstr "Хронология архива SportMemo: годы и фотографии каждого года."
 
-#: apps/core/views.py:301 apps/core/views.py:308 apps/photos/views.py:1115
+#: apps/core/views.py:301 apps/core/views.py:308 apps/photos/views.py:1116
 #, python-format
 msgid "%(year)s год"
 msgstr "%(year)s год"
@@ -1547,14 +1575,14 @@ msgstr "%(year)s год"
 msgid "Фотографии %(year)s года в архиве SportMemo."
 msgstr "Фотографии %(year)s года в архиве SportMemo."
 
-#: apps/moderation/admin.py:92 apps/moderation/admin.py:202
+#: apps/moderation/admin.py:93 apps/moderation/admin.py:203
 #: templates/admin/moderation/report_decide.html:9
 #: templates/admin/moderation/report_decide.html:14
 #: templates/moderation/partials/report_resolution_form.html:17
 msgid "Решить с текстом"
 msgstr "Решить с текстом"
 
-#: apps/moderation/admin.py:162
+#: apps/moderation/admin.py:163
 #, python-format
 msgid "%(count)d жалоба разобрана."
 msgid_plural "%(count)d жалоб разобрано."
@@ -1563,7 +1591,7 @@ msgstr[1] "%(count)d жалобы разобраны."
 msgstr[2] "%(count)d жалоб разобрано."
 msgstr[3] "%(count)d жалоб разобрано."
 
-#: apps/moderation/admin.py:173
+#: apps/moderation/admin.py:174
 #, python-format
 msgid "%(count)d жалоба уже была разобрана."
 msgid_plural "%(count)d жалоб уже были разобраны."
@@ -1572,7 +1600,7 @@ msgstr[1] "%(count)d жалобы уже были разобраны."
 msgstr[2] "%(count)d жалоб уже было разобрано."
 msgstr[3] "%(count)d жалоб уже было разобрано."
 
-#: apps/moderation/admin.py:184
+#: apps/moderation/admin.py:185
 #, python-format
 msgid "%(count)d жалоба пропущена: нет области модерации."
 msgid_plural "%(count)d жалоб пропущено: нет области модерации."
@@ -1581,45 +1609,54 @@ msgstr[1] "%(count)d жалобы пропущено: нет области мо
 msgstr[2] "%(count)d жалоб пропущено: нет области модерации."
 msgstr[3] "%(count)d жалоб пропущено: нет области модерации."
 
-#: apps/moderation/claims.py:119
+#: apps/moderation/claims.py:135
 msgid "Заявитель не найден."
 msgstr "Заявитель не найден."
 
-#: apps/moderation/claims.py:121
+#: apps/moderation/claims.py:137
 msgid "Аккаунт заявителя недоступен."
 msgstr "Аккаунт заявителя недоступен."
 
-#: apps/moderation/claims.py:123
+#: apps/moderation/claims.py:139
 msgid "У заявителя уже есть карточка."
 msgstr "У заявителя уже есть карточка."
 
-#: apps/moderation/claims.py:127
+#: apps/moderation/claims.py:143
 msgid "Карточка не опубликована."
 msgstr "Карточка не опубликована."
 
-#: apps/moderation/claims.py:129
+#: apps/moderation/claims.py:145
 msgid "Карточка уже принадлежит другому аккаунту."
 msgstr "Карточка уже принадлежит другому аккаунту."
 
-#: apps/moderation/claims.py:172
+#: apps/moderation/claims.py:188
 msgid "Заявка на рассмотрении"
 msgstr "Заявка на рассмотрении"
 
-#: apps/moderation/claims.py:181
+#: apps/moderation/claims.py:197
 msgid "Заявка отклонена"
 msgstr "Заявка отклонена"
 
-#: apps/moderation/claims.py:202
+#: apps/moderation/claims.py:218
 msgid "Это я — подтверждено модератором"
 msgstr "Это я — подтверждено модератором"
 
-#: apps/moderation/claims.py:203
+#: apps/moderation/claims.py:219
 msgid "Карточку ведёт сам человек"
 msgstr "Карточку ведёт сам человек"
 
-#: apps/moderation/claims.py:258 apps/moderation/models.py:179
+#: apps/moderation/claims.py:274 apps/moderation/models.py:182
 msgid "заявитель неизвестен"
 msgstr "заявитель неизвестен"
+
+#: apps/moderation/claims.py:376
+#, python-format
+msgid "Фото: %(photos)d · Комментариев: %(comments)d"
+msgstr "Фото: %(photos)d · Комментариев: %(comments)d"
+
+#: apps/moderation/claims.py:396
+msgid "Заявитель не оставил пояснения."
+msgstr "Заявитель не оставил пояснения."
 
 #: apps/moderation/digest.py:144
 #, python-format
@@ -1653,10 +1690,11 @@ msgstr "Заявка «это я»"
 msgid "заявитель"
 msgstr "заявитель"
 
-#: apps/moderation/digest.py:285 apps/moderation/views.py:529
-#: apps/moderation/views.py:535 templates/moderation/claims.html:11
+#: apps/moderation/digest.py:285 apps/moderation/views.py:530
+#: apps/moderation/views.py:536 apps/moderation/views.py:661
+#: templates/moderation/claims.html:11
 #: templates/moderation/email/digest_notification.txt:12
-#: templates/partials/navbar.html:153
+#: templates/moderation/user_detail.html:56 templates/partials/navbar.html:153
 msgid "Заявки «это я»"
 msgstr "Заявки «это я»"
 
@@ -1689,10 +1727,12 @@ msgid "Решение по вашей жалобе: %(reason)s"
 msgstr "Решение по вашей жалобе: %(reason)s"
 
 #: apps/moderation/emails.py:204
+#, python-format
 msgid "Заявка «Это я» подтверждена: %(name)s"
 msgstr "Заявка «Это я» подтверждена: %(name)s"
 
 #: apps/moderation/emails.py:207
+#, python-format
 msgid "Заявка «Это я» отклонена: %(name)s"
 msgstr "Заявка «Это я» отклонена: %(name)s"
 
@@ -1712,17 +1752,36 @@ msgstr "Решение"
 msgid "Текст решения обязателен"
 msgstr "Текст решения обязателен"
 
-#: apps/moderation/forms.py:86 templates/moderation/email/claim_decision.txt:10
+#: apps/moderation/forms.py:82
+msgid "Расскажите о себе"
+msgstr "Расскажите о себе"
+
+#: apps/moderation/forms.py:90
+msgid "Город, команда, годы, как вас знают в архиве."
+msgstr "Город, команда, годы, как вас знают в архиве."
+
+#: apps/moderation/forms.py:93
+msgid "Это увидит только модератор. Пара слов поможет проверить заявку."
+msgstr "Это увидит только модератор. Пара слов поможет проверить заявку."
+
+#: apps/moderation/forms.py:102
+msgid "Напишите пару слов о себе: модератору нужно понять, что карточка ваша."
+msgstr "Напишите пару слов о себе: модератору нужно понять, что карточка "
+"ваша."
+
+#: apps/moderation/forms.py:126
+#: templates/moderation/email/claim_decision.txt:10
 #: templates/moderation/email/new_report_notification.txt:3
 #: templates/moderation/email/report_author_notification.txt:5
+#: templates/moderation/user_detail.html:87
 msgid "Причина"
 msgstr "Причина"
 
-#: apps/moderation/forms.py:91
+#: apps/moderation/forms.py:131
 msgid "Что не так"
 msgstr "Что не так"
 
-#: apps/moderation/forms.py:98
+#: apps/moderation/forms.py:138
 msgid "Опишите ошибку: что указано неверно и как правильно."
 msgstr "Опишите ошибку: что указано неверно и как правильно."
 
@@ -1818,7 +1877,7 @@ msgstr "решена"
 msgid "отклонена"
 msgstr "отклонена"
 
-#: apps/moderation/models.py:69 apps/moderation/models.py:231
+#: apps/moderation/models.py:69 apps/moderation/models.py:234
 msgid "причина"
 msgstr "причина"
 
@@ -1826,11 +1885,12 @@ msgstr "причина"
 msgid "решение"
 msgstr "решение"
 
-#: apps/moderation/models.py:86 apps/moderation/models.py:150
+#: apps/moderation/models.py:86 apps/moderation/models.py:153
+#: templates/moderation/user_detail.html:79
 msgid "решил"
 msgstr "решил"
 
-#: apps/moderation/models.py:92 apps/moderation/models.py:156
+#: apps/moderation/models.py:92 apps/moderation/models.py:159
 msgid "дата решения"
 msgstr "дата решения"
 
@@ -1846,71 +1906,75 @@ msgstr "жалобы"
 msgid "подтверждена"
 msgstr "подтверждена"
 
-#: apps/moderation/models.py:147
+#: apps/moderation/models.py:142
+msgid "сообщение заявителя"
+msgstr "сообщение заявителя"
+
+#: apps/moderation/models.py:150
 msgid "причина отклонения"
 msgstr "причина отклонения"
 
-#: apps/moderation/models.py:161
+#: apps/moderation/models.py:164
 msgid "заявка «это я»"
 msgstr "заявка «это я»"
 
-#: apps/moderation/models.py:162
+#: apps/moderation/models.py:165
 msgid "заявки «это я»"
 msgstr "заявки «это я»"
 
-#: apps/moderation/models.py:188
+#: apps/moderation/models.py:191
 msgid "скрыть"
 msgstr "скрыть"
 
-#: apps/moderation/models.py:189
+#: apps/moderation/models.py:192
 msgid "опубликовать"
 msgstr "опубликовать"
 
-#: apps/moderation/models.py:190
+#: apps/moderation/models.py:193
 msgid "отклонить"
 msgstr "отклонить"
 
-#: apps/moderation/models.py:191
+#: apps/moderation/models.py:194
 msgid "слить"
 msgstr "слить"
 
-#: apps/moderation/models.py:192
+#: apps/moderation/models.py:195
 msgid "удалить"
 msgstr "удалить"
 
-#: apps/moderation/models.py:193
+#: apps/moderation/models.py:196
 msgid "восстановить"
 msgstr "восстановить"
 
-#: apps/moderation/models.py:197
+#: apps/moderation/models.py:200
 msgid "жалоба решена"
 msgstr "жалоба решена"
 
-#: apps/moderation/models.py:198
+#: apps/moderation/models.py:201
 msgid "жалоба отклонена"
 msgstr "жалоба отклонена"
 
-#: apps/moderation/models.py:201
+#: apps/moderation/models.py:204
 msgid "заявка «это я» подтверждена"
 msgstr "заявка «это я» подтверждена"
 
-#: apps/moderation/models.py:202
+#: apps/moderation/models.py:205
 msgid "заявка «это я» отклонена"
 msgstr "заявка «это я» отклонена"
 
-#: apps/moderation/models.py:219
+#: apps/moderation/models.py:222
 msgid "действие"
 msgstr "действие"
 
-#: apps/moderation/models.py:236
+#: apps/moderation/models.py:239
 msgid "решение модератора"
 msgstr "решение модератора"
 
-#: apps/moderation/models.py:237
+#: apps/moderation/models.py:240
 msgid "решения модераторов"
 msgstr "решения модераторов"
 
-#: apps/moderation/people.py:130 apps/moderation/queue.py:266
+#: apps/moderation/people.py:130 apps/moderation/queue.py:270
 msgid "автор неизвестен"
 msgstr "автор неизвестен"
 
@@ -1924,57 +1988,97 @@ msgstr "снимок удалён"
 
 #: apps/moderation/queue.py:53 apps/photos/completeness.py:34
 #: apps/photos/forms.py:263 apps/search/services.py:164
-#: templates/photos/photo_detail.html:141
+#: templates/moderation/user_detail.html:188
+#: templates/photos/photo_detail.html:144
 msgid "Событие"
 msgstr "Событие"
 
 #: apps/moderation/queue.py:59 apps/photos/forms.py:58
 #: templates/admin/photos/photo/similar.html:30
+#: templates/moderation/user_detail.html:100
 msgid "Фото"
 msgstr "Фото"
 
-#: apps/moderation/reports.py:254
+#: apps/moderation/reports.py:263
 msgid "Автор дополнил сведения"
 msgstr "Автор дополнил сведения"
 
-#: apps/moderation/reports.py:256
+#: apps/moderation/reports.py:265
 msgid "Сведения исправлены"
 msgstr "Сведения исправлены"
 
-#: apps/moderation/reports.py:351
+#: apps/moderation/reports.py:366 apps/moderation/users.py:219
 msgid "объект недоступен"
 msgstr "объект недоступен"
 
-#: apps/moderation/reports.py:353 apps/moderation/reports.py:355
+#: apps/moderation/reports.py:368 apps/moderation/reports.py:370
+#: apps/moderation/users.py:222
 msgid "объект удалён"
 msgstr "объект удалён"
 
-#: apps/moderation/reports.py:376
+#: apps/moderation/reports.py:391
 #: templates/moderation/email/new_report_notification.txt:7
 msgid "анонимно"
 msgstr "анонимно"
 
-#: apps/moderation/views.py:109 templates/partials/report_link.html:19
+#: apps/moderation/users.py:97 apps/moderation/users.py:118
+msgid "email подтверждён"
+msgstr "email подтверждён"
+
+#: apps/moderation/users.py:97 apps/moderation/users.py:120
+msgid "email не подтверждён"
+msgstr "email не подтверждён"
+
+#: apps/moderation/users.py:131
+msgid "Отключён"
+msgstr "Отключён"
+
+#: apps/moderation/users.py:132
+msgid "Активен"
+msgstr "Активен"
+
+#: apps/moderation/users.py:138
+msgid "суперадминистратор"
+msgstr "суперадминистратор"
+
+#: apps/moderation/users.py:145
+msgid "все виды спорта"
+msgstr "все виды спорта"
+
+#: apps/moderation/users.py:180 apps/moderation/users.py:458
+msgid "Слито"
+msgstr "Слито"
+
+#: apps/moderation/users.py:182 apps/moderation/users.py:460
+#: apps/photos/models.py:146
+msgid "Удалено"
+msgstr "Удалено"
+
+#: apps/moderation/users.py:400
+msgid "Без подписи"
+msgstr "Без подписи"
+
+#: apps/moderation/views.py:110 templates/partials/report_link.html:19
 msgid "Уточнить сведения"
 msgstr "Уточнить сведения"
 
-#: apps/moderation/views.py:109 templates/partials/report_link.html:23
+#: apps/moderation/views.py:110 templates/partials/report_link.html:23
 msgid "Сообщить о нарушении"
 msgstr "Сообщить о нарушении"
 
-#: apps/moderation/views.py:117 apps/moderation/views.py:150
+#: apps/moderation/views.py:118 apps/moderation/views.py:151
 msgid "Спасибо! Модератор проверит."
 msgstr "Спасибо! Модератор проверит."
 
-#: apps/moderation/views.py:122
+#: apps/moderation/views.py:123
 msgid "Жалоба на этот объект уже отправлена."
 msgstr "Жалоба на этот объект уже отправлена."
 
-#: apps/moderation/views.py:147
+#: apps/moderation/views.py:148
 msgid "Спасибо! Уточнение отправлено автору."
 msgstr "Спасибо! Уточнение отправлено автору."
 
-#: apps/moderation/views.py:158
+#: apps/moderation/views.py:159
 #, python-format
 msgid ""
 "Если жалоба о приватности или правах, ответить вам мы сможем только по "
@@ -1983,148 +2087,149 @@ msgstr ""
 "Если жалоба о приватности или правах, ответить вам мы сможем только по "
 "адресу %(email)s."
 
-#: apps/moderation/views.py:234 apps/moderation/views.py:240
+#: apps/moderation/views.py:235 apps/moderation/views.py:241
 #: templates/moderation/queue.html:11
 msgid "Очередь черновиков"
 msgstr "Очередь черновиков"
 
-#: apps/moderation/views.py:315 apps/moderation/views.py:356
-#: apps/moderation/views.py:461 apps/moderation/views.py:495
-#: apps/moderation/views.py:592 apps/moderation/views.py:621
-#: apps/moderation/views.py:745 apps/moderation/views.py:765
+#: apps/moderation/views.py:316 apps/moderation/views.py:357
+#: apps/moderation/views.py:462 apps/moderation/views.py:496
+#: apps/moderation/views.py:593 apps/moderation/views.py:622
+#: apps/moderation/views.py:786 apps/moderation/views.py:806
 msgid "Уже обработано"
 msgstr "Уже обработано"
 
-#: apps/moderation/views.py:321
+#: apps/moderation/views.py:322
 #, python-format
 msgid "%(kind)s: опубликовано."
 msgstr "%(kind)s: опубликовано."
 
-#: apps/moderation/views.py:330
+#: apps/moderation/views.py:331
 #, python-format
 msgid "Людей опубликовано: %(count)s."
 msgstr "Людей опубликовано: %(count)s."
 
-#: apps/moderation/views.py:336
+#: apps/moderation/views.py:337
 #, python-format
 msgid "Своих людей публикует другой модератор: %(count)s."
 msgstr "Своих людей публикует другой модератор: %(count)s."
 
-#: apps/moderation/views.py:347
+#: apps/moderation/views.py:348
 #, python-format
 msgid "%(kind)s: отклонено, автор увидит причину."
 msgstr "%(kind)s: отклонено, автор увидит причину."
 
-#: apps/moderation/views.py:351 apps/moderation/views.py:490
-#: apps/moderation/views.py:616 apps/moderation/views.py:767
+#: apps/moderation/views.py:352 apps/moderation/views.py:491
+#: apps/moderation/views.py:617 apps/moderation/views.py:808
 msgid "Неизвестное действие"
 msgstr "Неизвестное действие"
 
-#: apps/moderation/views.py:391 apps/moderation/views.py:397
+#: apps/moderation/views.py:392 apps/moderation/views.py:398
 #: apps/search/services.py:120
 #: templates/moderation/email/digest_notification.txt:11
 #: templates/moderation/people.html:11 templates/partials/navbar.html:147
 msgid "Люди"
 msgstr "Люди"
 
-#: apps/moderation/views.py:470
+#: apps/moderation/views.py:471
 msgid "Неизвестная видимость имени"
 msgstr "Неизвестная видимость имени"
 
-#: apps/moderation/views.py:479
+#: apps/moderation/views.py:480
 msgid "Человек опубликован."
 msgstr "Человек опубликован."
 
-#: apps/moderation/views.py:488
+#: apps/moderation/views.py:489
 msgid "Человек отклонён, автор увидит причину."
 msgstr "Человек отклонён, автор увидит причину."
 
-#: apps/moderation/views.py:605
+#: apps/moderation/views.py:606
 msgid "Заявка подтверждена: карточка связана с аккаунтом."
 msgstr "Заявка подтверждена: карточка связана с аккаунтом."
 
-#: apps/moderation/views.py:614
+#: apps/moderation/views.py:615
 msgid "Заявка отклонена, заявитель увидит причину."
 msgstr "Заявка отклонена, заявитель увидит причину."
 
-#: apps/moderation/views.py:663 apps/moderation/views.py:669
+#: apps/moderation/views.py:704 apps/moderation/views.py:710
 #: templates/moderation/email/digest_notification.txt:13
-#: templates/moderation/report_list.html:11 templates/partials/navbar.html:159
+#: templates/moderation/report_list.html:11
+#: templates/moderation/user_detail.html:200 templates/partials/navbar.html:159
 msgid "Жалобы"
 msgstr "Жалобы"
 
-#: apps/moderation/views.py:751
+#: apps/moderation/views.py:792
 msgid "Жалоба взята в работу"
 msgstr "Жалоба взята в работу"
 
-#: apps/moderation/views.py:752
+#: apps/moderation/views.py:793
 msgid "Жалоба уже в работе"
 msgstr "Жалоба уже в работе"
 
-#: apps/moderation/views.py:761
+#: apps/moderation/views.py:802
 msgid "Жалоба решена"
 msgstr "Жалоба решена"
 
-#: apps/moderation/views.py:764
+#: apps/moderation/views.py:805
 msgid "Жалоба отклонена"
 msgstr "Жалоба отклонена"
 
-#: apps/photos/admin.py:181
+#: apps/photos/admin.py:184
 msgid "Привязка"
 msgstr "Привязка"
 
-#: apps/photos/admin.py:195
+#: apps/photos/admin.py:198
 msgid "Производные"
 msgstr "Производные"
 
-#: apps/photos/admin.py:210
+#: apps/photos/admin.py:213
 msgid "Обработка"
 msgstr "Обработка"
 
-#: apps/photos/admin.py:250 apps/photos/admin.py:286
+#: apps/photos/admin.py:267 apps/photos/admin.py:303
 #: templates/admin/photos/photo/similar.html:10
 #: templates/admin/photos/photo/similar.html:15
 msgid "Похожие фото"
 msgstr "Похожие фото"
 
-#: apps/photos/admin.py:262
+#: apps/photos/admin.py:279
 msgid "Показать похожие фото"
 msgstr "Показать похожие фото"
 
-#: apps/photos/admin.py:294
+#: apps/photos/admin.py:311
 msgid "Рамка кропа"
 msgstr "Рамка кропа"
 
-#: apps/photos/admin.py:313
+#: apps/photos/admin.py:330
 msgid "Оригинал не загружен"
 msgstr "Оригинал не загружен"
 
-#: apps/photos/admin.py:318
+#: apps/photos/admin.py:335
 msgid "Без кропа: показывается весь кадр"
 msgstr "Без кропа: показывается весь кадр"
 
-#: apps/photos/admin.py:324
+#: apps/photos/admin.py:341
 msgid "Рамка недоступна: в данных кропа нет размера кадра"
 msgstr "Рамка недоступна: в данных кропа нет размера кадра"
 
-#: apps/photos/admin.py:338
+#: apps/photos/admin.py:355
 msgid "Затемнено то, что осталось за кадром."
 msgstr "Затемнено то, что осталось за кадром."
 
-#: apps/photos/admin.py:341
+#: apps/photos/admin.py:358
 #, python-format
 msgid "Кадр повёрнут на %(degrees)s°."
 msgstr "Кадр повёрнут на %(degrees)s°."
 
-#: apps/photos/admin.py:344
+#: apps/photos/admin.py:361
 msgid "Зеркальная ориентация: рамка может быть неточной."
 msgstr "Зеркальная ориентация: рамка может быть неточной."
 
-#: apps/photos/admin.py:358
+#: apps/photos/admin.py:375
 msgid "Обработать заново"
 msgstr "Обработать заново"
 
-#: apps/photos/admin.py:377
+#: apps/photos/admin.py:394
 #, python-format
 msgid "Поставлено в обработку: %(count)d."
 msgstr "Поставлено в обработку: %(count)d."
@@ -2157,13 +2262,13 @@ msgstr "Уборка не удаляет фото: вернуть его в сп
 msgid "Подпись"
 msgstr "Подпись"
 
-#: apps/photos/completeness.py:36 templates/photos/photo_detail.html:160
-#: templates/photos/photo_detail.html:186
+#: apps/photos/completeness.py:36 templates/photos/photo_detail.html:163
+#: templates/photos/photo_detail.html:189
 msgid "Источник"
 msgstr "Источник"
 
 #: apps/photos/completeness.py:48 templates/photos/partials/people.html:14
-#: templates/photos/photo_detail.html:217
+#: templates/photos/photo_detail.html:220
 msgid "Люди на фото"
 msgstr "Люди на фото"
 
@@ -2241,7 +2346,7 @@ msgstr "не указано"
 msgid "Откуда у вас этот снимок. Необязательно."
 msgstr "Откуда у вас этот снимок. Необязательно."
 
-#: apps/photos/forms.py:304 templates/photos/photo_detail.html:195
+#: apps/photos/forms.py:304 templates/photos/photo_detail.html:198
 msgid "Уточнение"
 msgstr "Уточнение"
 
@@ -2450,10 +2555,6 @@ msgstr "обработано"
 #: apps/photos/models.py:139 apps/photos/models.py:277
 msgid "ошибка обработки"
 msgstr "ошибка обработки"
-
-#: apps/photos/models.py:146
-msgid "Удалено"
-msgstr "Удалено"
 
 #: apps/photos/models.py:147
 msgid "Ошибка обработки"
@@ -2682,7 +2783,7 @@ msgstr "Хранилище недоступно, попробуйте позже
 msgid "Ошибка обработки: %(error)s"
 msgstr "Ошибка обработки: %(error)s"
 
-#: apps/photos/views.py:412
+#: apps/photos/views.py:413
 msgid ""
 "Файл сохранён, фотография обрабатывается. Заполните данные о снимке — их "
 "можно изменить позже."
@@ -2690,153 +2791,153 @@ msgstr ""
 "Файл сохранён, фотография обрабатывается. Заполните данные о снимке — их "
 "можно изменить позже."
 
-#: apps/photos/views.py:425 apps/photos/views.py:431
+#: apps/photos/views.py:426 apps/photos/views.py:432
 #: templates/photos/photo_form.html:11
 msgid "Загрузка фото"
 msgstr "Загрузка фото"
 
-#: apps/photos/views.py:463
+#: apps/photos/views.py:464
 msgid "Изменения сохранены. Фото остаётся опубликованным."
 msgstr "Изменения сохранены. Фото остаётся опубликованным."
 
-#: apps/photos/views.py:497
+#: apps/photos/views.py:498
 msgid "Фото отправлено на проверку."
 msgstr "Фото отправлено на проверку."
 
-#: apps/photos/views.py:499
+#: apps/photos/views.py:500
 msgid "Фото уже не ждёт повторной проверки."
 msgstr "Фото уже не ждёт повторной проверки."
 
-#: apps/photos/views.py:548 apps/photos/views.py:555 apps/photos/views.py:941
+#: apps/photos/views.py:549 apps/photos/views.py:556 apps/photos/views.py:942
 #: templates/photos/photo_details.html:11
 msgid "Данные фотографии"
 msgstr "Данные фотографии"
 
-#: apps/photos/views.py:554 apps/photos/views.py:938 apps/photos/views.py:1004
-#: apps/photos/views.py:1010 templates/partials/navbar.html:170
+#: apps/photos/views.py:555 apps/photos/views.py:939 apps/photos/views.py:1005
+#: apps/photos/views.py:1011 templates/partials/navbar.html:170
 #: templates/photos/my_photos.html:13 templates/photos/photo_details.html:59
 #: templates/photos/photo_form.html:130
 msgid "Мои фото"
 msgstr "Мои фото"
 
-#: apps/photos/views.py:611 apps/photos/views.py:621 apps/photos/views.py:954
+#: apps/photos/views.py:612 apps/photos/views.py:622 apps/photos/views.py:955
 #: templates/catalog/partials/person_actions.html:20
 #: templates/catalog/person_edit.html:15 templates/photos/contribute.html:11
 #: templates/photos/partials/missing.html:33
 msgid "Дополнить сведения"
 msgstr "Дополнить сведения"
 
-#: apps/photos/views.py:692 apps/photos/views.py:904
+#: apps/photos/views.py:693 apps/photos/views.py:905
 #, python-format
 msgid "За сутки можно добавить не больше %(limit)s человек. Попробуйте позже."
 msgstr "За сутки можно добавить не больше %(limit)s человек. Попробуйте позже."
 
-#: apps/photos/views.py:708
+#: apps/photos/views.py:709
 msgid "Человек отмечен на фото."
 msgstr "Человек отмечен на фото."
 
-#: apps/photos/views.py:710
+#: apps/photos/views.py:711
 msgid "Этот человек уже отмечен на фото."
 msgstr "Этот человек уже отмечен на фото."
 
-#: apps/photos/views.py:714 apps/photos/views.py:890
+#: apps/photos/views.py:715 apps/photos/views.py:891
 #: templates/photos/partials/people.html:137
 #, python-format
 msgid "На одном фото можно отметить не больше %(max)s человек."
 msgstr "На одном фото можно отметить не больше %(max)s человек."
 
-#: apps/photos/views.py:733
+#: apps/photos/views.py:734
 msgid "Отметка снята."
 msgstr "Отметка снята."
 
-#: apps/photos/views.py:735
+#: apps/photos/views.py:736
 msgid "Отметки уже нет."
 msgstr "Отметки уже нет."
 
-#: apps/photos/views.py:755
+#: apps/photos/views.py:756
 msgid "Отметка обновлена."
 msgstr "Отметка обновлена."
 
-#: apps/photos/views.py:757
+#: apps/photos/views.py:758
 msgid "Проверьте роль и позицию в кадре."
 msgstr "Проверьте роль и позицию в кадре."
 
-#: apps/photos/views.py:794
+#: apps/photos/views.py:795
 #, python-format
 msgid "За сутки можно добавить не больше %(limit)s полей. Попробуйте позже."
 msgstr "За сутки можно добавить не больше %(limit)s полей. Попробуйте позже."
 
-#: apps/photos/views.py:803 apps/photos/views.py:818
+#: apps/photos/views.py:804 apps/photos/views.py:819
 #: templates/photos/partials/photo_teams.html:103
 #, python-format
 msgid "На одном фото можно указать не больше %(max)s команд."
 msgstr "На одном фото можно указать не больше %(max)s команд."
 
-#: apps/photos/views.py:812
+#: apps/photos/views.py:813
 msgid "Команда добавлена на фото."
 msgstr "Команда добавлена на фото."
 
-#: apps/photos/views.py:814
+#: apps/photos/views.py:815
 msgid "Эта команда уже указана на фото."
 msgstr "Эта команда уже указана на фото."
 
-#: apps/photos/views.py:840
+#: apps/photos/views.py:841
 msgid "Основную команду меняют, а не убирают."
 msgstr "Основную команду меняют, а не убирают."
 
-#: apps/photos/views.py:842
+#: apps/photos/views.py:843
 msgid "Команда убрана с фото."
 msgstr "Команда убрана с фото."
 
-#: apps/photos/views.py:844
+#: apps/photos/views.py:845
 msgid "Команды уже нет."
 msgstr "Команды уже нет."
 
-#: apps/photos/views.py:860
+#: apps/photos/views.py:861
 msgid "Основная команда изменена."
 msgstr "Основная команда изменена."
 
-#: apps/photos/views.py:862
+#: apps/photos/views.py:863
 msgid "Команда уже основная."
 msgstr "Команда уже основная."
 
-#: apps/photos/views.py:921
+#: apps/photos/views.py:922
 #, python-format
 msgid "Человек добавлен на фото: %(name)s."
 msgstr "Человек добавлен на фото: %(name)s."
 
-#: apps/photos/views.py:943 apps/photos/views.py:956 apps/photos/views.py:967
+#: apps/photos/views.py:944 apps/photos/views.py:957 apps/photos/views.py:968
 #: templates/photos/person_form.html:11
 msgid "Новый человек"
 msgstr "Новый человек"
 
-#: apps/photos/views.py:1049
+#: apps/photos/views.py:1050
 msgid "Фото убрано из списка. Вернуть его можно на вкладке «Убранные»."
 msgstr "Фото убрано из списка. Вернуть его можно на вкладке «Убранные»."
 
-#: apps/photos/views.py:1052
+#: apps/photos/views.py:1053
 msgid "Фото уже убрано из списка."
 msgstr "Фото уже убрано из списка."
 
-#: apps/photos/views.py:1061
+#: apps/photos/views.py:1062
 msgid "Фото возвращено в список."
 msgstr "Фото возвращено в список."
 
-#: apps/photos/views.py:1063
+#: apps/photos/views.py:1064
 msgid "Фото уже в списке."
 msgstr "Фото уже в списке."
 
-#: apps/photos/views.py:1174
+#: apps/photos/views.py:1180
 msgid "Фотография из архива SportMemo"
 msgstr "Фотография из архива SportMemo"
 
-#: apps/photos/views.py:1221 apps/photos/views.py:1230
+#: apps/photos/views.py:1227 apps/photos/views.py:1236
 #: templates/partials/footer.html:15 templates/photos/identify.html:11
 #: templates/photos/partials/card.html:29
 msgid "Помогите опознать"
 msgstr "Помогите опознать"
 
-#: apps/photos/views.py:1223
+#: apps/photos/views.py:1229
 msgid ""
 "Неполные фотографии архива SportMemo: помогите указать год, команду, событие "
 "или людей на снимке."
@@ -2962,7 +3063,7 @@ msgid "Подтвердите, что адрес %(email)s принадлежи�
 msgstr "Подтвердите, что адрес %(email)s принадлежит вам."
 
 #: templates/account/email_confirm.html:22
-#: templates/moderation/partials/claim_card.html:45
+#: templates/moderation/partials/claim_card.html:73
 msgid "Подтвердить"
 msgstr "Подтвердить"
 
@@ -3080,8 +3181,8 @@ msgstr "Сохранить пароль"
 #: templates/admin/core/merge_form.html:48
 #: templates/admin/moderation/reject_form.html:47
 #: templates/admin/moderation/report_decide.html:52
-#: templates/catalog/event_form.html:101 templates/catalog/person_edit.html:131
-#: templates/catalog/team_form.html:102
+#: templates/catalog/event_form.html:101 templates/catalog/person_claim.html:75
+#: templates/catalog/person_edit.html:131 templates/catalog/team_form.html:102
 #: templates/moderation/report_form.html:69
 #: templates/photos/person_form.html:120
 msgid "Отмена"
@@ -3226,15 +3327,11 @@ msgstr ""
 msgid "Если вы не удаляли аккаунт, напишите на"
 msgstr "Если вы не удаляли аккаунт, напишите на"
 
-#: templates/accounts/profile.html:17
-msgid "Аккаунт"
-msgstr "Аккаунт"
-
-#: templates/accounts/profile.html:19
+#: templates/accounts/profile.html:19 templates/moderation/user_detail.html:18
 msgid "Email"
 msgstr "Email"
 
-#: templates/accounts/profile.html:21
+#: templates/accounts/profile.html:21 templates/moderation/user_detail.html:26
 msgid "Дата регистрации"
 msgstr "Дата регистрации"
 
@@ -3252,9 +3349,10 @@ msgstr "Аккаунт пока не связан ни с одним челов�
 
 #: templates/accounts/profile.html:50
 msgid ""
-"Если ваша карточка уже есть в архиве, откройте её и отправьте заявку «Это я» "
-"— модератор проверит её."
-msgstr "Если ваша карточка уже есть в архиве, откройте её и отправьте заявку «Это я» — модератор проверит её."
+"Если ваша карточка уже есть в архиве, откройте её, нажмите «Это я» и "
+"расскажите о себе — модератор проверит заявку."
+msgstr "Если ваша карточка уже есть в архиве, откройте её, нажмите «Это я» и "
+"расскажите о себе — модератор проверит заявку."
 
 #: templates/accounts/profile.html:58
 msgid "Команды, которые вы завели в архиве."
@@ -3428,25 +3526,25 @@ msgstr "Похожих не найдено"
 msgid "Вернуться к фото"
 msgstr "Вернуться к фото"
 
-#: templates/catalog/event_detail.html:33 templates/catalog/my_events.html:38
+#: templates/catalog/event_detail.html:35 templates/catalog/my_events.html:38
 #: templates/catalog/my_teams.html:38
 #: templates/catalog/partials/person_actions.html:14
-#: templates/catalog/team_detail.html:38
-#: templates/moderation/partials/claim_card.html:29
-#: templates/moderation/partials/person_card.html:77
-#: templates/photos/photo_detail.html:94
+#: templates/catalog/team_detail.html:40
+#: templates/moderation/partials/claim_card.html:54
+#: templates/moderation/partials/person_card.html:82
+#: templates/photos/photo_detail.html:97
 msgid "Редактировать"
 msgstr "Редактировать"
 
-#: templates/catalog/event_detail.html:46
+#: templates/catalog/event_detail.html:48
 msgid "Итоги"
 msgstr "Итоги"
 
-#: templates/catalog/event_detail.html:53
+#: templates/catalog/event_detail.html:55
 msgid "Команды-участники"
 msgstr "Команды-участники"
 
-#: templates/catalog/event_detail.html:79
+#: templates/catalog/event_detail.html:81
 msgid "Фотографии события"
 msgstr "Фотографии события"
 
@@ -3592,24 +3690,28 @@ msgid "Применить"
 msgstr "Применить"
 
 #: templates/catalog/partials/person_card.html:19
+#: templates/catalog/person_claim.html:31
 #: templates/catalog/person_detail.html:37
 #, python-format
 msgid "род. %(year)s"
 msgstr "род. %(year)s"
 
 #: templates/catalog/partials/person_card.html:21
+#: templates/catalog/person_claim.html:35
 #: templates/catalog/person_detail.html:41
 #, python-format
 msgid "ум. %(year)s"
 msgstr "ум. %(year)s"
 
-#: templates/catalog/partials/person_claim.html:23
+#: templates/catalog/partials/person_claim.html:20
 msgid "Это я"
 msgstr "Это я"
 
-#: templates/catalog/partials/person_claim.html:26
-msgid "Заявку проверит модератор"
-msgstr "Заявку проверит модератор"
+#: templates/catalog/partials/person_claim.html:23
+msgid ""
+"Если на карточке вы - нажмите и расскажите о себе. Заявку проверит модератор."
+msgstr "Если на карточке вы - нажмите и расскажите о себе. Заявку проверит "
+"модератор."
 
 #: templates/catalog/partials/person_membership_row.html:44
 #: templates/photos/partials/details_fields.html:86
@@ -3619,7 +3721,7 @@ msgid "Создать команду «%(name)s»"
 msgstr "Создать команду «%(name)s»"
 
 #: templates/catalog/partials/person_memberships.html:9
-#: templates/catalog/person_detail.html:108
+#: templates/catalog/person_detail.html:110
 msgid "Карьера"
 msgstr "Карьера"
 
@@ -3664,31 +3766,54 @@ msgstr "Показать все годы"
 msgid "осн. %(year)s"
 msgstr "осн. %(year)s"
 
+#: templates/catalog/person_claim.html:13
+msgid ""
+"Если карточка ниже - это вы, подтвердите заявку. Модератор проверит её и "
+"свяжет карточку с вашим аккаунтом. После подтверждения вы сможете править "
+"карточку сами."
+msgstr "Если карточка ниже - это вы, подтвердите заявку. Модератор проверит "
+"её и свяжет карточку с вашим аккаунтом. После подтверждения вы "
+"сможете править карточку сами."
+
+#: templates/catalog/person_claim.html:20
 #: templates/catalog/person_detail.html:19
 #: templates/photos/partials/people.html:39
 msgid "Главное фото"
 msgstr "Главное фото"
 
-#: templates/catalog/person_detail.html:71
+#: templates/catalog/person_claim.html:45
+msgid "Если вы не уверены, что это ваша карточка, не отправляйте заявку."
+msgstr "Если вы не уверены, что это ваша карточка, не отправляйте заявку."
+
+#: templates/catalog/person_claim.html:50
+#, python-format
+msgid "Прошлая заявка отклонена: %(reason)s"
+msgstr "Прошлая заявка отклонена: %(reason)s"
+
+#: templates/catalog/person_claim.html:72
+msgid "Отправить заявку"
+msgstr "Отправить заявку"
+
+#: templates/catalog/person_detail.html:73
 #: templates/photos/partials/missing.html:16
 msgid "Чего не хватает"
 msgstr "Чего не хватает"
 
-#: templates/catalog/person_detail.html:73 templates/photos/identify.html:13
+#: templates/catalog/person_detail.html:75 templates/photos/identify.html:13
 #: templates/photos/partials/missing.html:18
 msgid "Архив дополняется сообществом: если вы знаете эти сведения, помогите."
 msgstr "Архив дополняется сообществом: если вы знаете эти сведения, помогите."
 
-#: templates/catalog/person_detail.html:101
-#: templates/catalog/team_detail.html:51
+#: templates/catalog/person_detail.html:103
+#: templates/catalog/team_detail.html:53
 msgid "Дополнительно"
 msgstr "Дополнительно"
 
-#: templates/catalog/person_detail.html:137
+#: templates/catalog/person_detail.html:139
 msgid "по снимкам"
 msgstr "по снимкам"
 
-#: templates/catalog/person_detail.html:168
+#: templates/catalog/person_detail.html:170
 msgid "Также известен как"
 msgstr "Также известен как"
 
@@ -3751,24 +3876,24 @@ msgstr ""
 msgid "основана в %(year)s"
 msgstr "основана в %(year)s"
 
-#: templates/catalog/team_detail.html:58
+#: templates/catalog/team_detail.html:60
 msgid "Фотографии команды"
 msgstr "Фотографии команды"
 
-#: templates/catalog/team_detail.html:66
+#: templates/catalog/team_detail.html:68
 msgid "События команды"
 msgstr "События команды"
 
-#: templates/catalog/team_detail.html:84
+#: templates/catalog/team_detail.html:86
 #, python-format
 msgid "Люди в команде, %(year)s год"
 msgstr "Люди в команде, %(year)s год"
 
-#: templates/catalog/team_detail.html:86
+#: templates/catalog/team_detail.html:88
 msgid "Состав"
 msgstr "Состав"
 
-#: templates/catalog/team_detail.html:95
+#: templates/catalog/team_detail.html:97
 #, python-format
 msgid "В команде известен %(counter)s человек"
 msgid_plural "В команде известны %(counter)s человек"
@@ -3777,7 +3902,7 @@ msgstr[1] "В команде известны %(counter)s человека"
 msgstr[2] "В команде известны %(counter)s человек"
 msgstr[3] "В команде известны %(counter)s человек"
 
-#: templates/catalog/team_detail.html:97
+#: templates/catalog/team_detail.html:99
 msgid "В архиве указаны не все, кто играл."
 msgstr "В архиве указаны не все, кто играл."
 
@@ -3876,6 +4001,7 @@ msgid "Не удалось отправить. Попробуйте ещё ра�
 msgstr "Не удалось отправить. Попробуйте ещё раз."
 
 #: templates/comments/partials/list.html:18
+#: templates/moderation/user_detail.html:128
 msgid "Комментарии"
 msgstr "Комментарии"
 
@@ -4213,11 +4339,16 @@ msgstr ""
 
 #: templates/core/rules.html:46
 msgid ""
-"Если ваша карточка уже есть в архиве, откройте её и нажмите «Это я». Заявку "
-"проверит модератор. После подтверждения вы правите свою карточку сами: "
+"Если ваша карточка уже есть в архиве, откройте её и нажмите «Это я». "
+"Расскажите о себе: город, команда, годы. Заявку проверит модератор и может "
+"написать вам на почту. После подтверждения вы правите свою карточку сами: "
 "сведения, команды, варианты имени и биографию. Фамилию несовершеннолетнего "
 "по-прежнему открывает только модератор."
-msgstr "Если ваша карточка уже есть в архиве, откройте её и нажмите «Это я». Заявку проверит модератор. После подтверждения вы правите свою карточку сами: сведения, команды, варианты имени и биографию. Фамилию несовершеннолетнего по-прежнему открывает только модератор."
+msgstr "Если ваша карточка уже есть в архиве, откройте её и нажмите «Это я». "
+"Расскажите о себе: город, команда, годы. Заявку проверит модератор и "
+"может написать вам на почту. После подтверждения вы правите свою "
+"карточку сами: сведения, команды, варианты имени и биографию. Фамилию "
+"несовершеннолетнего по-прежнему открывает только модератор."
 
 #: templates/core/rules.html:49
 #, python-format
@@ -4405,13 +4536,22 @@ msgstr "Годы появятся здесь, когда фотографии д
 msgid ""
 "Заявки на связь аккаунта с карточкой человека. Очередь общая: человек не "
 "привязан к виду спорта"
-msgstr "Заявки на связь аккаунта с карточкой человека. Очередь общая: человек не привязан к виду спорта"
+msgstr ""
+"Заявки на связь аккаунта с карточкой человека. Очередь общая: человек не "
+"привязан к виду спорта"
 
-#: templates/moderation/claims.html:35
+#: templates/moderation/claims.html:14
+msgid ""
+"Проверьте сообщение заявителя, его аккаунт и карточку. Если сомневаетесь, "
+"напишите заявителю на почту."
+msgstr "Проверьте сообщение заявителя, его аккаунт и карточку. Если "
+"сомневаетесь, напишите заявителю на почту."
+
+#: templates/moderation/claims.html:36
 msgid "Заявок нет"
 msgstr "Заявок нет"
 
-#: templates/moderation/claims.html:36
+#: templates/moderation/claims.html:37
 msgid "Все заявки разобраны"
 msgstr "Все заявки разобраны"
 
@@ -4508,26 +4648,36 @@ msgstr ""
 msgid "Решение по вашей жалобе"
 msgstr "Решение по вашей жалобе"
 
-#: templates/moderation/partials/claim_card.html:27
+#: templates/moderation/partials/claim_card.html:39
+msgid "на сайте с"
+msgstr "на сайте с"
+
+#: templates/moderation/partials/claim_card.html:52
 msgid "Карточка"
 msgstr "Карточка"
 
-#: templates/moderation/partials/claim_card.html:49
+#: templates/moderation/partials/claim_card.html:56
+msgid "Аккаунт заявителя"
+msgstr "Аккаунт заявителя"
+
+#: templates/moderation/partials/claim_card.html:77
 msgid ""
 "Напишите, почему карточка не может принадлежать этому аккаунту. Причину "
 "увидит заявитель."
-msgstr "Напишите, почему карточка не может принадлежать этому аккаунту. Причину увидит заявитель."
+msgstr ""
+"Напишите, почему карточка не может принадлежать этому аккаунту. Причину "
+"увидит заявитель."
 
-#: templates/moderation/partials/person_card.html:101
+#: templates/moderation/partials/person_card.html:106
 msgid "Если человек может быть несовершеннолетним, оставьте «только имя»."
 msgstr "Если человек может быть несовершеннолетним, оставьте «только имя»."
 
-#: templates/moderation/partials/person_card.html:104
-#: templates/moderation/partials/queue_card.html:61
+#: templates/moderation/partials/person_card.html:109
+#: templates/moderation/partials/queue_card.html:66
 msgid "Опубликовать"
 msgstr "Опубликовать"
 
-#: templates/moderation/partials/queue_card.html:56
+#: templates/moderation/partials/queue_card.html:61
 #, python-format
 msgid "Опубликовать человека на фото (%(n)s)"
 msgid_plural "Опубликовать людей на фото (%(n)s)"
@@ -4545,6 +4695,10 @@ msgstr ""
 "не так со снимком."
 
 #: templates/moderation/partials/report_card.html:47
+msgid "Автор объекта"
+msgstr "Автор объекта"
+
+#: templates/moderation/partials/report_card.html:63
 msgid "Взять в работу"
 msgstr "Взять в работу"
 
@@ -4644,6 +4798,54 @@ msgstr "Открытых жалоб нет"
 msgid "Все жалобы разобраны"
 msgstr "Все жалобы разобраны"
 
+#: templates/moderation/user_detail.html:28
+msgid "Подтверждение email"
+msgstr "Подтверждение email"
+
+#: templates/moderation/user_detail.html:32
+msgid "Доверенный автор"
+msgstr "Доверенный автор"
+
+#: templates/moderation/user_detail.html:40
+msgid "Область модератора"
+msgstr "Область модератора"
+
+#: templates/moderation/user_detail.html:42
+msgid "Карточка человека"
+msgstr "Карточка человека"
+
+#: templates/moderation/user_detail.html:49
+msgid "не связан"
+msgstr "не связан"
+
+#: templates/moderation/user_detail.html:94
+msgid "Заявок нет."
+msgstr "Заявок нет."
+
+#: templates/moderation/user_detail.html:122
+msgid "Фото нет."
+msgstr "Фото нет."
+
+#: templates/moderation/user_detail.html:149
+msgid "Комментариев нет."
+msgstr "Комментариев нет."
+
+#: templates/moderation/user_detail.html:155
+msgid "Команды и события"
+msgstr "Команды и события"
+
+#: templates/moderation/user_detail.html:194
+msgid "Команд и событий нет."
+msgstr "Команд и событий нет."
+
+#: templates/moderation/user_detail.html:224
+msgid "Жалоб нет."
+msgstr "Жалоб нет."
+
+#: templates/moderation/user_detail.html:231
+msgid "Назад к заявкам"
+msgstr "Назад к заявкам"
+
 #: templates/partials/breadcrumbs.html:3
 msgid "Хлебные крошки"
 msgstr "Хлебные крошки"
@@ -4664,7 +4866,7 @@ msgstr "Разделы"
 msgid "Архив"
 msgstr "Архив"
 
-#: templates/partials/messages.html:8 templates/photos/photo_detail.html:296
+#: templates/partials/messages.html:8 templates/photos/photo_detail.html:299
 msgid "Закрыть"
 msgstr "Закрыть"
 
@@ -4832,7 +5034,7 @@ msgstr ""
 "сам — его проверит другой модератор."
 
 #: templates/photos/partials/people.html:127
-#: templates/photos/photo_detail.html:242
+#: templates/photos/photo_detail.html:245
 msgid "Пока никто не отмечен."
 msgstr "Пока никто не отмечен."
 
@@ -4906,63 +5108,67 @@ msgstr "Завести и отметить"
 msgid "Приблизить"
 msgstr "Приблизить"
 
-#: templates/photos/photo_detail.html:104
+#: templates/photos/photo_detail.html:73
+msgid "Аккаунт загрузившего"
+msgstr "Аккаунт загрузившего"
+
+#: templates/photos/photo_detail.html:107
 msgid "Отправить на проверку"
 msgstr "Отправить на проверку"
 
-#: templates/photos/photo_detail.html:119
+#: templates/photos/photo_detail.html:122
 msgid "Дата съёмки"
 msgstr "Дата съёмки"
 
-#: templates/photos/photo_detail.html:150
+#: templates/photos/photo_detail.html:153
 msgid "Просмотров"
 msgstr "Просмотров"
 
-#: templates/photos/photo_detail.html:162
+#: templates/photos/photo_detail.html:165
 msgid "Тип"
 msgstr "Тип"
 
-#: templates/photos/photo_detail.html:165
+#: templates/photos/photo_detail.html:168
 msgid "Издание"
 msgstr "Издание"
 
-#: templates/photos/photo_detail.html:169
+#: templates/photos/photo_detail.html:172
 msgid "Дата источника"
 msgstr "Дата источника"
 
-#: templates/photos/photo_detail.html:173
+#: templates/photos/photo_detail.html:176
 msgid "Владелец оригинала"
 msgstr "Владелец оригинала"
 
-#: templates/photos/photo_detail.html:188
+#: templates/photos/photo_detail.html:191
 msgid "Откуда"
 msgstr "Откуда"
 
-#: templates/photos/photo_detail.html:191
+#: templates/photos/photo_detail.html:194
 msgid "Предоставил(а)"
 msgstr "Предоставил(а)"
 
-#: templates/photos/photo_detail.html:211
+#: templates/photos/photo_detail.html:214
 msgid "Подпись дополнили:"
 msgstr "Подпись дополнили:"
 
-#: templates/photos/photo_detail.html:255
+#: templates/photos/photo_detail.html:258
 msgid "Знаете, кто здесь?"
 msgstr "Знаете, кто здесь?"
 
-#: templates/photos/photo_detail.html:279
+#: templates/photos/photo_detail.html:282
 msgid "Просмотр фотографии"
 msgstr "Просмотр фотографии"
 
-#: templates/photos/photo_detail.html:284
+#: templates/photos/photo_detail.html:287
 msgid "Уменьшить"
 msgstr "Уменьшить"
 
-#: templates/photos/photo_detail.html:288
+#: templates/photos/photo_detail.html:291
 msgid "Сбросить масштаб"
 msgstr "Сбросить масштаб"
 
-#: templates/photos/photo_detail.html:292
+#: templates/photos/photo_detail.html:295
 msgid "Увеличить"
 msgstr "Увеличить"
 
@@ -5078,6 +5284,9 @@ msgstr "Показаны первые %(shown)s из %(total)s"
 msgid "Возможно, вы искали"
 msgstr "Возможно, вы искали"
 
+#~ msgid "Заявку проверит модератор"
+#~ msgstr "Заявку проверит модератор"
+
 #~ msgid "Выберите, откуда снимок"
 #~ msgstr "Выберите, откуда снимок"
 
@@ -5153,9 +5362,6 @@ msgstr "Возможно, вы искали"
 
 #~ msgid "Команда снята."
 #~ msgstr "Команда снята."
-
-#~ msgid "Команды и роли"
-#~ msgstr "Команды и роли"
 
 #~ msgid "Без года человек не попадёт в состав по годам."
 #~ msgstr "Без года человек не попадёт в состав по годам."

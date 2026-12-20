@@ -140,7 +140,7 @@ class TestProfilePersonLink:
 
         assert "person_claim" not in html
         assert "/claim/" not in html
-        assert "отправьте заявку «Это я»" in html
+        assert "нажмите «Это я» и расскажите о себе" in html
 
 
 class TestProfileSave:

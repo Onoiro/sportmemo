@@ -71,7 +71,8 @@ class TestRulesWording:
         text = page_text(client, RULES_URL)
 
         assert "нажмите «Это я»" in text
-        assert "Заявку проверит модератор" in text
+        assert "Расскажите о себе: город, команда, годы" in text
+        assert "Заявку проверит модератор и может написать вам на почту" in text
         assert "правите свою карточку сами" in text
         assert (
             "Фамилию несовершеннолетнего по-прежнему открывает только модератор" in text
