@@ -66,6 +66,46 @@ class ReportResolutionForm(BootstrapFormMixin, forms.Form):
         return value
 
 
+MAX_CLAIM_MESSAGE_LENGTH = 1000
+
+
+class ClaimForm(BootstrapFormMixin, forms.Form):
+    """Рассказ заявителя о себе: без него модератор начнёт с письма.
+
+    Пробельное сообщение считается пустым: такая заявка не помогает
+    решению. Сервис `submit_claim()` строку только обрезает, а
+    обязательность проверяет форма — правило живёт в одном месте, как
+    у причины отклонения.
+    """
+
+    message = forms.CharField(
+        label=_("Расскажите о себе"),
+        max_length=MAX_CLAIM_MESSAGE_LENGTH,
+        # Обрезку делает clean_message: иначе пробельное сообщение получило
+        # бы общее «Обязательное поле» без подсказки.
+        strip=False,
+        widget=forms.Textarea(
+            attrs={
+                "rows": 4,
+                "placeholder": _("Город, команда, годы, как вас знают в архиве."),
+            }
+        ),
+        help_text=_("Это увидит только модератор. Пара слов поможет проверить заявку."),
+    )
+
+    def clean_message(self):
+        """Пробельное сообщение — та же пустота."""
+        value = self.cleaned_data["message"].strip()
+        if not value:
+            raise forms.ValidationError(
+                _(
+                    "Напишите пару слов о себе: модератору нужно понять, "
+                    "что карточка ваша."
+                )
+            )
+        return value
+
+
 class ReportForm(BootstrapFormMixin, forms.Form):
     """Жалоба на объект: причина и необязательное пояснение.
 

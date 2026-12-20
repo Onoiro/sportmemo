@@ -15,7 +15,11 @@ from django.utils import timezone
 
 from apps.core.models import Status
 from apps.moderation import claims, services
-from apps.moderation.forms import QueueRejectForm
+from apps.moderation.forms import (
+    MAX_CLAIM_MESSAGE_LENGTH,
+    ClaimForm,
+    QueueRejectForm,
+)
 from apps.moderation.models import (
     ModerationAction,
     ModerationActionType,
@@ -83,6 +87,38 @@ class TestPersonClaimModel:
 
         assert "Петров" in text
         assert "новая" in text
+
+
+class TestClaimForm:
+    def test_valid_message_is_stripped(self):
+        form = ClaimForm({"message": "  Играл в «Соколах», 1994 год.  "})
+
+        assert form.is_valid()
+        assert form.cleaned_data["message"] == "Играл в «Соколах», 1994 год."
+
+    def test_empty_message_is_invalid(self):
+        form = ClaimForm({"message": ""})
+
+        assert not form.is_valid()
+        assert "message" in form.errors
+
+    def test_whitespace_message_is_invalid(self):
+        form = ClaimForm({"message": "   \n\t  "})
+
+        assert not form.is_valid()
+        assert "message" in form.errors
+        assert "модератору" in form.errors["message"][0]
+
+    def test_too_long_message_is_invalid(self):
+        form = ClaimForm({"message": "а" * (MAX_CLAIM_MESSAGE_LENGTH + 1)})
+
+        assert not form.is_valid()
+        assert "message" in form.errors
+
+    def test_help_text_mentions_moderator(self):
+        form = ClaimForm()
+
+        assert "модератор" in str(form.fields["message"].help_text)
 
 
 class TestPersonClaimAdmin:
@@ -211,6 +247,26 @@ class TestSubmitClaim:
         assert claim.user == user
         assert claim.person == person
 
+    def test_message_is_saved_and_stripped(self):
+        user = UserFactory()
+        person = PersonFactory(status=Status.PUBLISHED)
+
+        claim = claims.submit_claim(user, person, "  Играл в «Соколах».  ")
+
+        claim.refresh_from_db()
+        assert claim.message == "Играл в «Соколах»."
+
+    def test_repeat_does_not_overwrite_message(self):
+        claim = PersonClaimFactory(
+            message="Первое сообщение",
+            person=PersonFactory(status=Status.PUBLISHED),
+        )
+        result = claims.submit_claim(claim.user, claim.person, "Второе сообщение")
+
+        claim.refresh_from_db()
+        assert result is None
+        assert claim.message == "Первое сообщение"
+
     def test_repeat_returns_none(self):
         claim = PersonClaimFactory(person=PersonFactory(status=Status.PUBLISHED))
 
@@ -245,10 +301,12 @@ class TestSubmitClaim:
         claim = PersonClaimFactory(person=PersonFactory(status=Status.PUBLISHED))
         monkeypatch.setattr(claims, "is_claimable", lambda user, person: True)
 
-        result = claims.submit_claim(claim.user, claim.person)
+        result = claims.submit_claim(claim.user, claim.person, "Новое сообщение")
 
+        claim.refresh_from_db()
         assert result.pk == claim.pk
         assert PersonClaim.objects.count() == 1
+        assert claim.message == "Это я, играл в команде в 1990-е."
 
 
 class TestClaimBlocker:

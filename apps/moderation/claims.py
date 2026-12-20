@@ -90,19 +90,25 @@ def is_claimable(user, person) -> bool:
     return open_claim_for(user, person) is None
 
 
-def submit_claim(user, person):
+def submit_claim(user, person, message=""):
     """Создать заявку или вернуть `None`, если подать нельзя.
 
     Гонка двух вкладок упирается в частичный `UniqueConstraint`: в этом
     случае возвращаем уже существующую открытую заявку, а не роняем
     запрос. Возврат существующей, а не `None`: заявка в базе есть, и
     представление не должно говорить человеку «не удалось».
+
+    Обязательность сообщения проверяет форма `ClaimForm`, а не сервис:
+    пустую заявку представление просто не создаст. Здесь строка только
+    обрезается по краям, как причина отклонения.
     """
     if not is_claimable(user, person):
         return None
     try:
         with transaction.atomic():
-            return PersonClaim.objects.create(user=user, person=person)
+            return PersonClaim.objects.create(
+                user=user, person=person, message=message.strip()
+            )
     except IntegrityError:
         return open_claim_for(user, person)
 
