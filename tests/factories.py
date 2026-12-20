@@ -193,6 +193,7 @@ class PersonClaimFactory(factory.django.DjangoModelFactory):
     user = factory.SubFactory(UserFactory)
     person = factory.SubFactory(PersonFactory, status=Status.PUBLISHED)
     status = PersonClaimStatus.NEW
+    message = "Это я, играл в команде в 1990-е."
     decided_by = None
     decided_at = None
     reason = ""

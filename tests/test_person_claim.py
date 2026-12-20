@@ -36,9 +36,17 @@ class TestPersonClaimModel:
         )
 
         assert claim.status == PersonClaimStatus.NEW
+        assert claim.message == ""
         assert claim.reason == ""
         assert claim.decided_by is None
         assert claim.decided_at is None
+
+    def test_message_is_saved(self):
+        claim = PersonClaimFactory(message="Играл в «Соколах» в 1994 году.")
+
+        claim.refresh_from_db()
+
+        assert claim.message == "Играл в «Соколах» в 1994 году."
 
     def test_second_open_claim_for_same_pair_is_rejected(self):
         claim = PersonClaimFactory()
@@ -88,7 +96,7 @@ class TestPersonClaimAdmin:
     def test_all_fields_are_readonly(self):
         model_admin = admin.site._registry[PersonClaim]
 
-        for field in ("user", "person", "status", "reason", "decided_by"):
+        for field in ("user", "person", "message", "status", "reason", "decided_by"):
             assert field in model_admin.readonly_fields
 
     def test_add_page_is_forbidden(self, client, admin_user):

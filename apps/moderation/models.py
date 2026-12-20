@@ -137,6 +137,9 @@ class PersonClaim(TimeStampedModel):
         on_delete=models.CASCADE,
         related_name="claims",
     )
+    # `blank=True` нужен для миграции и старых заявок; обязательность
+    # сообщения обеспечивает форма `ClaimForm`.
+    message = models.TextField(_("сообщение заявителя"), blank=True)
     status = models.CharField(
         _("статус"),
         max_length=20,

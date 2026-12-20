@@ -37,6 +37,7 @@ class PersonClaimAdmin(BaseHistoryAdmin):
     readonly_fields = (
         "user",
         "person",
+        "message",
         "status",
         "reason",
         "decided_by",
