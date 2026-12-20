@@ -65,7 +65,7 @@ stays tidy.
 | `apps/photos` | `Source`, `Photo`, `PhotoPerson`, EXIF parsing (`exif.py`), pure processing functions (`processing.py`), the pipeline (`services.py`), similar photo search by hash (`similar.py`), people on photos (`people.py`), the Celery task (`tasks.py`), public views (`photo_detail`, the `grid` fragment), `photos/urls.py` |
 | `apps/search` | search: the `pg_trgm` extension, search text and query building (`indexing.py`), results and suggestions (`services.py`), the results page (`views.py`, `urls.py`), signals, the `search_reindex` command; it has no models of its own — the index fields live in `catalog` and `photos` |
 | `apps/comments` | `Comment` (generic FK, replies, statuses), `CommentSettings` (premoderation), target allow-list (`targets.py`), form, add view, visible query (`services.py`) |
-| `apps/moderation` | `Report`, `ModerationAction` (moderator decision log), `PersonClaim` ("this is me" claim), `services.py` (status rule for new objects, decision rights, decisions on objects, reports and claims, `log_action()`), `queue.py` (draft queue rule), `reports.py` (open report rule, scope, cards), `people.py` (people draft queue), `claims.py` (claim rules and queue), report form and page, queue and report handling, claim queue |
+| `apps/moderation` | `Report`, `ModerationAction` (moderator decision log), `PersonClaim` ("this is me" claim), `services.py` (status rule for new objects, decision rights, decisions on objects, reports and claims, `log_action()`), `queue.py` (draft queue rule), `reports.py` (open report rule, scope, cards), `people.py` (people draft queue), `claims.py` (claim rules and queue), `users.py` (rules and data of the moderator account page), report form and page, queue and report handling, claim queue, account page |
 
 ## Development conventions
 
@@ -253,7 +253,7 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.57.0; development branch `feature/person-card-unified`; 2876
+- Version: 0.58.0; development branch `feature/person-card-unified`; 2957
   tests pass on 3.12 and 3.13 (`make test`); linter clean (`make lint`).
   The person card rework is closed (plan
   [`plans/person-card-unified.md`](.koda/plans/person-card-unified.md)):
@@ -265,7 +265,13 @@ constructor". Legal pages and SMTP are stage 5.
   added the "This is me" claim (P2-7b): the button on the person page, claim
   states, the owner label, the `/moderation/claims/` queue, the service
   decision with a log entry and a letter, closing claims on anonymization,
-  moving them on merge and a digest section. The
+  moving them on merge and a digest section; step 4 (0.58.0, plan
+  [`plans/person-card-unified-4-claim-verification.md`](.koda/plans/person-card-unified-4-claim-verification.md))
+  added claim verification: the applicant message (required in the form),
+  the confirmation page `GET/POST /people/<slug>/claim/` behind a link button,
+  applicant data and message on the queue card, the moderator account page
+  `/moderation/users/<pk>/` and links to it in queues, on public pages
+  (moderator only) and in the admin. The
   `feature/person-card-polish` branch is merged into `master` (0.54.3) but
   is not deployed until the single form is ready. In 0.55.0 (step 1 of the
   person card rework) the person page has one "Career" block: confirmed
@@ -651,9 +657,11 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   deliberately no `/people/` list: you can only reach a person page from a photo or from a team
   roster. The page holds the "Edit" and "Add details" actions (6.10), the "What is missing"
   block, comments and both feedback links. A signed-in user without a link sees the
-  "This is me" button on a free published card (`POST /people/<slug>/claim/`): a
-  moderator checks the claim, and after approval the owner edits their own card.
-  While a claim is open the button is replaced by "Claim under review"; after a
+  "This is me" link to the confirmation page `/people/<slug>/claim/` (GET: explanation, a
+  short card and a "Tell about yourself" field; POST: send the claim) on a free published
+  card: a random click creates no claim, and the message is required and visible to a
+  moderator only. A moderator checks the claim, and after approval the owner edits their
+  own card. While a claim is open the button is replaced by "Claim under review"; after a
   rejection the page shows the reason and the button again. A card with an owner
   shows a label in the header: "The person runs this card" for a reader and
   "This is me — confirmed by a moderator" for the owner.
@@ -698,13 +706,24 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   `noindex, nofollow`, `never_cache`. The photo card in the draft queue carries the
   "Publish and people on the photo (N)" checkbox — checked by default and shown only when
   there are drafts.
-- `/moderation/claims/` and `/moderation/claims/<pk>/` (step 3) are the "this is me" claim
-  queue and the decision on one claim (POST only). The queue is shared by all moderators:
-  `Person` has no sport, so there is no scope notice. Open claims (`new`), oldest first,
-  twelve per page; a moderator's own claim is hidden from the list and gives 404 in the
-  action. A non-moderator gets 403, the page is `noindex, nofollow`, `never_cache`. The
-  actions are "Approve" and "Reject" with a required reason (`<details>`). The link sits in
-  the moderator menu next to "People", and claims go to the daily digest.
+- `/moderation/claims/` and `/moderation/claims/<pk>/` (steps 3 and 4) are the "this is me"
+  claim queue and the decision on one claim (POST only). The queue is shared by all
+  moderators: `Person` has no sport, so there is no scope notice. Open claims (`new`),
+  oldest first, twelve per page; a moderator's own claim is hidden from the list and gives
+  404 in the action. A non-moderator gets 403, the page is `noindex, nofollow`,
+  `never_cache`. The claim card shows applicant data: email as a `mailto:` link, a link to
+  the account page, join date, email confirmation, photo and comment counters, and the
+  applicant message; data is loaded in batches per page. The actions are "Approve" and
+  "Reject" with a required reason (`<details>`). The link sits in the moderator menu next
+  to "People", and claims go to the daily digest.
+- `/moderation/users/<pk>/` (step 4) is the moderator account page: main facts (email,
+  join date, email status, role, trusted author, scope, linked person card), claims,
+  photos, comments, teams and events, and reports of the user (last 10 in each list). It
+  is closed by role, not by scope (a user has no sport): a non-moderator gets 403, a
+  missing number gets 404, the page is `noindex, nofollow` and `never_cache`. Photos and
+  objects follow the moderator scope: a foreign draft is neither shown nor counted. The
+  page only reads; email is visible to a moderator, and an anonymized account is shown
+  without `mailto`.
 - `/moderation/reports/` and `/moderation/reports/<pk>/` (4.6) are report handling and the
   decision on one report (POST only). They show open reports (`new`, `in_review`) of the
   moderator's sports, newest first, twenty per page; resolved and rejected reports stay in
@@ -795,8 +814,8 @@ and password are edited on their allauth pages, with links next to them — two 
 value would diverge. Saving is POST-redirect-GET with `messages.success`: without the redirect,
 refreshing the page would repeat the submission. The role is shown only to a moderator and an
 administrator (`user.is_moderator`). The "My profile in the archive" block shows a link only
-when the `User.person` link exists; there is deliberately no "This is me" button — the claim is
-not implemented. The user menu in the navbar is built only from existing routes (otherwise
+when the `User.person` link exists; there is deliberately no "This is me" button in the
+profile — the claim lives on the person page, not in the profile. The user menu in the navbar is built only from existing routes (otherwise
 `NoReverseMatch` would break every page), and the name is truncated by CSS
 (`.account-menu__name`). The `account_email` and `account_reauthenticate` pages are **not
 overridden**: the 2.8a skeleton styles them, and the scripts arrive via `extra_body` →
@@ -1892,6 +1911,41 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   stays, and a duplicate open claim is deleted.
 - **The moderator digest gets a claims section** from `pending_claims()` — the same selection
   as the page, so the letter and the queue cannot disagree.
+- **`PersonClaim.message` is `TextField(blank=True)`; the claim form `ClaimForm`, not the model
+  or the service, requires it.** `blank=True` keeps the migration from needing a value for old
+  claims; the rule about empty text (whitespace-only message, `MAX_CLAIM_MESSAGE_LENGTH = 1000`)
+  lives in the form, like in `QueueRejectForm`. `submit_claim()` only stores `message.strip()`;
+  on a race it returns the existing open claim and does not overwrite its message.
+- **The "This is me" button is a link to the confirmation page `/people/<slug>/claim/`, not a
+  form.** A random click opens the page with an explanation, a short person card and a message
+  field; POST sends the claim. The view uses plain `login_required` + `require_http_methods(
+  ["GET", "POST"])`, not `post_action`: an anonymous user goes to login with `next` equal to the
+  GET address of the claim page, so there is no loop. Access is checked by `claim_state_for()`:
+  an open claim redirects to the card with a message, `not state.can_submit` redirects with a
+  refusal, an invalid POST answers 400 on the same page with the entered values. POST re-checks
+  through `submit_claim()`: a forged request cannot create a claim.
+- **The claim card in the queue loads applicant data in batches** (`build_cards()` in
+  `claims.py`): `EmailAddress` by `user_id`, photo and comment counters via
+  `values(...).annotate(Count(...))` — one query per metric per page, not per card. The template
+  prints ready fields (`applicant`, `applicant_email`, `applicant_email_url`, `applicant_url`,
+  `applicant_joined`, `applicant_email_status`, `applicant_activity`, `message_text`) and
+  compares nothing with statuses.
+- **The moderator account page `/moderation/users/<pk>/` lives in `apps/moderation/users.py`.**
+  It is closed by role, not by scope (a user has no sport): a non-moderator gets 403, a missing
+  number gets 404, the page is `noindex, nofollow` and `never_cache`, and only reads. Photos,
+  comments, teams and events follow the moderator scope: a foreign draft is neither shown nor
+  counted (`_visible_photos_qs()` is one point of the rule for the list and the counter). Email
+  is visible to a moderator only (the pages are closed by role and `noindex`); an anonymized
+  account is shown without `mailto` and without email. People in the lists go through
+  `public_name`, with the last name on a separate line, like in the queue.
+- **Links to the account go through `account_url(user)` and
+  `moderator_account_url(request, author)`** (`apps/moderation/users.py`), not a condition in a
+  template. `account_url()` is empty for a missing or anonymized user; `moderator_account_url()`
+  is empty for a guest and a plain user without touching the database. Queue cards get ready
+  `author_url` / `reporter_url` / `target_author_url` fields. On public object pages the link is
+  shown to a moderator only (partial `templates/partials/moderator_author_link.html`), and there
+  is no link in emails: the account is private. In the admin the link is a superadmin
+  convenience; the page checks rights itself.
 - **A POST action is closed by `post_action(fallback)`, not by the pair `login_required` +
   `require_POST`** (`apps/core/auth.py`). `login_required` sends an anonymous user to login with
   `next` equal to the POST address itself; after login allauth follows it with a GET, the view
