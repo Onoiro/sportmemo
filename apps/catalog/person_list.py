@@ -1,4 +1,4 @@
-"""Правила публичного списка людей: выборка и порядок.
+"""Правила публичного списка людей: выборка, отбор и порядок.
 
 Сортировка идёт по публичному имени, а не по фамилии: при
 `first_name_only` порядок по `last_name` раскрыл бы скрытую фамилию
@@ -6,13 +6,37 @@
 здесь, а не в шаблоне и не в представлении.
 """
 
-from django.db.models import Case, CharField, F, IntegerField, Value, When
+from django.db.models import (
+    Case,
+    CharField,
+    Count,
+    Exists,
+    F,
+    IntegerField,
+    OuterRef,
+    Q,
+    Value,
+    When,
+)
 from django.db.models.functions import Concat
+from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.models import NameVisibility
+from apps.catalog.roster import membership_years, team_fallback_years
+from apps.core.models import Status
 from apps.core.shortcuts import visible_people
 
 PERSON_PAGE_SIZE = 24
+
+PERSON_SORT_CHOICES = [
+    ("name", _("По имени")),
+    ("photos", _("По числу фотографий")),
+]
+DEFAULT_PERSON_SORT = "name"
+PERSON_SORT_ORDER = {
+    "name": ("_hidden", "_sort_name", "pk"),
+    "photos": ("_hidden", "-photos_total", "_sort_name", "pk"),
+}
 
 
 def public_people():
@@ -46,3 +70,116 @@ def public_people():
         )
         .order_by("_hidden", "_sort_name", "pk")
     )
+
+
+def person_photos_count():
+    """Число видимых фото с отметкой человека.
+
+    Черновики, скрытые и удалённые не считаются: сортировка по ним
+    выдала бы число, которого человек не видит на странице.
+    """
+    return Count(
+        "photo_persons",
+        filter=Q(
+            photo_persons__photo__status=Status.PUBLISHED,
+            photo_persons__photo__deleted_at__isnull=True,
+        ),
+        distinct=True,
+    )
+
+
+def _visible_photo_person():
+    # Импорт внутри функции: `photos` зависит от `catalog`, и импорт
+    # на уровне модуля дал бы цикл при загрузке приложений.
+    from apps.photos.models import PhotoPerson
+
+    return PhotoPerson.objects.filter(
+        person=OuterRef("pk"),
+        photo__status=Status.PUBLISHED,
+        photo__deleted_at__isnull=True,
+    )
+
+
+def filter_by_team(queryset, team_id):
+    """Люди, связанные с командой: членство или отметка на фото команды.
+
+    Только членства потеряли бы людей, отмеченных на снимках команды без
+    записи в составе. Отбор идёт через `Exists`, а не join: иначе человек
+    с членством и отметкой на фото дал бы две строки.
+    """
+    from apps.catalog.models import TeamMembership
+
+    membership = TeamMembership.objects.filter(person=OuterRef("pk"), team_id=team_id)
+    main_team = _visible_photo_person().filter(photo__team_id=team_id)
+    extra_team = _visible_photo_person().filter(photo__photo_teams__team_id=team_id)
+    return queryset.filter(Exists(membership) | Exists(main_team) | Exists(extra_team))
+
+
+def filter_by_event(queryset, event_id):
+    """Люди, отмеченные на видимом фото события.
+
+    Связь `EventTeam` не берём: человек мог играть в команде в другой год,
+    и фильтр показал бы всех её людей, а не участников турнира.
+    """
+    photos = _visible_photo_person().filter(photo__event_id=event_id)
+    return queryset.filter(Exists(photos))
+
+
+def person_years_map():
+    """Годы каждого видимого человека: `dict person_id → set[int]`.
+
+    Годы членств считает `membership_years()` из `roster.py`, годы фото —
+    `Photo.year` видимых снимков с отметкой. Одно правило периодов на
+    состав команды и фильтр.
+    """
+    from apps.catalog.models import TeamMembership
+    from apps.photos.models import PhotoPerson
+
+    people = visible_people()
+    memberships = TeamMembership.objects.filter(person__in=people).values_list(
+        "person_id", "team_id", "year_from", "year_to"
+    )
+    membership_rows = list(memberships)
+    fallback_years = team_fallback_years(
+        {team_id for _, team_id, _, _ in membership_rows}
+    )
+    result = {}
+    for person_id, team_id, year_from, year_to in membership_rows:
+        membership = TeamMembership(
+            person_id=person_id,
+            team_id=team_id,
+            year_from=year_from,
+            year_to=year_to,
+        )
+        result.setdefault(person_id, set()).update(
+            membership_years(membership, fallback_years.get(team_id))
+        )
+    photo_years = (
+        PhotoPerson.objects.filter(
+            person__in=people,
+            photo__status=Status.PUBLISHED,
+            photo__deleted_at__isnull=True,
+            photo__year__isnull=False,
+        )
+        .values_list("person_id", "photo__year")
+        .distinct()
+    )
+    for person_id, year in photo_years:
+        result.setdefault(person_id, set()).add(year)
+    return result
+
+
+def person_years():
+    """Все годы, известные по видимым людям, от новых к старым."""
+    years = set()
+    for person_years_set in person_years_map().values():
+        years.update(person_years_set)
+    return sorted(years, reverse=True)
+
+
+def filter_by_year(queryset, year):
+    """Люди, у которых есть этот год: членство или видимое фото."""
+    ids = [
+        person_id for person_id, years in person_years_map().items() if year in years
+    ]
+    return queryset.filter(pk__in=ids)

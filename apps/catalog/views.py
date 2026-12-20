@@ -46,7 +46,11 @@ from apps.catalog.person_teams import (
     membership_team_queryset,
     photo_career_facts,
 )
-from apps.catalog.roster import memberships_in_year, roster_years
+from apps.catalog.roster import (
+    memberships_in_year,
+    roster_years,
+    team_fallback_year,
+)
 from apps.comments.services import comments_context
 from apps.core.auth import post_action, safe_next
 from apps.core.schema import compact, event_schema, person_schema, team_schema
@@ -123,26 +127,6 @@ def team_memberships(team):
             "person__first_name",
         )
     )
-
-
-def roster_fallback_year(team):
-    """Последний год, известный по команде.
-
-    Нужен незакрытым периодам: человек с `year_from` и пустым `year_to`
-    числится в команде до этого года. Считается по членствам и событиям
-    команды: у молодой команды без событий верхней границей останется
-    год начала членства, и это лучше, чем «до сегодняшнего дня».
-    """
-    years = [
-        year
-        for year in team.memberships.values_list("year_from", "year_to")
-        for year in year
-        if year
-    ]
-    years += [
-        year for year in team.event_teams.values_list("event__year", flat=True) if year
-    ]
-    return max(years) if years else None
 
 
 def roster_year(request, years):
@@ -328,7 +312,7 @@ def team_detail(request, slug):
     # Состав — только из опубликованных людей: черновик человека в публичную
     # выдачу не попадает, даже если он записан в команду.
     memberships = list(team_memberships(team))
-    fallback_year = roster_fallback_year(team)
+    fallback_year = team_fallback_year(team)
     years = roster_years(memberships, fallback_year)
     selected_year = roster_year(request, years)
     if selected_year:

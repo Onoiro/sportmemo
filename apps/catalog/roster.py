@@ -9,7 +9,7 @@ unit-тестами без обращений к базе, а формат по�
 на всю страницу.
 """
 
-from apps.catalog.models import Role
+from apps.catalog.models import EventTeam, Role, TeamMembership
 
 # Порядок ролей в списке: сначала тренерский штаб, затем игроки. Держим рядом
 # с логикой, а не в шаблоне: та же сортировка нужна тестам.
@@ -19,6 +19,43 @@ ROLE_ORDER = {
     Role.STAFF: 2,
     Role.PLAYER: 3,
 }
+
+
+def team_fallback_years(team_ids):
+    """Последний год по каждой команде: `dict {team_id: max_year}`.
+
+    Батч-версия `team_fallback_year()`: фильтр списка людей считает годы
+    сразу для многих команд, и запрос на команду дал бы N+1. Команд без
+    годов в ответе нет.
+    """
+    years = {}
+    memberships = TeamMembership.objects.filter(team_id__in=team_ids).values_list(
+        "team_id", "year_from", "year_to"
+    )
+    for team_id, year_from, year_to in memberships:
+        for year in (year_from, year_to):
+            if year and year > years.get(team_id, 0):
+                years[team_id] = year
+    event_years = (
+        EventTeam.objects.filter(team_id__in=team_ids)
+        .exclude(event__year__isnull=True)
+        .values_list("team_id", "event__year")
+    )
+    for team_id, year in event_years:
+        if year > years.get(team_id, 0):
+            years[team_id] = year
+    return years
+
+
+def team_fallback_year(team):
+    """Последний год, известный по команде.
+
+    Нужен незакрытым периодам: человек с `year_from` и пустым `year_to`
+    числится в команде до этого года. Считается по членствам и событиям
+    команды: у молодой команды без событий верхней границей останется
+    год начала членства, и это лучше, чем «до сегодняшнего дня».
+    """
+    return team_fallback_years([team.pk]).get(team.pk)
 
 
 def membership_bounds(membership, fallback_year=None):
