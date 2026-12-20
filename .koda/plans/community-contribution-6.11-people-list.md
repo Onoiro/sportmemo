@@ -142,7 +142,7 @@
   стоит по имени, а не после «Абрамова»; `hidden` — в конце.
 - В 6.12 сюда же переедет/добавится отбор по команде и году; пока фильтров нет.
 
-### 3. [ ] **Список `/people/`**
+### 3. [x] **Список `/people/`**
 
 - `apps/catalog/urls.py`: `path("people/", views.person_list, name="person_list")`
   и `path("people/new/", views.person_create, name="person_create")` — **до**

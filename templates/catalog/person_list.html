@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load i18n pagination %}
+
+{% block breadcrumbs %}
+    {% include "partials/breadcrumbs.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <header class="page-header">
+        <h1 class="page-header__title">{% trans "Люди" %}</h1>
+        <p class="page-header__lead">
+            {% blocktranslate count counter=page_obj.paginator.count %}Найден {{ counter }} человек{% plural %}Найдено {{ counter }} человек{% endblocktranslate %}
+        </p>
+        {% if user.is_authenticated %}
+            <p>
+                <a class="btn btn-outline-primary btn-sm" href="{% url 'catalog:person_create' %}">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    {% trans "Завести человека" %}
+                </a>
+            </p>
+        {% endif %}
+    </header>
+
+    {% if page_obj.object_list %}
+        <div class="entity-grid">
+            {% for person in page_obj %}
+                {% include "catalog/partials/person_card.html" %}
+            {% endfor %}
+        </div>
+        {% pagination page_obj %}
+    {% else %}
+        <div class="empty-state">
+            <i class="bi bi-person-vcard empty-state__icon" aria-hidden="true"></i>
+            <p class="empty-state__title">{% trans "В архиве пока нет людей" %}</p>
+            <p class="mb-0">
+                {% trans "Люди появятся здесь, когда их добавят и опубликуют." %}
+            </p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

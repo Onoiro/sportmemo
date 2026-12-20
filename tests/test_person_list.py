@@ -1,9 +1,12 @@
 """Тесты публичного списка людей."""
 
+import re
+
 import pytest
+from django.urls import reverse
 
 from apps.catalog.models import NameVisibility
-from apps.catalog.person_list import public_people
+from apps.catalog.person_list import PERSON_PAGE_SIZE, public_people
 from apps.core.models import Status
 from tests.factories import PersonFactory
 
@@ -50,3 +53,131 @@ class TestPublicPeopleOrder:
         PersonFactory(status=Status.REJECTED)
 
         assert list(public_people()) == [published]
+
+
+def published_person(**kwargs):
+    return PersonFactory(status=Status.PUBLISHED, **kwargs)
+
+
+class TestPersonListPage:
+    def test_opens_anonymously(self, client):
+        response = client.get(reverse("catalog:person_list"))
+
+        assert response.status_code == 200
+
+    def test_shows_published_person(self, client):
+        person = published_person(first_name="Иван", last_name="Петров")
+
+        html = client.get(reverse("catalog:person_list")).content.decode()
+
+        assert "Иван Петров" in html
+        assert person.get_absolute_url() in html
+
+    def test_hides_unpublished_people(self, client, user):
+        PersonFactory(first_name="Чернов", status=Status.DRAFT)
+        PersonFactory(first_name="Скрыт", status=Status.HIDDEN)
+        PersonFactory(first_name="Отклонён", status=Status.REJECTED)
+        deleted = published_person(first_name="Удалён")
+        deleted.soft_delete(reason="тест")
+        canon = published_person(first_name="Канон")
+        merged = published_person(first_name="Слит")
+        merged.merge_into(canon, reason="тест")
+
+        html = client.get(reverse("catalog:person_list")).content.decode()
+
+        assert "Чернов" not in html
+        assert "Скрыт" not in html
+        assert "Отклонён" not in html
+        assert "Удалён" not in html
+        assert "Слит" not in html
+
+    def test_first_name_only_hides_last_name(self, client):
+        published_person(
+            first_name="Алексей",
+            last_name="Скрытая",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+        )
+
+        html = client.get(reverse("catalog:person_list")).content.decode()
+
+        assert "Алексей" in html
+        assert "Скрытая" not in html
+
+    def test_hidden_person_uses_neutral_name(self, client):
+        published_person(
+            first_name="Секрет",
+            last_name="Секретов",
+            name_visibility=NameVisibility.HIDDEN,
+        )
+
+        html = client.get(reverse("catalog:person_list")).content.decode()
+
+        assert "Имя не указано" in html
+        assert "Секрет" not in html
+
+    def test_pagination_splits_long_list(self, client):
+        for index in range(PERSON_PAGE_SIZE + 1):
+            published_person(first_name=f"Человек{index:03d}")
+
+        first = client.get(reverse("catalog:person_list"))
+        second = client.get(reverse("catalog:person_list"), {"page": 2})
+
+        assert len(first.context["page_obj"]) == PERSON_PAGE_SIZE
+        assert len(second.context["page_obj"]) == 1
+
+    @pytest.mark.parametrize("value", ["abc", "0", "-1", "999"])
+    def test_broken_page_number_does_not_crash(self, client, value):
+        published_person()
+
+        response = client.get(reverse("catalog:person_list"), {"page": value})
+
+        assert response.status_code == 200
+
+    def test_empty_state(self, client):
+        html = client.get(reverse("catalog:person_list")).content.decode()
+
+        assert "В архиве пока нет людей" in html
+
+    def test_create_button_is_for_authenticated_only(self, client, user):
+        url = reverse("catalog:person_create")
+
+        anonymous = client.get(reverse("catalog:person_list")).content.decode()
+        client.force_login(user)
+        logged_in = client.get(reverse("catalog:person_list")).content.decode()
+
+        assert url not in anonymous
+        assert url in logged_in
+        assert "Завести человека" in logged_in
+
+    def test_meta_and_breadcrumbs(self, client):
+        html = client.get(reverse("catalog:person_list")).content.decode()
+
+        assert "<title>Люди" in html
+        assert '<link rel="canonical" href="http://testserver/people/">' in html
+        assert "noindex" not in html
+        assert re.search(r'href="/"[^>]*>Главная', html) or "Главная" in html
+
+    def test_people_url_is_not_captured_by_person_detail(self, client):
+        response = client.get("/people/")
+
+        assert response.status_code == 200
+        assert response.resolver_match.url_name == "person_list"
+
+
+class TestPeopleEntryPoints:
+    def test_static_sitemap_lists_people(self, client):
+        html = client.get("/sitemap-pages.xml").content.decode()
+
+        assert "http://sportmemo.ru/people/" in html
+
+    def test_links_on_home_page(self, client):
+        html = client.get(reverse("core:home")).content.decode()
+
+        assert reverse("catalog:person_list") in html
+        assert "Люди" in html
+
+    def test_navbar_links_are_unchanged(self, client):
+        html = client.get(reverse("core:home")).content.decode()
+
+        for name in ("catalog:team_list", "catalog:event_list", "core:year_list"):
+            assert reverse(name) in html

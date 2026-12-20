@@ -27,6 +27,7 @@ from apps.catalog.person_forms import (
     PersonNamesForm,
     TeamMembershipFormSet,
 )
+from apps.catalog.person_list import PERSON_PAGE_SIZE, public_people
 from apps.catalog.person_rules import (
     can_change_visibility,
     can_contribute_person,
@@ -418,6 +419,37 @@ def event_detail(request, slug):
         **comments_context(request, event),
     }
     return render(request, "catalog/event_detail.html", context)
+
+
+@require_GET
+def person_list(request):
+    """Список опубликованных людей в алфавитном порядке.
+
+    Порядок задаёт `public_people()`: по публичному имени, скрытые имена
+    в конце. Шаблон печатает `public_name` и не сравнивает видимость сам.
+    """
+    context = {
+        "page_obj": paginate(request, public_people(), PERSON_PAGE_SIZE),
+        "meta": page_meta(
+            request,
+            title=_("Люди"),
+            description=_(
+                "Люди в архиве SportMemo: игроки, тренеры и участники команд."
+            ),
+        ),
+        "breadcrumbs": [
+            {"url": reverse("core:home"), "label": _("Главная")},
+            {"label": _("Люди")},
+        ],
+    }
+    return render(request, "catalog/person_list.html", context)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def person_create(request):
+    """Форма нового человека: страница ждёт переноса формы в каталог."""
+    raise Http404("Новый человек")
 
 
 @require_GET

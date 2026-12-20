@@ -26,8 +26,10 @@ urlpatterns = [
     path("events/mine/", views.my_events, name="my_events"),
     path("events/<uslug:slug>/", views.event_detail, name="event_detail"),
     path("events/<uslug:slug>/edit/", views.event_update, name="event_update"),
-    # Список людей не создаём: попасть на страницу человека можно только
-    # с фото или из состава команды (решение мастер-плана).
+    # Список и `new` объявлены до `<uslug:slug>`: конвертер `uslug`
+    # пропускает любые буквы и дефисы и иначе перехватил бы оба адреса.
+    path("people/", views.person_list, name="person_list"),
+    path("people/new/", views.person_create, name="person_create"),
     path("people/<uslug:slug>/", views.person_detail, name="person_detail"),
     path("people/<uslug:slug>/edit/", views.person_update, name="person_update"),
     # Заявка «Это я»: GET — страница подтверждения с объяснением и формой,

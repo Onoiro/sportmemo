@@ -18,6 +18,9 @@
                     <a class="nav-link" href="{% url 'catalog:event_list' %}">{% trans "События" %}</a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link" href="{% url 'catalog:person_list' %}">{% trans "Люди" %}</a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link" href="{% url 'core:year_list' %}">{% trans "Годы" %}</a>
                 </li>
                 {% if user.is_authenticated %}

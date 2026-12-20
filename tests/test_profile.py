@@ -5,6 +5,8 @@
 приватности: профиль показывает данные только текущего пользователя.
 """
 
+import re
+
 import pytest
 from allauth.account.models import EmailAddress
 from django.urls import reverse
@@ -119,7 +121,9 @@ class TestProfilePersonLink:
 
         html = client.get(PROFILE_URL).content.decode()
 
-        assert "/people/" not in html
+        # Ссылка на список `/people/` теперь есть в навигации всегда;
+        # проверяем, что нет ссылки на карточку конкретного человека.
+        assert not re.search(r'href="/people/[^"]+', html)
         assert "не связан" in html
 
     def test_with_link_points_to_person_page(self, client, user):

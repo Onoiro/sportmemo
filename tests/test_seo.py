@@ -137,6 +137,7 @@ class TestSitemapPages:
             f"http://{SITE_DOMAIN}/",
             f"http://{SITE_DOMAIN}/teams/",
             f"http://{SITE_DOMAIN}/events/",
+            f"http://{SITE_DOMAIN}/people/",
             f"http://{SITE_DOMAIN}/years/",
             f"http://{SITE_DOMAIN}/photos/identify/",
             f"http://{SITE_DOMAIN}/about/",
