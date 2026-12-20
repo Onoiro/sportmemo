@@ -5,10 +5,11 @@
 после формы данных: вложенные формы недопустимы, а «Добавить» не должно
 отправлять ещё и метаданные снимка.
 
-Черновик человека выводится без ссылки: правило «ссылка на неопубликованную
-сущность не создаётся нигде» остаётся. Подпись — статус человека, а не
-литерал «не опубликован»: отклонённый человек отклонён, а не ждёт проверки,
-и автору нужна причина решения.
+Черновик человека выводится ссылкой только тому, кому открывается его
+страница (автор и модератор): правило собирает `can_view_person()`, шаблон
+печатает готовый набор номеров. Подпись — статус человека, а не литерал
+«не опубликован»: отклонённый человек отклонён, а не ждёт проверки, и автору
+нужна причина решения.
 {% endcomment %}
 <section class="people-block" id="photo-people">
     <h2 class="people-block__title h5">{% trans "Люди на фото" %}</h2>
@@ -17,10 +18,12 @@
         <ul class="person-list people-list">
             {% for link in people %}
                 <li class="person-list__item people-list__item">
-                    {% if link.person.is_published %}
+                    {% if link.person.pk in linked_person_ids %}
                         <a class="person-list__name" href="{{ link.person.get_absolute_url }}">{{ link.person.public_name }}</a>
                     {% else %}
                         <span class="person-list__name">{{ link.person.public_name }}</span>
+                    {% endif %}
+                    {% if not link.person.is_published %}
                         <span class="people-list__draft">{{ link.person.get_status_display }}</span>
                         {% if link.person.moderation_reason %}
                             {% comment %}

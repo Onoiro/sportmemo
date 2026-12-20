@@ -1616,7 +1616,11 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   gets a ready panel. An invalid parameter value counts as "filter not applied".
 - A link to an unpublished object is never created: check `is_published` before the link,
   otherwise render the name as plain text. A draft must not leak through a direct link or
-  reach a search engine index.
+  reach a search engine index. The exception is a draft person the viewer can already open:
+  `can_view_person()` (`person_rules.py`) mirrors the `get_visible_or_404()` condition (author
+  and moderator), and the "People on photo" block on edit, contribute and photo pages prints
+  the ready `linked_person_ids` set. No link to a foreign draft appears: it would lead a
+  stranger to a 404; hidden and rejected cards stay plain text.
 - People in public context are rendered through `Person.public_name`, and a team roster is
   filtered by `Person.public.published()`: a draft person never appears publicly, even when
   listed in a team. The publicity filter runs before the year filter and before the preview slice.
@@ -1933,6 +1937,12 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   an open claim redirects to the card with a message, `not state.can_submit` redirects with a
   refusal, an invalid POST answers 400 on the same page with the entered values. POST re-checks
   through `submit_claim()`: a forged request cannot create a claim.
+- **The new person form has a "This is me" button.** It submits the same form with
+  `claim_self=1`: the person is created and marked as usual, and the redirect goes to the
+  confirmation page `/people/<slug>/claim/` — the message is required, so the claim is never
+  created silently. The button is shown only to someone who can submit a claim
+  (`claims.can_claim_new_person()`: signed in, not anonymized, no person card yet); a forged
+  POST is re-checked through `is_claimable()`.
 - **The claim card in the queue loads applicant data in batches** (`build_cards()` in
   `claims.py`): `EmailAddress` by `user_id`, photo and comment counters via
   `values(...).annotate(Count(...))` — one query per metric per page, not per card. The template

@@ -14,7 +14,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.catalog.models import Event, Team
-from apps.catalog.person_rules import can_set_avatar
+from apps.catalog.person_rules import can_set_avatar, can_view_person
 from apps.comments.models import Comment
 from apps.comments.services import comments_context
 from apps.core.auth import post_action, safe_next
@@ -29,6 +29,7 @@ from apps.core.shortcuts import (
     get_visible_or_404,
     paginate,
 )
+from apps.moderation import claims
 from apps.moderation import users as moderation_users
 from apps.moderation.reports import resolve_author_reports
 from apps.moderation.services import initial_status_for
@@ -296,6 +297,13 @@ def _people_rights_context(request, photo):
             for link in links
             if link.person.avatar_id != photo.pk
             and can_set_avatar(request.user, link.person)
+        },
+        # Ссылка на карточку черновика — только тому, кому она открывается
+        # (автору и модератору): постороннему страница человека отдаёт 404.
+        "linked_person_ids": {
+            link.person.pk
+            for link in links
+            if can_view_person(request.user, link.person)
         },
         "role_choices": PhotoPersonRole.choices,
     }
@@ -921,6 +929,13 @@ def photo_person_create(request, pk):
                 request,
                 _("Человек добавлен на фото: %(name)s.") % {"name": person.public_name},
             )
+            # Кнопка «Это я» в форме: человек заведён, теперь открываем
+            # страницу подтверждения заявки. Право проверяется заново —
+            # подделанный POST не откроет заявку тому, кому нельзя.
+            if request.POST.get("claim_self") and claims.is_claimable(
+                request.user, person
+            ):
+                return redirect(reverse("catalog:person_claim", args=[person.slug]))
             return redirect(
                 safe_next(request, reverse("photos:photo_detail", args=[photo.pk]))
             )
@@ -963,6 +978,8 @@ def photo_person_create(request, pk):
         "duplicates": form.duplicates,
         "policy": form.policy,
         "return_url": return_url,
+        # Кнопка «Это я»: завести человека и сразу открыть заявку.
+        "can_claim_self": claims.can_claim_new_person(request.user),
         "meta": page_meta(
             request,
             title=_("Новый человек"),
@@ -1125,6 +1142,13 @@ def photo_detail(request, pk):
     # на каждую отметку. Черновик список пропусков не показывает: там он
     # читался бы как ошибка, а автор и так на форме правки.
     photo_persons = photo.photo_persons.all()
+    # Ссылка на черновик человека — только тому, кому открывается его
+    # страница (автору и модератору): остальным она вела бы на 404.
+    linked_person_ids = {
+        link.person.pk
+        for link in photo_persons
+        if can_view_person(request.user, link.person)
+    }
     missing = (
         missing_items(photo, has_people=bool(photo_persons)) if photo.is_public else []
     )
@@ -1140,6 +1164,7 @@ def photo_detail(request, pk):
     context = {
         "photo": photo,
         "photo_persons": photo_persons,
+        "linked_person_ids": linked_person_ids,
         "can_edit": can_edit,
         "can_resubmit": (
             can_edit

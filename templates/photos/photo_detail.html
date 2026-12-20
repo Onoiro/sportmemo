@@ -216,12 +216,14 @@
                             {% for link in photo_persons %}
                                 <li class="person-list__item">
                                     {% comment %}
-                                    Ссылка ведёт на человека, только если он
-                                    опубликован: черновик выводится текстом.
-                                    Список не фильтруется по публичности
-                                    осознанно — имя уже показано на фото.
+                                    Ссылка ведёт на человека, если его страница
+                                    открывается: опубликованную карточку видит
+                                    каждый, черновик — автор и модератор
+                                    (`can_view_person`). Список не фильтруется
+                                    по публичности осознанно — имя уже
+                                    показано на фото.
                                     {% endcomment %}
-                                    {% if link.person.is_published %}
+                                    {% if link.person.pk in linked_person_ids %}
                                         <a class="person-list__name" href="{{ link.person.get_absolute_url }}">{{ link.person.public_name }}</a>
                                     {% else %}
                                         <span class="person-list__name">{{ link.person.public_name }}</span>

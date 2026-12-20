@@ -93,6 +93,29 @@ def _card_claimable(person) -> bool:
     return person.status in (Status.DRAFT, Status.PUBLISHED)
 
 
+def _claimant_allowed(user) -> bool:
+    """Вошедший, не анонимизированный и без своей карточки.
+
+    Одна карточка на аккаунт (решение № 11): это первая половина правила
+    `is_claimable()`, общая с `can_claim_new_person()`.
+    """
+    if user is None or not user.is_authenticated:
+        return False
+    if user.is_anonymized:
+        return False
+    return user.person_id is None
+
+
+def can_claim_new_person(user) -> bool:
+    """Может ли пользователь, заводя человека, сразу подать заявку «Это я».
+
+    Нужен кнопке «Это я» в форме нового человека: карточки ещё нет,
+    и `is_claimable()` не применить. Состояние самой карточки проверяется
+    после создания через `is_claimable()`.
+    """
+    return _claimant_allowed(user)
+
+
 def is_claimable(user, person) -> bool:
     """Может ли пользователь подать заявку на эту карточку.
 
@@ -102,11 +125,7 @@ def is_claimable(user, person) -> bool:
     (`get_visible_or_404`), а не эта функция: она отвечает только на
     вопрос «можно ли заявить».
     """
-    if user is None or not user.is_authenticated:
-        return False
-    if user.is_anonymized:
-        return False
-    if user.person_id is not None:
+    if not _claimant_allowed(user):
         return False
     if not _card_claimable(person):
         return False

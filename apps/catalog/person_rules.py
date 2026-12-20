@@ -16,6 +16,7 @@ from django.http import Http404
 from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.models import Person
+from apps.core.models import Status
 from apps.core.shortcuts import visible_photos
 
 
@@ -94,6 +95,26 @@ def can_edit_person(user, person) -> bool:
     if can_edit(user, person):
         return True
     return bool(user.is_trusted) and person.is_published
+
+
+def can_view_person(user, person) -> bool:
+    """Можно ли дать ссылку на страницу человека этому пользователю.
+
+    Опубликованную карточку видят все, черновик — только автор и модератор
+    (то же условие, что у `get_visible_or_404()`). Скрытая и отклонённая
+    карточки остаются текстом: это решение модератора, и ссылка в блоке
+    людей не должна выглядеть приглашением. Ссылка на черновик, который
+    смотрящему не открывается, вела бы на 404.
+    """
+    if person.is_deleted:
+        return False
+    if person.is_published:
+        return True
+    if person.status != Status.DRAFT:
+        return False
+    if user is None or not user.is_authenticated:
+        return False
+    return person.created_by_id == user.pk or user.can_moderate(person)
 
 
 def can_contribute_person(user, person) -> bool:

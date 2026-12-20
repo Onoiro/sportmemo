@@ -1345,6 +1345,85 @@ class TestPhotoPersonCreate:
         assert response.status_code == 302
         assert response["Location"] == f"/photos/{photo.pk}/"
 
+    def test_create_page_shows_claim_button_without_person_card(
+        self, client, user, baseball
+    ):
+        """Пользователь без своей карточки видит кнопку «Это я»."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        client.force_login(user)
+
+        html = client.get(_url(NEW_URL, photo)).content.decode()
+
+        assert 'name="claim_self"' in html
+        assert "Это я" in html
+
+    def test_create_page_hides_claim_button_with_person_card(
+        self, client, user, baseball
+    ):
+        """У кого уже есть карточка, тому «Это я» не предлагается."""
+        person = PersonFactory()
+        user.person = person
+        user.save(update_fields=["person"])
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        client.force_login(user)
+
+        html = client.get(_url(NEW_URL, photo)).content.decode()
+
+        assert 'name="claim_self"' not in html
+
+    def test_claim_self_post_opens_claim_page(self, client, user, baseball):
+        """Кнопка «Это я» заводит человека и открывает заявку."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        client.force_login(user)
+
+        response = client.post(
+            _url(NEW_URL, photo),
+            {
+                "first_name": "Сергей",
+                "last_name": "Иванов",
+                "name_visibility": NameVisibility.FULL,
+                "role": "player",
+                "claim_self": "1",
+            },
+        )
+
+        person = Person.objects.get(first_name="Сергей", last_name="Иванов")
+        assert response.status_code == 302
+        assert response["Location"] == reverse(
+            "catalog:person_claim", args=[person.slug]
+        )
+        assert person.created_by == user
+        assert PhotoPerson.objects.filter(photo=photo, person=person).exists()
+
+        page = client.get(response["Location"])
+        assert page.status_code == 200
+        assert "Карточка ещё не опубликована" in page.content.decode()
+
+    def test_claim_self_is_ignored_when_user_has_person_card(
+        self, client, user, baseball
+    ):
+        """Подделанная кнопка не открывает заявку тому, кому нельзя."""
+        person = PersonFactory()
+        user.person = person
+        user.save(update_fields=["person"])
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        client.force_login(user)
+
+        response = client.post(
+            _url(NEW_URL, photo),
+            {
+                "first_name": "Сергей",
+                "last_name": "Иванов",
+                "name_visibility": NameVisibility.FULL,
+                "role": "player",
+                "claim_self": "1",
+            },
+        )
+
+        assert response.status_code == 302
+        assert response["Location"] == f"/photos/{photo.pk}/"
+        assert Person.objects.filter(first_name="Сергей").exists()
+
 
 class TestPhotoPeoplePage:
     """Блок «Люди на фото» на странице правки и страница создания."""
@@ -1364,8 +1443,8 @@ class TestPhotoPeoplePage:
         assert "тренер" in html
         assert "слева" in html
 
-    def test_draft_person_has_no_link_and_is_marked(self, client, user, baseball):
-        """Черновик выводится подписью: ссылки на неопубликованное нет."""
+    def test_draft_person_link_is_shown_to_its_author(self, client, user, baseball):
+        """Автор черновика видит ссылку на карточку и пометку статуса."""
         photo = PhotoFactory(uploaded_by=user, sport=baseball)
         person = PersonFactory(
             first_name="Сергей",
@@ -1381,8 +1460,79 @@ class TestPhotoPeoplePage:
         # Подпись берётся из статуса: «не опубликован» врало бы для
         # отклонённого человека, у которого причина решения другая.
         assert person.get_status_display() in html
-        # Проверяется ссылка, а не адрес вообще: кнопка «Сделать главным»
-        # ведёт на действие с тем же префиксом `/people/<slug>/`.
+        assert f'href="{person.get_absolute_url()}"' in html
+
+    def test_draft_person_of_other_author_has_no_link(
+        self, client, user, other_user, baseball
+    ):
+        """Чужой черновик остаётся подписью: его страница отдаёт 404."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        person = PersonFactory(
+            first_name="Сергей",
+            last_name="Иванов",
+            created_by=other_user,
+            status=Status.DRAFT,
+        )
+        PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(user)
+
+        html = client.get(_url(EDIT_URL, photo)).content.decode()
+
+        assert person.public_name in html
+        assert person.get_status_display() in html
+        assert f'href="{person.get_absolute_url()}"' not in html
+
+    def test_draft_person_link_is_shown_to_moderator(
+        self, client, user, other_user, moderator, baseball
+    ):
+        """Модератор видит ссылку на черновик: страница ему открывается."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        person = PersonFactory(
+            first_name="Сергей",
+            last_name="Иванов",
+            created_by=other_user,
+            status=Status.DRAFT,
+        )
+        PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(moderator)
+
+        html = client.get(_url(EDIT_URL, photo)).content.decode()
+
+        assert f'href="{person.get_absolute_url()}"' in html
+
+    def test_photo_detail_links_draft_person_for_author(self, client, user, baseball):
+        """На странице фото автор черновика тоже попадает на его карточку."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        person = PersonFactory(
+            first_name="Сергей",
+            last_name="Иванов",
+            created_by=user,
+            status=Status.DRAFT,
+        )
+        PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(user)
+
+        html = client.get(f"/photos/{photo.pk}/").content.decode()
+
+        assert f'href="{person.get_absolute_url()}"' in html
+
+    def test_photo_detail_hides_link_to_foreign_draft_person(
+        self, client, user, other_user, baseball
+    ):
+        """Постороннему ссылка на чужой черновик на странице фото не нужна."""
+        photo = PhotoFactory(uploaded_by=user, sport=baseball)
+        person = PersonFactory(
+            first_name="Сергей",
+            last_name="Иванов",
+            created_by=other_user,
+            status=Status.DRAFT,
+        )
+        PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(user)
+
+        html = client.get(f"/photos/{photo.pk}/").content.decode()
+
+        assert person.public_name in html
         assert f'href="{person.get_absolute_url()}"' not in html
 
     def test_draft_person_explains_who_publishes(self, client, user, baseball):
@@ -1733,10 +1883,10 @@ class TestCommunityPeopleScenario:
         assert person.status == Status.DRAFT
         assert person.name_visibility == NameVisibility.FIRST_NAME_ONLY
         assert person.created_by == other_user
-        # Черновик виден на фото подписью, но без ссылки.
+        # Черновик виден на фото: его автору — ссылкой, остальным — подписью.
         html = client.get(detail_url).content.decode()
         assert person.public_name in html
-        assert person.get_absolute_url() not in html
+        assert person.get_absolute_url() in html
 
         # Модератор находит черновик в очереди людей и публикует.
         client.force_login(moderator)

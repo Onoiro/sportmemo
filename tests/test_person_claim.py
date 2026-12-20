@@ -192,6 +192,27 @@ class TestPersonHasOwner:
         assert claims.person_has_owner(person)
 
 
+class TestCanClaimNewPerson:
+    """Кнопка «Это я» в форме нового человека."""
+
+    def test_signed_in_user_without_card_can_claim(self):
+        assert claims.can_claim_new_person(UserFactory())
+
+    def test_anonymous_cannot_claim(self):
+        assert not claims.can_claim_new_person(AnonymousUser())
+        assert not claims.can_claim_new_person(None)
+
+    def test_anonymized_user_cannot_claim(self):
+        user = UserFactory(anonymized_at=timezone.now())
+
+        assert not claims.can_claim_new_person(user)
+
+    def test_user_with_card_cannot_claim(self):
+        user = UserFactory(person=PersonFactory(status=Status.PUBLISHED))
+
+        assert not claims.can_claim_new_person(user)
+
+
 class TestIsClaimable:
     def test_free_published_card_for_signed_in_user(self):
         user = UserFactory()
