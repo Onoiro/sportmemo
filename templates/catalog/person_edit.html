@@ -87,7 +87,7 @@
             {% endif %}
 
             {% for field in form %}
-                {% if field.name != "bio" %}
+                {% if field.name != "bio" and field.name != "name_visibility" %}
                     <div class="person-form__field">
                         <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
                         {{ field }}

@@ -456,6 +456,28 @@ class TestPersonMemberships:
         assert len(rows) == 1
         assert "2005 — 2008" in rows[0].years_label
         assert "с 2009" in rows[0].years_label
+        assert rows[0].years_label.index("2005 — 2008") < rows[0].years_label.index(
+            "с 2009"
+        )
+
+    def test_ranges_are_ordered_oldest_first(self, client, person, baseball, user):
+        """Периоды одной строки идут от ранних к поздним."""
+        team = make_team(baseball, user, "Москвич")
+        for year_from, year_to in ((2014, 2015), (1988, 1993)):
+            TeamMembership.objects.create(
+                team=team,
+                person=person,
+                year_from=year_from,
+                year_to=year_to,
+                role="player",
+                position="pitcher",
+            )
+
+        response = client.get(person.get_absolute_url())
+        rows = response.context["career_entries"][0].membership_rows
+
+        assert len(rows) == 1
+        assert rows[0].years_label == "1988 — 1993, 2014 — 2015"
 
 
 class TestPersonCareer:

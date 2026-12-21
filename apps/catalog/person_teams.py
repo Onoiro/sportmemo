@@ -190,8 +190,21 @@ def _merged_years_label(memberships):
         ):
             years.add(membership.year_from)
         else:
-            return ", ".join(str(item.years_label) for item in memberships)
+            # Членства приходят от свежих к старым (порядок модели),
+            # а человеку периоды читаются от ранних к поздним.
+            ordered = sorted(memberships, key=_membership_start_key)
+            return ", ".join(str(item.years_label) for item in ordered)
     return years_summary(years)
+
+
+def _membership_start_key(membership):
+    """Ключ хронологии: «до 1998», затем «с 2009», затем диапазоны."""
+    return (
+        membership.year_from is None,
+        membership.year_from or 0,
+        membership.year_to is None,
+        membership.year_to or 0,
+    )
 
 
 def _membership_rows(memberships):

@@ -828,6 +828,23 @@ class TestPersonEditPage:
         person.refresh_from_db()
         assert person.name_visibility == NameVisibility.FIRST_NAME_ONLY
 
+    def test_visibility_field_lives_in_names_section(self, client):
+        """«Видимость имени» стоит в «Других именах», а не в «Основном»."""
+        person = full_person()
+        client.force_login(ModeratorFactory())
+
+        page = client.get(
+            reverse("catalog:person_update", args=[person.slug])
+        ).content.decode()
+
+        main_part, rest = page.split('id="person-teams"', 1)
+        assert 'name="name_visibility"' not in main_part
+        names_part = rest.split('id="person-names"', 1)[1]
+        assert 'name="name_visibility"' in names_part
+        assert names_part.index('name="other_names"') < names_part.index(
+            'name="name_visibility"'
+        )
+
     def test_death_year_before_birth_year_is_rejected(self, client):
         author = UserFactory()
         person = full_person(created_by=author, birth_year=1971)

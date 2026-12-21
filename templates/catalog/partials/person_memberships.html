@@ -20,28 +20,6 @@
         </ul>
     {% endif %}
 
-    {% if photo_career %}
-        <div class="photo-career">
-            <h3 class="h6">{% trans "По снимкам архива" %}</h3>
-            <ul class="name-variants">
-                {% for fact in photo_career %}
-                    <li class="name-variants__item">
-                        <span class="name-variants__value">{{ fact.team.name }}</span>
-                        {% if fact.years_label %}
-                            <span class="name-variants__kind">{{ fact.years_label }}</span>
-                        {% endif %}
-                        {% if fact.roles_label %}
-                            <span class="name-variants__kind">{{ fact.roles_label }}</span>
-                        {% endif %}
-                    </li>
-                {% endfor %}
-            </ul>
-            <p class="form-text">
-                {% trans "Эти команды и годы видны на фотографиях человека. Добавьте их строкой ниже, если хотите подтвердить." %}
-            </p>
-        </div>
-    {% endif %}
-
     {% if formset.non_form_errors %}
         <div class="alert alert-danger" role="alert">{{ formset.non_form_errors }}</div>
     {% endif %}
@@ -63,6 +41,28 @@
             <option value="{{ name }}"></option>
         {% endfor %}
     </datalist>
+
+    {% if photo_career %}
+        <div class="photo-career">
+            <h3 class="h6">{% trans "По снимкам архива" %}</h3>
+            <ul class="name-variants">
+                {% for fact in photo_career %}
+                    <li class="name-variants__item">
+                        <span class="name-variants__value">{{ fact.team.name }}</span>
+                        {% if fact.years_label %}
+                            <span class="name-variants__kind">{{ fact.years_label }}</span>
+                        {% endif %}
+                        {% if fact.roles_label %}
+                            <span class="name-variants__kind">{{ fact.roles_label }}</span>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+            <p class="form-text">
+                {% trans "Эти команды и годы видны на фотографиях человека. Добавьте их строкой ниже, если хотите подтвердить." %}
+            </p>
+        </div>
+    {% endif %}
 
     <button class="btn btn-outline-primary" type="submit"
             name="add_membership_row" value="1" data-add-membership-row>

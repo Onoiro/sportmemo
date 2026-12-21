@@ -46,4 +46,17 @@
             {{ field.errors }}
         </div>
     {% endwith %}
+
+    {% with field=form.name_visibility %}
+        {% if field %}
+            <div class="person-form__field">
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}
+                    <div class="form-text">{{ field.help_text }}</div>
+                {% endif %}
+                {{ field.errors }}
+            </div>
+        {% endif %}
+    {% endwith %}
 </section>
