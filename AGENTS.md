@@ -253,8 +253,13 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.61.0; development branch `feature/people-filters`; tests pass
-  on 3.12 and 3.13 (`make test`); linter clean (`make lint`).
+- Version: 0.62.0; development branch `feature/scoreboard-people-plurals`; tests
+  pass on 3.12 and 3.13 (`make test`); linter clean (`make lint`).
+  The home scoreboard shows four counters (teams, photos, people, years), and
+  its labels are pluralized by number via `ngettext` in `archive_stats()`;
+  "в архиве" is dropped from the years label. Plan
+  [`plans/scoreboard-people-plurals.md`](.koda/plans/scoreboard-people-plurals.md)
+  is done.
   Sub-stage 6.12 (plan
   [`plans/community-contribution-6.12-people-filters.md`](.koda/plans/community-contribution-6.12-people-filters.md))
   is closed: the `/people/` list has filters by team, event and year and sorting
@@ -596,6 +601,8 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   on a style switch and no effect in sepia. The home lead is two paragraphs (`<p>`
   inside `.home-hero__lead`): "An archive of sports photos…" and, in a separate
   paragraph, "Baseball in Russia…".
+  The scoreboard shows four counters (teams, photos, people, years), and its
+  labels are pluralized by number via `ngettext` in `archive_stats()`.
 - The light baseball theme differs from sepia by its background, not only by accents:
   sepia has warm paper `#f6f1e7`, baseball has cool grass `#eef2e6` with green
   surfaces and borders. Without this the style switch was almost invisible
