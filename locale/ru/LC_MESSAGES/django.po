@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 23:16+0300\n"
+"POT-Creation-Date: 2026-12-22 18:07+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -544,20 +544,28 @@ msgid "поисковый индекс"
 msgstr "поисковый индекс"
 
 #: apps/catalog/models.py:122 apps/catalog/models.py:186
-#: apps/catalog/models.py:755 apps/photos/models.py:198
-#: apps/photos/models.py:632
+#: apps/catalog/models.py:755 apps/core/shortcuts.py:144
+#: apps/photos/models.py:198 apps/photos/models.py:632
 msgid "команда"
-msgstr "команда"
+msgid_plural "команды"
+msgstr[0] "команда"
+msgstr[1] "команды"
+msgstr[2] "команд"
+msgstr[3] "команд"
 
 #: apps/catalog/models.py:123
 msgid "команды"
 msgstr "команды"
 
 #: apps/catalog/models.py:192 apps/catalog/models.py:314
-#: apps/catalog/models.py:551 apps/moderation/models.py:136
-#: apps/photos/models.py:687
+#: apps/catalog/models.py:551 apps/core/shortcuts.py:146
+#: apps/moderation/models.py:136 apps/photos/models.py:687
 msgid "человек"
-msgstr "человек"
+msgid_plural "человека"
+msgstr[0] "человек"
+msgstr[1] "человека"
+msgstr[2] "человек"
+msgstr[3] "человек"
 
 #: apps/catalog/models.py:196
 msgid "с года"
@@ -742,9 +750,14 @@ msgstr "дата начала"
 msgid "дата окончания"
 msgstr "дата окончания"
 
-#: apps/catalog/models.py:637 apps/photos/models.py:216
+#: apps/catalog/models.py:637 apps/core/shortcuts.py:147
+#: apps/photos/models.py:216
 msgid "год"
-msgstr "год"
+msgid_plural "года"
+msgstr[0] "год"
+msgstr[1] "года"
+msgstr[2] "лет"
+msgstr[3] "лет"
 
 #: apps/catalog/models.py:639
 msgid "страна"
@@ -995,7 +1008,7 @@ msgstr "По имени"
 #: apps/catalog/views.py:252 apps/catalog/views.py:358
 #: apps/catalog/views.py:1062 apps/catalog/views.py:1107
 #: apps/photos/models.py:431 apps/search/services.py:108
-#: templates/catalog/team_list.html:11 templates/core/home.html:149
+#: templates/catalog/team_list.html:11 templates/core/home.html:153
 #: templates/partials/footer.html:12 templates/partials/navbar.html:15
 msgid "Команды"
 msgstr "Команды"
@@ -1058,7 +1071,7 @@ msgstr "Событие «%(name)s» в архиве SportMemo."
 #: apps/catalog/views.py:423 apps/catalog/views.py:431
 #: apps/catalog/views.py:500 apps/moderation/views.py:393
 #: apps/moderation/views.py:399 apps/search/services.py:120
-#: templates/catalog/person_list.html:11 templates/core/home.html:158
+#: templates/catalog/person_list.html:11 templates/core/home.html:162
 #: templates/moderation/email/digest_notification.txt:11
 #: templates/moderation/people.html:11 templates/partials/footer.html:14
 #: templates/partials/navbar.html:21 templates/partials/navbar.html:150
@@ -1581,6 +1594,14 @@ msgstr "Публичный архив спортивных фотографий:
 msgid "архив спортивных фотографий"
 msgstr "архив спортивных фотографий"
 
+#: apps/core/shortcuts.py:145
+msgid "фото"
+msgid_plural "фото"
+msgstr[0] "фото"
+msgstr[1] "фото"
+msgstr[2] "фото"
+msgstr[3] "фото"
+
 #: apps/core/views.py:110 templates/core/home.html:46
 msgid "Бейсбольный стадион МГУ в Москве"
 msgstr "Бейсбольный стадион МГУ в Москве"
@@ -1642,7 +1663,7 @@ msgstr ""
 "конкретного снимка или имени."
 
 #: apps/core/views.py:254 apps/core/views.py:261 apps/core/views.py:307
-#: apps/photos/views.py:1130 templates/core/home.html:167
+#: apps/photos/views.py:1130 templates/core/home.html:171
 #: templates/core/year_list.html:11 templates/partials/footer.html:15
 #: templates/partials/navbar.html:24
 msgid "Годы"
@@ -3791,11 +3812,11 @@ msgstr "Создать команду «%(name)s»"
 msgid "Карьера"
 msgstr "Карьера"
 
-#: templates/catalog/partials/person_memberships.html:25
+#: templates/catalog/partials/person_memberships.html:47
 msgid "По снимкам архива"
 msgstr "По снимкам архива"
 
-#: templates/catalog/partials/person_memberships.html:40
+#: templates/catalog/partials/person_memberships.html:62
 msgid ""
 "Эти команды и годы видны на фотографиях человека. Добавьте их строкой ниже, "
 "если хотите подтвердить."
@@ -4200,7 +4221,7 @@ msgstr ""
 "об этом. Помогайте с модерацией: проверять черновики и отвечать на сообщения "
 "об ошибках можно с телефона."
 
-#: templates/core/about.html:43 templates/core/home.html:177
+#: templates/core/about.html:43 templates/core/home.html:181
 #: templates/partials/navbar.html:33 templates/photos/my_photos.html:162
 msgid "Загрузить фото"
 msgstr "Загрузить фото"
@@ -4275,47 +4296,35 @@ msgstr "Фамилия, команда, турнир"
 msgid "Найти"
 msgstr "Найти"
 
-#: templates/core/home.html:116
-msgid "команд"
-msgstr "команд"
-
-#: templates/core/home.html:120
-msgid "фотографий"
-msgstr "фотографий"
-
-#: templates/core/home.html:124
-msgid "лет в архиве"
-msgstr "лет в архиве"
-
-#: templates/core/home.html:151
+#: templates/core/home.html:155
 msgid "Состав по годам, города и история клубов."
 msgstr "Состав по годам, города и история клубов."
 
-#: templates/core/home.html:160
+#: templates/core/home.html:164
 msgid "Карточки игроков, тренеров и других участников команд."
 msgstr "Карточки игроков, тренеров и других участников команд."
 
-#: templates/core/home.html:169
+#: templates/core/home.html:173
 msgid "Хронология архива: что происходило в каждом году."
 msgstr "Хронология архива: что происходило в каждом году."
 
-#: templates/core/home.html:179
+#: templates/core/home.html:183
 msgid "Оцифруйте снимок из бумажного альбома — архив пополнится."
 msgstr "Оцифруйте снимок из бумажного альбома — архив пополнится."
 
-#: templates/core/home.html:189
+#: templates/core/home.html:193
 msgid "Последние фотографии"
 msgstr "Последние фотографии"
 
-#: templates/core/home.html:196
+#: templates/core/home.html:200
 msgid "Архив пока пуст"
 msgstr "Архив пока пуст"
 
-#: templates/core/home.html:198
+#: templates/core/home.html:202
 msgid "Фотографии появятся здесь, когда их добавят и опубликуют."
 msgstr "Фотографии появятся здесь, когда их добавят и опубликуют."
 
-#: templates/core/home.html:212
+#: templates/core/home.html:216
 msgid "Вы недавно смотрели"
 msgstr "Вы недавно смотрели"
 
@@ -5373,6 +5382,15 @@ msgstr "Показаны первые %(shown)s из %(total)s"
 #: templates/search/partials/suggestions.html:12
 msgid "Возможно, вы искали"
 msgstr "Возможно, вы искали"
+
+#~ msgid "команд"
+#~ msgstr "команд"
+
+#~ msgid "фотографий"
+#~ msgstr "фотографий"
+
+#~ msgid "лет в архиве"
+#~ msgstr "лет в архиве"
 
 #~ msgid "Карточка не опубликована."
 #~ msgstr "Карточка не опубликована."

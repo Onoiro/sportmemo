@@ -111,15 +111,19 @@
                 <div class="archive-stats" data-scoreboard>
                     <div class="archive-stats__item">
                         <div class="archive-stats__value">{{ stats.teams }}</div>
-                        <div class="archive-stats__label">{% trans "команд" %}</div>
+                        <div class="archive-stats__label">{{ stats.labels.teams }}</div>
                     </div>
                     <div class="archive-stats__item">
                         <div class="archive-stats__value">{{ stats.photos }}</div>
-                        <div class="archive-stats__label">{% trans "фотографий" %}</div>
+                        <div class="archive-stats__label">{{ stats.labels.photos }}</div>
+                    </div>
+                    <div class="archive-stats__item">
+                        <div class="archive-stats__value">{{ stats.people }}</div>
+                        <div class="archive-stats__label">{{ stats.labels.people }}</div>
                     </div>
                     <div class="archive-stats__item">
                         <div class="archive-stats__value">{{ stats.years }}</div>
-                        <div class="archive-stats__label">{% trans "лет в архиве" %}</div>
+                        <div class="archive-stats__label">{{ stats.labels.years }}</div>
                     </div>
                 </div>
             </div>

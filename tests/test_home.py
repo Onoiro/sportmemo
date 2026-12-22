@@ -30,9 +30,11 @@ class TestHome:
         html = response.content.decode()
 
         assert "archive-stats" in html
+        assert html.count("archive-stats__item") == 4
         assert "команд" in html
-        assert "фотографий" in html
-        assert "лет в архиве" in html
+        assert "фото" in html
+        assert "человек" in html
+        assert "лет в архиве" not in html
 
     def test_stats_count_only_published(self, client, baseball, user):
         TeamFactory(sport=baseball, created_by=user, status=Status.PUBLISHED)

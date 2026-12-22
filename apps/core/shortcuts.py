@@ -8,6 +8,7 @@
 from django.core.paginator import Paginator
 from django.db.models import Count, Exists, OuterRef, Q
 from django.http import Http404
+from django.utils.translation import ngettext
 
 from apps.core.models import Sport, Status
 
@@ -115,21 +116,36 @@ def with_people_flag(queryset):
 
 
 def archive_stats():
-    """Счётчики архива для главной и списка годов.
+    """Счётчики архива для табло главной и списка годов.
 
+    Табло показывает четыре показателя: команды, фото, люди и годы.
     «Лет» — число уникальных годов среди видимых фото, а не диапазон:
-    в архиве есть провалы, и диапазон их скрывает.
+    в архиве есть провалы, и диапазон их скрывает. Подписи склоняются
+    по числу через `ngettext` здесь же, а шаблон печатает готовое.
     """
     from apps.catalog.models import Team
 
-    return {
-        "teams": Team.public.published().count(),
-        "photos": visible_photos().count(),
-        "years": visible_photos()
+    teams = Team.public.published().count()
+    photos = visible_photos().count()
+    people = visible_people().count()
+    years = (
+        visible_photos()
         .exclude(year__isnull=True)
         .values("year")
         .annotate(total=Count("year"))
-        .count(),
+        .count()
+    )
+    return {
+        "teams": teams,
+        "photos": photos,
+        "people": people,
+        "years": years,
+        "labels": {
+            "teams": ngettext("команда", "команды", teams),
+            "photos": ngettext("фото", "фото", photos),
+            "people": ngettext("человек", "человека", people),
+            "years": ngettext("год", "года", years),
+        },
     }
 
 

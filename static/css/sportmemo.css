@@ -358,7 +358,7 @@ html[data-bs-theme="dark"] {
     color: var(--sm-board-label);
 }
 
-/* На телефоне ужимаем «окна» и промежутки, чтобы три числа встали
+/* На телефоне ужимаем «окна» и промежутки, чтобы четыре числа встали
  * в один ряд: иначе табло становится вдвое выше, и плитки уходят
  * за первый экран. Перенос строки не возвращаем. */
 @media (max-width: 575.98px) {
@@ -396,6 +396,10 @@ html[data-bs-theme="dark"] {
 
 .archive-stats--rolled .archive-stats__item:nth-child(3) .archive-stats__value {
     animation-delay: 0.2s;
+}
+
+.archive-stats--rolled .archive-stats__item:nth-child(4) .archive-stats__value {
+    animation-delay: 0.3s;
 }
 
 @keyframes scoreboard-roll {

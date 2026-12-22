@@ -11,7 +11,7 @@ from apps.catalog.models import Team
 from apps.core.models import Status
 from apps.core.shortcuts import archive_stats, visible_photos
 from apps.photos.models import Photo
-from tests.factories import PhotoFactory, TeamFactory
+from tests.factories import PersonFactory, PhotoFactory, TeamFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -100,6 +100,16 @@ class TestShortcutQueries:
         assert stats["photos"] == 1
         assert stats["years"] == 0
 
+    def test_archive_stats_count_only_visible_people(self):
+        PersonFactory(status=Status.PUBLISHED)
+        PersonFactory(status=Status.DRAFT)
+        PersonFactory(status=Status.HIDDEN)
+        PersonFactory(status=Status.REJECTED)
+        deleted = PersonFactory(status=Status.PUBLISHED)
+        deleted.soft_delete()
+
+        assert archive_stats()["people"] == 1
+
     def test_archive_stats_years_match_year_list_source(self, photo):
         photo.year = 1994
         photo.save(update_fields=["year"])
@@ -112,3 +122,42 @@ class TestShortcutQueries:
             .distinct()
             .count()
         )
+
+
+class TestArchiveStatsLabels:
+    @pytest.mark.parametrize(
+        ("count", "expected"),
+        [(1, "команда"), (2, "команды"), (5, "команд"), (21, "команда")],
+    )
+    def test_team_label_plural(self, baseball, user, count, expected):
+        for _ in range(count):
+            TeamFactory(sport=baseball, created_by=user, status=Status.PUBLISHED)
+
+        assert archive_stats()["labels"]["teams"] == expected
+
+    @pytest.mark.parametrize(
+        ("count", "expected"),
+        [(1, "год"), (2, "года"), (5, "лет"), (11, "лет"), (21, "год")],
+    )
+    def test_year_label_plural(self, count, expected):
+        for year in range(2000, 2000 + count):
+            PhotoFactory(year=year)
+
+        assert archive_stats()["labels"]["years"] == expected
+
+    @pytest.mark.parametrize(
+        ("count", "expected"),
+        [(1, "человек"), (2, "человека"), (5, "человек")],
+    )
+    def test_people_label_plural(self, count, expected):
+        for _ in range(count):
+            PersonFactory(status=Status.PUBLISHED)
+
+        assert archive_stats()["labels"]["people"] == expected
+
+    @pytest.mark.parametrize("count", [0, 1, 2, 5])
+    def test_photo_label_is_invariant(self, count):
+        for _ in range(count):
+            PhotoFactory()
+
+        assert archive_stats()["labels"]["photos"] == "фото"
