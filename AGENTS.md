@@ -942,9 +942,10 @@ return).
 **Career, position and other names.** Teams and roles are `TeamMembership` via
 `TeamMembershipFormSet` (`extra=0`, `can_delete=True`): rows "Team | from | to | role |
 position", removed by a checkbox. There are no empty rows in advance: the "Add a team"
-button adds a row (template `person_membership_row.html`). Role and position have an
-empty "—" option, so an empty row without JavaScript does not ask for a team and does
-not block saving the rest of the form. A team is typed into text with a `<datalist>`
+button adds a row (template `person_membership_row.html`). Role has an empty "—" option,
+while position is checkboxes with no empty item: "nothing checked" is empty, so an empty
+row without JavaScript does not ask for a team and does not block saving the rest of
+the form. A team is typed into text with a `<datalist>`
 and a hidden `team_id`; server resolution by the typed text is mandatory (iOS `datalist`
 is picky). The hint and resolution use **one** set (`membership_team_queryset`):
 published teams, your own drafts and teams confirmed by the person's photos; for a
@@ -957,10 +958,17 @@ via `?team=<pk>` into the only new row (`extra_rows=1`). A full editor edits all
 and removes them by `can_remove_membership`; a contributor adds only teams from photos
 and removes only their own (rows with a checkbox, fields not editable). The formset
 checks the `MAX_PERSON_MEMBERSHIPS` limit and duplicates, counting removed rows.
-Position is `POSITION_CHOICES` (`person_teams.py`) with an "other" option and text;
-values are written in English as in baseball (`pitcher`, `catcher`, `1st base`,
-`shortstop`, `DH`), and migration `catalog/0004` translates old Russian values.
-Baseball specifics stay as text in `TeamMembership.position` (invariant 2).
+Position is a multiple checkbox choice from `POSITION_CHOICES` (`positions.py`) plus
+"other" with text; values are written in English as in baseball (`pitcher`, `catcher`,
+`1st base`, `shortstop`, `DH`), and migration `catalog/0004` translates old Russian
+values. Several positions are stored in one comma-separated string in
+`TeamMembership.position`: `pitcher, 3rd base`. Normalization lives in
+`apps/catalog/positions.py`: known positions get their canonical spelling
+(`casefold`), go in `POSITION_CHOICES` order without duplicates, unknown ones go last
+in input order. A comma in "other" is a position separator. Old data is not migrated,
+it is normalized on read (`positions_label()`, `person_positions()`) and on save
+(`add_membership()`, `update_membership()`). Baseball specifics stay as text in
+`TeamMembership.position` (invariant 2).
 `add_membership()` deduplicates,
 including memberships without a year (in PostgreSQL `NULL` does not equal `NULL`, and the
 `UniqueConstraint` does not hold them), the year defaults to the photo's year, and only
@@ -1394,6 +1402,15 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   an umpire, a spectator and a photographer are not team members.
 - **`TeamMembership.years_label` for one year returns "in 1994"**, not "1994 — 1994":
   a person reads the caption, and a repeated year looks like an error.
+- **The position normalization rule lives in one place: `apps/catalog/positions.py`.**
+  The model, membership services, form and admin take it from there; templates and the
+  model do not split the string themselves. The model returns a ready label
+  `TeamMembership.positions_label`, and the team roster prints
+  `membership.positions_label`. `MAX_POSITION_LENGTH = 200` (migration `catalog/0005`,
+  metadata and length only) lives there too: the model takes it for `max_length`, and
+  `positions_label()` drops positions from the end until the string fits, so no
+  `DataError` comes from the database. The module imports only `gettext`, otherwise the
+  model would get a cycle with `person_teams`.
 - **Editing a mark's role and position is `can_edit_photo_person()` next to
   `can_remove_person()`** (`apps/photos/services.py`): the person who added it, the photo
   author, a moderator of the sport area and a trusted user on a published photo.

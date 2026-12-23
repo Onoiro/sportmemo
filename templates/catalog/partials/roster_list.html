@@ -13,8 +13,8 @@
             <span class="entity-list__note">
                 {{ membership.get_role_display }}
                 · {{ membership.years_label }}
-                {% if membership.position %}
-                    · {{ membership.position }}
+                {% if membership.positions_label %}
+                    · {{ membership.positions_label }}
                 {% endif %}
                 {% if membership.number %}
                     · № {{ membership.number }}

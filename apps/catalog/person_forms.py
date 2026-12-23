@@ -32,8 +32,6 @@ from apps.catalog.person_names import (
 from apps.catalog.person_rules import can_edit_person, contribute_fields
 from apps.catalog.person_teams import (
     MAX_PERSON_MEMBERSHIPS,
-    POSITION_CHOICES,
-    POSITION_OTHER,
     add_membership,
     can_add_membership,
     can_remove_membership,
@@ -42,6 +40,14 @@ from apps.catalog.person_teams import (
     remove_membership,
     resolve_team,
     update_membership,
+)
+from apps.catalog.positions import (
+    POSITION_CHOICES,
+    POSITION_OTHER,
+    POSITION_VALUES,
+    normalize_positions,
+    positions_label,
+    split_positions,
 )
 from apps.core.forms import BootstrapFormMixin
 from apps.core.models import Status
@@ -484,14 +490,12 @@ class PersonNamesForm(BootstrapFormMixin, forms.Form):
         return created
 
 
-POSITION_VALUES = {value for value, _label in POSITION_CHOICES}
-
-
 class TeamMembershipRowForm(BootstrapFormMixin, forms.ModelForm):
     """Одна строка карьеры: команда, годы, роль и позиция.
 
     Команда вводится названием и резолвится общим `resolve_team()`,
-    а позиция выбирается из списка с вариантом «другое». Скрытый
+    а позиции выбираются чекбоксами из списка с вариантом «другое»:
+    в бейсболе человек за сезон играет на нескольких амплуа. Скрытый
     `team_id` уточняет неоднозначное название, но только если команда
     доступна и название с ней совпадает: подделанный id не подменит
     выбранную человеком команду.
@@ -518,13 +522,19 @@ class TeamMembershipRowForm(BootstrapFormMixin, forms.ModelForm):
         choices=[("", "—"), *Role.choices],
         required=False,
     )
-    position_choice = forms.ChoiceField(
+    position_choice = forms.MultipleChoiceField(
         label=_("Позиция"),
-        choices=[("", "—"), *POSITION_CHOICES],
+        choices=POSITION_CHOICES,
         required=False,
+        widget=forms.CheckboxSelectMultiple,
     )
     position_other = forms.CharField(
-        label=_("Другая позиция"), max_length=100, required=False
+        label=_("Другая позиция"),
+        max_length=100,
+        required=False,
+        help_text=_(
+            "Заполните, если отметили «другое». Несколько позиций — через запятую."
+        ),
     )
     DELETE = forms.BooleanField(label=_("Снять"), required=False)
 
@@ -575,14 +585,22 @@ class TeamMembershipRowForm(BootstrapFormMixin, forms.ModelForm):
         self.initial.setdefault("year_from", self.instance.year_from)
         self.initial.setdefault("year_to", self.instance.year_to)
         self.initial.setdefault("role", self.instance.role)
-        position = self.instance.position or ""
-        if position in POSITION_VALUES:
-            self.initial.setdefault("position_choice", position)
-        elif position:
+        known = []
+        unknown = []
+        for value in normalize_positions(self.instance.position):
+            if value in POSITION_VALUES and value != POSITION_OTHER:
+                known.append(value)
+            else:
+                unknown.append(value)
+        if known:
+            self.initial.setdefault("position_choice", known)
+        if unknown:
             # Значение вне списка не теряется: оно показывается как
             # «другое» с текстом рядом.
-            self.initial.setdefault("position_choice", POSITION_OTHER)
-            self.initial.setdefault("position_other", position)
+            choices = list(self.initial.get("position_choice") or [])
+            choices.append(POSITION_OTHER)
+            self.initial["position_choice"] = choices
+            self.initial.setdefault("position_other", ", ".join(unknown))
 
     def _post_clean(self):
         """Модель проверяют сервисы: поля строки не совпадают с колонками."""
@@ -631,12 +649,13 @@ class TeamMembershipRowForm(BootstrapFormMixin, forms.ModelForm):
             "team_id",
             "year_from",
             "year_to",
-            "position_choice",
             "position_other",
         ):
             value = self.data.get(self.add_prefix(name))
             if value not in (None, ""):
                 return False
+        if self.data.getlist(self.add_prefix("position_choice")):
+            return False
         return True
 
     def clean(self):
@@ -647,7 +666,7 @@ class TeamMembershipRowForm(BootstrapFormMixin, forms.ModelForm):
         team_id = cleaned.get("team_id")
         year_from = cleaned.get("year_from")
         year_to = cleaned.get("year_to")
-        position_choice = cleaned.get("position_choice") or ""
+        position_choice = list(cleaned.get("position_choice") or [])
         position_other = (cleaned.get("position_other") or "").strip()
         has_content = any(
             [
@@ -681,13 +700,12 @@ class TeamMembershipRowForm(BootstrapFormMixin, forms.ModelForm):
         if year_from and year_to and year_to < year_from:
             self.add_error("year_to", _("Год «по» не может быть раньше года «с»."))
         cleaned["role"] = cleaned.get("role") or Role.PLAYER
-        if position_choice == POSITION_OTHER:
-            position = position_other
-        elif position_choice:
-            position = position_choice
-        else:
-            position = position_other
-        cleaned["position"] = position
+        values = [value for value in position_choice if value != POSITION_OTHER]
+        if POSITION_OTHER in position_choice or position_other:
+            # Запятая в «другом» — разделитель позиций: человек не увидит
+            # ошибки, а текст не потеряется.
+            values.extend(split_positions(position_other))
+        cleaned["position"] = positions_label(values)
         return cleaned
 
     def _resolve_team(self, team_id, team_name):

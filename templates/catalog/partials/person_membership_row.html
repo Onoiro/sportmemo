@@ -25,6 +25,14 @@
                     </label>
                     {{ field.errors }}
                 </div>
+            {% elif field.name == "position_choice" %}
+                <div class="person-form__field membership-row__field membership-row__field--position_choice">
+                    <span class="form-label">{{ field.label }}</span>
+                    <div class="membership-row__choices">
+                        {% for checkbox in field %}{{ checkbox }}{% endfor %}
+                    </div>
+                    {{ field.errors }}
+                </div>
             {% else %}
                 <div class="person-form__field membership-row__field membership-row__field--{{ field.name }}"{% if field.name == "position_other" %} data-position-other{% endif %}>
                     <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>

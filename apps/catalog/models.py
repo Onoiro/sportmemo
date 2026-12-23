@@ -17,6 +17,7 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 from simple_history.models import HistoricalRecords
 
+from apps.catalog import positions
 from apps.core.models import (
     MergeableModel,
     SlugModel,
@@ -199,7 +200,12 @@ class TeamMembership(TimeStampedModel):
         _("роль"), max_length=20, choices=Role.choices, default=Role.PLAYER
     )
     number = models.CharField(_("номер"), max_length=10, blank=True)
-    position = models.CharField(_("амплуа"), max_length=100, blank=True)
+    position = models.CharField(
+        _("амплуа"),
+        max_length=positions.MAX_POSITION_LENGTH,
+        blank=True,
+        help_text=_("Несколько амплуа — через запятую."),
+    )
     note = models.TextField(_("примечание"), blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -232,6 +238,11 @@ class TeamMembership(TimeStampedModel):
         if self.year_from or self.year_to:
             years = f" ({self.year_from or '?'}–{self.year_to or '?'})"
         return f"{self.person} — {self.team}{years}"
+
+    @property
+    def positions_label(self) -> str:
+        """Позиции подписью: нормализованная строка через запятую."""
+        return positions.positions_label(self.position)
 
     @property
     def years_label(self) -> str:

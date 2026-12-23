@@ -141,11 +141,22 @@ def publish_with_attributes(obj, attributes):
     return obj
 
 
+def _position_choice_values(value):
+    """Значения чекбоксов позиции: список, строка или пусто."""
+    if value in (None, ""):
+        return []
+    if isinstance(value, (list, tuple, set)):
+        return [str(item) for item in value if str(item)]
+    return [str(value)]
+
+
 def membership_formset_data(rows=None, *, initial=0, prefix="memberships"):
     """Данные формсета карьеры: management form плюс строки.
 
     Единая форма человека отправляет карьеру, имена и основное одним
-    POST, поэтому тестам нужен один сборщик данных формсета.
+    POST, поэтому тестам нужен один сборщик данных формсета. Чекбоксы
+    позиции передаются списком: пустой выбор поле не отправляет, иначе
+    `MultipleChoiceField` получил бы пустое значение как неверный выбор.
     """
     rows = rows or []
     data = {
@@ -156,5 +167,11 @@ def membership_formset_data(rows=None, *, initial=0, prefix="memberships"):
     }
     for index, row in enumerate(rows):
         for name, value in row.items():
-            data[f"{prefix}-{index}-{name}"] = value
+            key = f"{prefix}-{index}-{name}"
+            if name == "position_choice":
+                values = _position_choice_values(value)
+                if values:
+                    data[key] = values
+                continue
+            data[key] = value
     return data

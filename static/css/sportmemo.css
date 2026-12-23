@@ -3156,6 +3156,32 @@ body.photo-lightbox-open {
     flex: 2 1 16rem;
 }
 
+.membership-row__field--position_choice {
+    flex: 1 1 100%;
+}
+
+.membership-row__choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+}
+
+.membership-row__choices div {
+    margin: 0;
+}
+
+.membership-row__choices label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.membership-row__choices input {
+    margin: 0;
+}
+
 .membership-row__delete {
     align-self: flex-end;
 }

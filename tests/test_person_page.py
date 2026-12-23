@@ -653,6 +653,41 @@ class TestPersonPositions:
 
         assert response.context["positions"] == []
 
+    def test_header_positions_are_not_duplicated(self, client, person, baseball, user):
+        team = make_team(baseball, user, "Соколы")
+        TeamMembership.objects.create(
+            team=team, person=person, year_from=2000, position="pitcher"
+        )
+        TeamMembership.objects.create(
+            team=team,
+            person=person,
+            year_from=2001,
+            position="pitcher, 3rd base",
+        )
+
+        response = client.get(person.get_absolute_url())
+
+        assert response.context["positions"] == ["pitcher", "3rd base"]
+        html = response.content.decode()
+        assert "pitcher, 3rd base" in html
+        assert "pitcher, pitcher" not in html
+
+    def test_career_row_prints_both_positions(self, client, person, baseball, user):
+        team = make_team(baseball, user, "Соколы")
+        TeamMembership.objects.create(
+            team=team,
+            person=person,
+            year_from=2000,
+            year_to=2002,
+            position="3rd base, pitcher",
+        )
+
+        response = client.get(person.get_absolute_url())
+        rows = response.context["career_entries"][0].membership_rows
+
+        assert rows[0].position == "pitcher, 3rd base"
+        assert "pitcher, 3rd base" in response.content.decode()
+
 
 class TestPersonBioAndAttributes:
     def test_bio_is_shown(self, client, user):

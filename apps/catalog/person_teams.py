@@ -18,8 +18,10 @@ from django.db import IntegrityError
 from django.db.models import Prefetch, Q
 from django.utils.translation import gettext_lazy as _
 
+from apps.catalog import positions as position_rules
 from apps.catalog.models import Role, Team, TeamMembership
 from apps.catalog.person_rules import can_contribute_person, can_edit_person
+from apps.catalog.positions import normalize_positions, positions_label
 from apps.core.models import Status
 from apps.core.shortcuts import visible_photos
 from apps.photos.models import PhotoPerson, PhotoPersonRole
@@ -29,35 +31,17 @@ from apps.photos.services import resolve_by_name
 # пятьдесят. Предел защищает блок от мусора и случайного двойного клика.
 MAX_PERSON_MEMBERSHIPS = 20
 
+# Реэкспорт: список амплуа и пометка «другое» раньше жили здесь, и
+# существующие импорты должны продолжать работать.
+POSITION_CHOICES = position_rules.POSITION_CHOICES
+POSITION_OTHER = position_rules.POSITION_OTHER
+
 # В членство переходит только роль игрока и тренера: судья, зритель
 # и фотограф не члены команды, и угадывать членство из отметки нельзя.
 PHOTO_ROLE_TO_MEMBERSHIP_ROLE = {
     PhotoPersonRole.PLAYER: Role.PLAYER,
     PhotoPersonRole.COACH: Role.COACH,
 }
-
-# Значение позиции «другое»: сама позиция при этом вводится текстом.
-POSITION_OTHER = "other"
-
-# Список амплуа для формы и подсказок. Бейсбольная специфика остаётся
-# текстом в `TeamMembership.position` (инвариант № 2): колонки под неё
-# нет, и значения хранятся так, как их видит человек. Позиции записаны
-# по-английски, как принято в бейсболе: «pitcher», «1st base», «DH».
-# Последний пункт — «другое» с текстовым полем рядом: позиций в бейсболе
-# больше, чем в списке, и запрещать свободный текст нельзя.
-POSITION_CHOICES = (
-    ("pitcher", "pitcher"),
-    ("catcher", "catcher"),
-    ("1st base", "1st base"),
-    ("2nd base", "2nd base"),
-    ("3rd base", "3rd base"),
-    ("shortstop", "shortstop"),
-    ("left field", "left field"),
-    ("center field", "center field"),
-    ("right field", "right field"),
-    ("DH", "DH"),
-    (POSITION_OTHER, _("другое")),
-)
 
 
 def membership_role_from_photo_role(role):
@@ -211,12 +195,15 @@ def _membership_rows(memberships):
     """Сгруппировать членства команды в строки карьеры.
 
     Порядок групп — по первому появлению: членства уже отсортированы
-    представлением от свежих к старым.
+    представлением от свежих к старым. Ключ группы берёт позицию через
+    `positions_label()`: старые строки с другим порядком или написанием
+    склеиваются в одну, а не дублируются на странице.
     """
     groups = {}
     order = []
     for membership in memberships:
-        key = (membership.role, membership.position, membership.number)
+        position = positions_label(membership.position)
+        key = (membership.role, position, membership.number)
         if key not in groups:
             groups[key] = []
             order.append(key)
@@ -225,11 +212,24 @@ def _membership_rows(memberships):
         CareerMembership(
             role_label=str(groups[key][0].get_role_display()),
             years_label=_merged_years_label(groups[key]),
-            position=groups[key][0].position,
+            position=key[1],
             number=groups[key][0].number,
         )
         for key in order
     )
+
+
+def person_positions(memberships) -> list[str]:
+    """Уникальные позиции всех членств для шапки карточки.
+
+    Читаются через `normalize_positions()`: известные амплуа идут
+    в порядке списка, незнакомые — в конце, дубли убираются. Шаблон
+    получает готовый список и ничего не разбирает сам.
+    """
+    values = []
+    for membership in memberships:
+        values.extend(normalize_positions(membership.position))
+    return normalize_positions(values)
 
 
 @dataclass(frozen=True)
@@ -470,7 +470,7 @@ def add_membership(
             year_from=year_from,
             year_to=year_to,
             role=role,
-            position=position or "",
+            position=positions_label(position),
             created_by=author,
         )
     except IntegrityError:
@@ -503,13 +503,13 @@ def update_membership(
         membership.year_from,
         membership.year_to,
         membership.role,
-        membership.position,
+        positions_label(membership.position),
     )
     membership.team = team
     membership.year_from = year_from
     membership.year_to = year_to
     membership.role = role
-    membership.position = position or ""
+    membership.position = positions_label(position)
     try:
         membership.save()
     except IntegrityError:

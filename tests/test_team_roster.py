@@ -479,6 +479,21 @@ class TestRosterPrivacy:
         assert "1994 — 1998" in html
         assert "№ 7" in html
 
+    def test_positions_are_printed_normalized(self, client, published_team, user):
+        person = make_person(user)
+        make_membership(
+            published_team,
+            person,
+            year_from=1994,
+            position="3rd base, pitcher",
+        )
+
+        html = client.get(
+            published_team.get_absolute_url(), {"year": 1994}
+        ).content.decode()
+
+        assert "pitcher, 3rd base" in html
+
     def test_cyrillic_team_slug_opens_with_filter(self, client, baseball, user):
         team = make_team(baseball, user, "Соколы", slug="соколы")
         person = make_person(user)

@@ -9,6 +9,8 @@
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from django import forms
+from django.http import QueryDict
 from django.urls import reverse
 from django.utils import timezone
 
@@ -21,10 +23,18 @@ from apps.catalog.person_teams import (
     add_membership,
     can_add_membership,
     can_remove_membership,
+    career_entries,
     membership_role_from_photo_role,
+    person_positions,
     photo_team_choices,
     remove_membership,
     update_membership,
+)
+from apps.catalog.positions import (
+    MAX_POSITION_LENGTH,
+    POSITION_VALUES,
+    normalize_positions,
+    positions_label,
 )
 from apps.core.models import Status
 from apps.photos.models import PhotoPersonRole
@@ -64,20 +74,28 @@ def membership_data(team, **overrides):
     return data
 
 
+def choice_values(value):
+    """Значения чекбоксов позиции: список, строка или пусто."""
+    if value in (None, ""):
+        return []
+    if isinstance(value, (list, tuple, set)):
+        return [str(item) for item in value if str(item)]
+    return [str(value)]
+
+
 def formset_data(rows, *, initial=0, prefix="memberships"):
-    data = {
-        f"{prefix}-TOTAL_FORMS": str(len(rows)),
-        f"{prefix}-INITIAL_FORMS": str(initial),
-        f"{prefix}-MIN_NUM_FORMS": "0",
-        f"{prefix}-MAX_NUM_FORMS": "1000",
-    }
+    data = QueryDict(mutable=True)
+    data[f"{prefix}-TOTAL_FORMS"] = str(len(rows))
+    data[f"{prefix}-INITIAL_FORMS"] = str(initial)
+    data[f"{prefix}-MIN_NUM_FORMS"] = "0"
+    data[f"{prefix}-MAX_NUM_FORMS"] = "1000"
     defaults = {
         "team_name": "",
         "team_id": "",
         "year_from": "",
         "year_to": "",
         "role": Role.PLAYER,
-        "position_choice": "",
+        "position_choice": [],
         "position_other": "",
         "DELETE": "",
     }
@@ -85,18 +103,28 @@ def formset_data(rows, *, initial=0, prefix="memberships"):
         values = dict(defaults)
         values.update(row)
         for name, value in values.items():
-            data[f"{prefix}-{index}-{name}"] = "" if value is None else str(value)
+            key = f"{prefix}-{index}-{name}"
+            if name == "position_choice":
+                choices = choice_values(value)
+                if choices:
+                    data.setlist(key, choices)
+                continue
+            data[key] = "" if value is None else str(value)
     return data
 
 
 def row_for(membership, **overrides):
     """Данные строки существующего членства, как их отрисует форма."""
-    position = membership.position or ""
-    known = {value for value, _label in POSITION_CHOICES}
-    if position and position not in known:
-        position_choice, position_other = POSITION_OTHER, position
-    else:
-        position_choice, position_other = position, ""
+    known = []
+    unknown = []
+    for value in normalize_positions(membership.position):
+        if value in POSITION_VALUES and value != POSITION_OTHER:
+            known.append(value)
+        else:
+            unknown.append(value)
+    position_choice = list(known)
+    if unknown:
+        position_choice.append(POSITION_OTHER)
     data = {
         "id": membership.pk,
         "team_name": membership.team.full_name,
@@ -105,7 +133,7 @@ def row_for(membership, **overrides):
         "year_to": membership.year_to,
         "role": membership.role,
         "position_choice": position_choice,
-        "position_other": position_other,
+        "position_other": ", ".join(unknown),
     }
     data.update(overrides)
     return data
@@ -160,6 +188,31 @@ class TestAddMembership:
 
         membership.refresh_from_db()
         assert membership.position == "pitcher"
+
+    def test_position_is_normalized_on_add(self):
+        person = PersonFactory()
+
+        membership = add_membership(
+            person,
+            TeamFactory(),
+            year_from=1994,
+            position="3rd base, Pitcher",
+        )
+
+        membership.refresh_from_db()
+        assert membership.position == "pitcher, 3rd base"
+
+    def test_long_position_is_cut_to_field_limit(self):
+        person = PersonFactory()
+        value = ", ".join(f"позиция номер {index}" for index in range(40))
+
+        membership = add_membership(
+            person, TeamFactory(), year_from=1994, position=value
+        )
+
+        membership.refresh_from_db()
+        assert len(membership.position) <= MAX_POSITION_LENGTH
+        assert membership.position.startswith("позиция номер 0")
 
     def test_position_defaults_to_empty(self):
         person = PersonFactory()
@@ -294,6 +347,23 @@ class TestUpdateMembership:
         assert result is True
         membership.refresh_from_db()
         assert membership.position == "pitcher"
+
+    def test_position_is_normalized_on_update(self):
+        person = PersonFactory()
+        membership = TeamMembershipFactory(person=person, position="")
+
+        update_membership(
+            person,
+            membership,
+            team=membership.team,
+            year_from=1994,
+            year_to=1994,
+            role=Role.PLAYER,
+            position="3rd base, PITCHER",
+        )
+
+        membership.refresh_from_db()
+        assert membership.position == "pitcher, 3rd base"
 
 
 class TestPhotoRole:
@@ -689,7 +759,7 @@ class TestMembershipFormSet:
         assert formset.is_valid(), formset.errors
         assert formset.save() == (0, 0, 0)
 
-    def test_row_form_has_blank_role_and_position(self):
+    def test_row_form_has_blank_role_and_position_choices(self):
         person = published_person()
         formset = TeamMembershipFormSet(
             instance=person, user=person.created_by, extra_rows=1
@@ -697,7 +767,10 @@ class TestMembershipFormSet:
         form = formset.extra_forms[0]
 
         assert form.fields["role"].choices[0][0] == ""
-        assert form.fields["position_choice"].choices[0][0] == ""
+        field = form.fields["position_choice"]
+        assert isinstance(field, forms.MultipleChoiceField)
+        assert all(value != "" for value, _label in field.choices)
+        assert POSITION_OTHER in [value for value, _label in field.choices]
 
     def test_author_adds_row(self):
         person = published_person()
@@ -1043,7 +1116,7 @@ class TestMembershipFormSet:
         formset = TeamMembershipFormSet(instance=person, user=person.created_by)
         form = formset.initial_forms[0]
 
-        assert form.initial["position_choice"] == POSITION_OTHER
+        assert form.initial["position_choice"] == [POSITION_OTHER]
         assert form.initial["position_other"] == "неизвестное амплуа"
 
     def test_position_other_is_saved_as_text(self):
@@ -1068,6 +1141,142 @@ class TestMembershipFormSet:
         assert formset.save() == (0, 1, 0)
         membership.refresh_from_db()
         assert membership.position == "капитан"
+
+    def add_row_with_position(self, person, **position_data):
+        team = published_team()
+        row = {
+            "team_name": team.full_name,
+            "team_id": team.pk,
+            "year_from": 1994,
+            "year_to": 1994,
+            "role": Role.PLAYER,
+            **position_data,
+        }
+        formset = TeamMembershipFormSet(
+            formset_data([row]), instance=person, user=person.created_by
+        )
+        assert formset.is_valid(), formset.errors
+        assert formset.save() == (1, 0, 0)
+        membership = person.memberships.get()
+        membership.refresh_from_db()
+        return membership
+
+    def test_two_positions_are_saved_as_comma_string(self):
+        person = published_person()
+
+        membership = self.add_row_with_position(
+            person, position_choice=["pitcher", "3rd base"]
+        )
+
+        assert membership.position == "pitcher, 3rd base"
+
+    def test_position_order_does_not_depend_on_clicks(self):
+        person = published_person()
+
+        membership = self.add_row_with_position(
+            person, position_choice=["3rd base", "pitcher"]
+        )
+
+        assert membership.position == "pitcher, 3rd base"
+
+    def test_duplicate_position_is_saved_once(self):
+        person = published_person()
+
+        membership = self.add_row_with_position(
+            person, position_choice=["pitcher", "pitcher"]
+        )
+
+        assert membership.position == "pitcher"
+
+    def test_known_position_goes_before_other_text(self):
+        person = published_person()
+
+        membership = self.add_row_with_position(
+            person,
+            position_choice=["pitcher", POSITION_OTHER],
+            position_other="капитан",
+        )
+
+        assert membership.position == "pitcher, капитан"
+
+    def test_other_without_text_adds_nothing(self):
+        person = published_person()
+
+        membership = self.add_row_with_position(
+            person, position_choice=[POSITION_OTHER], position_other=""
+        )
+
+        assert membership.position == ""
+
+    def test_comma_in_other_splits_positions(self):
+        person = published_person()
+
+        membership = self.add_row_with_position(
+            person,
+            position_choice=[POSITION_OTHER],
+            position_other="капитан, ветеран",
+        )
+
+        assert membership.position == "капитан, ветеран"
+
+    def test_position_spelling_is_canonical(self):
+        person = published_person()
+        membership = TeamMembershipFactory(
+            person=person,
+            team=published_team(),
+            year_from=1994,
+            position="Pitcher",
+        )
+
+        formset = TeamMembershipFormSet(instance=person, user=person.created_by)
+        assert formset.initial_forms[0].initial["position_choice"] == ["pitcher"]
+
+        data = formset_data([row_for(membership, year_to=1996)], initial=1)
+        bound = TeamMembershipFormSet(data, instance=person, user=person.created_by)
+        assert bound.is_valid(), bound.errors
+        bound.save()
+        membership.refresh_from_db()
+        assert membership.position == "pitcher"
+
+    def test_old_unknown_position_is_kept_on_save(self):
+        person = published_person()
+        membership = TeamMembershipFactory(
+            person=person,
+            team=published_team(),
+            year_from=1994,
+            position="неизвестное амплуа",
+        )
+        data = formset_data(
+            [row_for(membership, year_to=1996)],
+            initial=1,
+        )
+
+        formset = TeamMembershipFormSet(data, instance=person, user=person.created_by)
+
+        assert formset.is_valid(), formset.errors
+        assert formset.save() == (0, 1, 0)
+        membership.refresh_from_db()
+        assert membership.position == "неизвестное амплуа"
+
+    def test_old_multi_position_is_shown_checked_and_saved_normalized(self):
+        person = published_person()
+        membership = TeamMembershipFactory(
+            person=person,
+            team=published_team(),
+            year_from=1994,
+            position="3rd base, pitcher",
+        )
+
+        formset = TeamMembershipFormSet(instance=person, user=person.created_by)
+        form = formset.initial_forms[0]
+        assert form.initial["position_choice"] == ["pitcher", "3rd base"]
+
+        data = formset_data([row_for(membership, year_to=1996)], initial=1)
+        bound = TeamMembershipFormSet(data, instance=person, user=person.created_by)
+        assert bound.is_valid(), bound.errors
+        assert bound.save() == (0, 1, 0)
+        membership.refresh_from_db()
+        assert membership.position == "pitcher, 3rd base"
 
     def test_create_team_link_keeps_next_with_photo(self):
         author = UserFactory()
@@ -1137,3 +1346,56 @@ class TestMembershipFormSet:
         author_options = author_formset.extra_forms[0].team_options
         assert photo_team.full_name in author_options
         assert other_team.full_name in author_options
+
+
+class TestCareerPositions:
+    def test_model_positions_label_is_normalized(self):
+        membership = TeamMembershipFactory(position="3rd base, pitcher")
+
+        assert membership.positions_label == "pitcher, 3rd base"
+
+    def test_membership_rows_merge_different_position_order(self):
+        person = PersonFactory()
+        team = TeamFactory()
+        TeamMembershipFactory(
+            person=person,
+            team=team,
+            year_from=2010,
+            year_to=2010,
+            position="3rd base, pitcher",
+        )
+        TeamMembershipFactory(
+            person=person,
+            team=team,
+            year_from=2009,
+            year_to=2009,
+            position="pitcher, 3rd base",
+        )
+
+        entries = career_entries(person)
+        rows = entries[0].membership_rows
+
+        assert len(rows) == 1
+        assert rows[0].position == "pitcher, 3rd base"
+
+    def test_person_positions_deduplicates_memberships(self):
+        person = PersonFactory()
+        TeamMembershipFactory(person=person, year_from=2000, position="pitcher")
+        TeamMembershipFactory(
+            person=person, year_from=2001, position="pitcher, 3rd base"
+        )
+        TeamMembershipFactory(person=person, year_from=2002, position="catcher")
+
+        assert person_positions(person.memberships.all()) == [
+            "pitcher",
+            "catcher",
+            "3rd base",
+        ]
+
+    def test_positions_label_cuts_long_string(self):
+        value = ", ".join(f"позиция номер {index}" for index in range(40))
+
+        label = positions_label(value)
+
+        assert len(label) <= MAX_POSITION_LENGTH
+        assert label.startswith("позиция номер 0")

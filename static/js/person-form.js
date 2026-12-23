@@ -47,12 +47,16 @@
     }
 
     function syncPosition(row) {
-        var select = row.querySelector('select[name$="-position_choice"]');
-        var other = row.querySelector('[data-position-other]');
-        if (!select || !other) {
+        var checkbox = row.querySelector(
+            'input[type="checkbox"][name$="-position_choice"][value="' +
+                OTHER_VALUE +
+                '"]'
+        );
+        var other = row.querySelector("[data-position-other]");
+        if (!checkbox || !other) {
             return;
         }
-        other.hidden = select.value !== OTHER_VALUE;
+        other.hidden = !checkbox.checked;
     }
 
     function init() {
@@ -72,12 +76,16 @@
             }
         }
         form.querySelectorAll(".membership-row").forEach(function (row) {
-            var select = row.querySelector('select[name$="-position_choice"]');
-            if (!select) {
+            var checkboxes = row.querySelectorAll(
+                'input[name$="-position_choice"]'
+            );
+            if (!checkboxes.length) {
                 return;
             }
-            select.addEventListener("change", function () {
-                syncPosition(row);
+            checkboxes.forEach(function (checkbox) {
+                checkbox.addEventListener("change", function () {
+                    syncPosition(row);
+                });
             });
             syncPosition(row);
         });

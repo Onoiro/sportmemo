@@ -695,6 +695,33 @@ class TestPersonEditPage:
         assert membership.year_from == 1994
         assert membership.position == "pitcher"
 
+    def test_two_checked_positions_are_saved(self, client):
+        author = UserFactory()
+        person = full_person(created_by=author)
+        team = TeamFactory(status=Status.PUBLISHED)
+        client.force_login(author)
+
+        data = edit_post_data(
+            person,
+            memberships=[
+                {
+                    "team_name": team.full_name,
+                    "team_id": team.pk,
+                    "year_from": 1994,
+                    "year_to": 1995,
+                    "role": Role.PLAYER,
+                    "position_choice": ["3rd base", "pitcher"],
+                }
+            ],
+        )
+        response = client.post(
+            reverse("catalog:person_update", args=[person.slug]), data
+        )
+
+        assert response.status_code == 302
+        membership = person.memberships.get()
+        assert membership.position == "pitcher, 3rd base"
+
     def test_page_has_no_empty_career_rows(self, client):
         author = UserFactory()
         person = full_person(created_by=author)

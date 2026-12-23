@@ -44,6 +44,7 @@ from apps.catalog.person_teams import (
     membership_limit_reached,
     membership_team_options,
     membership_team_queryset,
+    person_positions,
     photo_career_facts,
 )
 from apps.catalog.roster import (
@@ -546,14 +547,9 @@ def person_detail(request, slug):
 
     # Команда-черновик остаётся в списке: её название выводится текстом.
     memberships = person.memberships.all()
-    # Позиции для шапки: уникальные непустые значения из членств.
-    positions = list(
-        dict.fromkeys(
-            membership.position.strip()
-            for membership in memberships
-            if membership.position.strip()
-        )
-    )
+    # Позиции для шапки: нормализованные и без дублей, правило живёт
+    # в `person_positions()`.
+    positions = person_positions(memberships)
 
     context = {
         "person": person,

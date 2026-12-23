@@ -132,7 +132,7 @@
 
 ## 4. Шаги
 
-### 1. [ ] **Документы-задачи**
+### 1. [x] **Документы-задачи**
 
 - `.koda/backlog.md`: новая строка **P6-14** в таблице этапа 6 —
   «Множественный выбор амплуа в карьере человека (чекбоксы, строка через
@@ -145,7 +145,7 @@
 Файлы:
 - .koda/backlog.md
 
-### 2. [ ] **Модуль позиций и модель**
+### 2. [x] **Модуль позиций и модель**
 
 - Новый `apps/catalog/positions.py`:
   - перенести из `person_teams.py`: `POSITION_OTHER`, `POSITION_CHOICES`
@@ -182,7 +182,7 @@
 - apps/catalog/models.py
 - apps/catalog/migrations/0005_alter_teammembership_position.py
 
-### 3. [ ] **Сервисы членства и карточка**
+### 3. [x] **Сервисы членства и карточка**
 
 - `apps/catalog/person_teams.py`:
   - убрать определения `POSITION_OTHER`, `POSITION_CHOICES`; вместо них
@@ -212,7 +212,7 @@
 - apps/catalog/views.py
 - templates/catalog/partials/roster_list.html
 
-### 4. [ ] **Форма карьеры**
+### 4. [x] **Форма карьеры**
 
 - `apps/catalog/person_forms.py`:
   - импорт `POSITION_CHOICES`, `POSITION_OTHER`, `POSITION_VALUES`,
@@ -250,7 +250,7 @@
 Файлы:
 - apps/catalog/person_forms.py
 
-### 5. [ ] **Шаблон, стили и скрипт**
+### 5. [x] **Шаблон, стили и скрипт**
 
 - `templates/catalog/partials/person_membership_row.html`:
   - для `field.name == "position_choice"` вывести поле отдельной группой
@@ -286,7 +286,7 @@
 - static/css/sportmemo.css
 - static/js/person-form.js
 
-### 6. [ ] **Тесты**
+### 6. [x] **Тесты**
 
 - `tests/test_person_memberships.py`:
   - хелперы `formset_data()` и `row_for()` перевести на `QueryDict`
@@ -342,7 +342,7 @@
 - tests/test_person_edit.py
 - tests/test_person_page.py
 
-### 7. [ ] **Локализация**
+### 7. [x] **Локализация**
 
 - `make i18n`.
 - Проверить fuzzy-блоки в `locale/ru/LC_MESSAGES/django.po` и
@@ -358,7 +358,7 @@
 - locale/ru/LC_MESSAGES/django.po
 - locale/en/LC_MESSAGES/django.po
 
-### 8. [ ] **Документация**
+### 8. [x] **Документация**
 
 - `KODA.md` и `AGENTS.md` синхронно:
   - в разделе «Карьера, позиция и другие имена» описать множественный
@@ -382,7 +382,7 @@
 - AGENTS.md
 - .koda/backlog.md
 
-### 9. [ ] **Финальная проверка и bump версии**
+### 9. [x] **Финальная проверка и bump версии**
 
 - Навык `semver-checker`: тип бампа **minor** (новая возможность —
   множественный выбор амплуа; миграция `AlterField` — только метаданные).
@@ -458,12 +458,12 @@
 
 | # | Шаг | Статус |
 |---|---|---|
-| 1 | Документы-задачи | [ ] |
-| 2 | Модуль позиций и модель | [ ] |
-| 3 | Сервисы членства и карточка | [ ] |
-| 4 | Форма карьеры | [ ] |
-| 5 | Шаблон, стили и скрипт | [ ] |
-| 6 | Тесты | [ ] |
-| 7 | Локализация | [ ] |
-| 8 | Документация | [ ] |
-| 9 | Финальная проверка и bump версии | [ ] |
+| 1 | Документы-задачи | [x] |
+| 2 | Модуль позиций и модель | [x] |
+| 3 | Сервисы членства и карточка | [x] |
+| 4 | Форма карьеры | [x] |
+| 5 | Шаблон, стили и скрипт | [x] |
+| 6 | Тесты | [x] |
+| 7 | Локализация | [x] |
+| 8 | Документация | [x] |
+| 9 | Финальная проверка и bump версии | [x] |
