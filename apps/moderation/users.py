@@ -17,6 +17,9 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from django.apps import apps
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Count, Q
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
@@ -547,3 +550,50 @@ def account_card(user, moderator) -> AccountCard:
         teams=teams,
         events=events,
     )
+
+
+def can_change_trust(actor, target) -> bool:
+    """Может ли `actor` сменить статус доверенного автора у `target`.
+
+    Модератор и суперадмин меняют доверие другому, но не себе: правило
+    одно для всех, иначе модератор выдал бы себе автопубликацию своих
+    объектов без второго человека. Анонимизированный аккаунт не трогаем.
+    """
+    if actor is None or not getattr(actor, "is_authenticated", False):
+        return False
+    if not actor.is_moderator:
+        return False
+    if target is None or actor.pk == target.pk:
+        return False
+    return not target.is_anonymized
+
+
+def set_trusted(target, actor, trusted: bool) -> bool:
+    """Выдать или снять доверие; `False`, если значение уже такое.
+
+    Право проверяется здесь же: представление, шаблон и админка не должны
+    заводить свои копии правила «не себе». Журнал пишется в той же
+    транзакции, что и флаг, — иначе в базе остался бы статус без следа
+    о том, кто его выдал.
+    """
+    if not can_change_trust(actor, target):
+        raise PermissionDenied
+    trusted = bool(trusted)
+    if bool(target.is_trusted) == trusted:
+        return False
+    with transaction.atomic():
+        target.is_trusted = trusted
+        target.save(update_fields=["is_trusted"])
+        message = (
+            _("выдан статус доверенного автора")
+            if trusted
+            else _("снят статус доверенного автора")
+        )
+        LogEntry.objects.log_actions(
+            user_id=actor.pk,
+            queryset=[target],
+            action_flag=CHANGE,
+            change_message=str(message),
+            single_object=True,
+        )
+    return True

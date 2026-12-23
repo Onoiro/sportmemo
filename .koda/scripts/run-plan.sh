@@ -14,7 +14,7 @@
 #
 # Параметры:
 #   --branch NAME     ветка для работы (создаётся от master, если нет)
-#   --model NAME      модель Koda (по умолчанию из settings.json)
+#   --model NAME      модель Koda (по умолчанию koda-pro, а не из settings.json)
 #   --timeout SEC     таймаут одного шага, по умолчанию 5400
 #   --allow-dirty     работать поверх незакоммиченных правок, не сохраняя
 #                     их отдельным коммитом
@@ -39,7 +39,7 @@ MODE=""
 STEP_NUM=""
 FROM_NUM=""
 BRANCH=""
-MODEL=""
+MODEL="koda-pro"
 STEP_TIMEOUT=5400
 MAX_TURNS=200
 ALLOW_DIRTY=0

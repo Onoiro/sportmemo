@@ -642,8 +642,9 @@ def moderation_user_detail(request, pk):
 
     Закрыта ролью, а не областью: у пользователя нет вида спорта.
     Её адрес ничего не раскрывает про архив, поэтому не-модератору —
-    403, а несуществующему номеру — 404. Страница только читает и ничего
-    не меняет: заявки решаются прежними сервисами.
+    403, а несуществующему номеру — 404. Кроме чтения, страница меняет
+    статус доверенного автора (`user_trust` → `set_trusted()`); заявки
+    решаются прежними сервисами.
     """
     if not request.user.is_moderator:
         raise PermissionDenied
@@ -659,6 +660,7 @@ def moderation_user_detail(request, pk):
     context = {
         "account": user_obj,
         "card": card,
+        "can_change_trust": users.can_change_trust(request.user, user_obj),
         "meta": page_meta(
             request,
             title=name,
@@ -672,6 +674,49 @@ def moderation_user_detail(request, pk):
         ],
     }
     return render(request, "moderation/user_detail.html", context)
+
+
+def _user_detail_next(request, pk):
+    """Адрес возврата — страница аккаунта, другой GET-страницы нет."""
+    return reverse("moderation:user_detail", args=[pk])
+
+
+@post_action(_user_detail_next)
+def user_trust(request, pk):
+    """Выдать или снять статус доверенного автора на странице аккаунта.
+
+    Только POST и явное целевое значение `trusted`: переключатель при
+    двойном нажатии вернул бы флаг обратно, а ссылка в адресной строке
+    открывалась бы превью браузера и роботом.
+    """
+    if not request.user.is_moderator:
+        raise PermissionDenied
+
+    next_url = safe_next(request, _user_detail_next, pk)
+    user_obj = get_user_model().objects.filter(pk=pk).first()
+    # Анонимизированный аккаунт не трогаем: восстановление доверия
+    # удалённому человеку возвращало бы автопубликацию без его ведома.
+    if user_obj is None or user_obj.is_anonymized:
+        raise Http404("Пользователь не найден")
+    # Право одно на всё: сервис проверит его ещё раз, а здесь отказ
+    # остаётся 403, а не общей ошибкой сервиса.
+    if not users.can_change_trust(request.user, user_obj):
+        raise PermissionDenied
+
+    raw = request.POST.get("trusted")
+    if raw not in ("0", "1"):
+        return HttpResponseBadRequest(_("Неизвестное действие"))
+
+    if users.set_trusted(user_obj, request.user, raw == "1"):
+        messages.success(
+            request,
+            _("Статус доверенного автора выдан.")
+            if raw == "1"
+            else _("Статус доверенного автора снят."),
+        )
+    else:
+        messages.info(request, _("Статус уже такой"))
+    return redirect(next_url)
 
 
 @login_required

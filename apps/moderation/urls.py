@@ -46,5 +46,10 @@ urlpatterns = [
         views.moderation_user_detail,
         name="user_detail",
     ),
+    path(
+        "moderation/users/<int:pk>/trust/",
+        views.user_trust,
+        name="user_trust",
+    ),
     path("reports/add/", views.report_add, name="report_add"),
 ]

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 00:25+0300\n"
+"POT-Creation-Date: 2026-12-23 18:57+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -27,7 +27,7 @@ msgstr "Profile"
 msgid "Модерация"
 msgstr "Moderation"
 
-#: apps/accounts/admin.py:60 templates/accounts/profile.html:105
+#: apps/accounts/admin.py:60 templates/accounts/profile.html:117
 msgid "Согласия"
 msgstr "Consents"
 
@@ -219,12 +219,12 @@ msgid "пользователи"
 msgstr "users"
 
 #: apps/accounts/models.py:114 apps/core/authors.py:35
-#: apps/moderation/users.py:331
+#: apps/moderation/users.py:334
 msgid "Удалённый пользователь"
 msgstr "Deleted user"
 
 #: apps/accounts/services.py:111 apps/moderation/claims.py:429
-#: apps/moderation/users.py:92 apps/moderation/users.py:129
+#: apps/moderation/users.py:95 apps/moderation/users.py:132
 msgid "Аккаунт удалён"
 msgstr "Account deleted"
 
@@ -244,7 +244,7 @@ msgstr "Profile updated"
 #: apps/core/views.py:187 apps/core/views.py:260 apps/core/views.py:306
 #: apps/moderation/views.py:194 apps/moderation/views.py:241
 #: apps/moderation/views.py:398 apps/moderation/views.py:536
-#: apps/moderation/views.py:669 apps/moderation/views.py:718
+#: apps/moderation/views.py:670 apps/moderation/views.py:762
 #: apps/photos/views.py:439 apps/photos/views.py:562 apps/photos/views.py:625
 #: apps/photos/views.py:953 apps/photos/views.py:963 apps/photos/views.py:1027
 #: apps/photos/views.py:1127 apps/photos/views.py:1260 apps/search/views.py:40
@@ -267,7 +267,7 @@ msgstr "We could not send the confirmation. Write to %(email)s."
 
 #: apps/accounts/views.py:99 apps/accounts/views.py:106
 #: templates/accounts/delete_account.html:11
-#: templates/accounts/profile.html:142
+#: templates/accounts/profile.html:154
 msgid "Удаление аккаунта"
 msgstr "Account deletion"
 
@@ -371,7 +371,7 @@ msgstr "All types"
 #: apps/moderation/queue.py:47 apps/photos/completeness.py:33
 #: apps/photos/forms.py:250 apps/photos/forms.py:638 apps/photos/models.py:431
 #: apps/search/services.py:158 templates/admin/photos/photo/similar.html:32
-#: templates/moderation/user_detail.html:173
+#: templates/moderation/user_detail.html:195
 msgid "Команда"
 msgstr "Team"
 
@@ -382,7 +382,7 @@ msgstr "All teams"
 
 #: apps/catalog/filters.py:440 apps/moderation/queue.py:53
 #: apps/photos/completeness.py:34 apps/photos/forms.py:262
-#: apps/search/services.py:164 templates/moderation/user_detail.html:188
+#: apps/search/services.py:164 templates/moderation/user_detail.html:210
 #: templates/photos/photo_detail.html:144
 msgid "Событие"
 msgstr "Event"
@@ -851,7 +851,7 @@ msgstr "If the person is underage, the surname is not published. Optional."
 #: apps/catalog/person_rules.py:48
 #: templates/moderation/partials/claim_card.html:20
 #: templates/moderation/partials/person_card.html:46
-#: templates/moderation/user_detail.html:73
+#: templates/moderation/user_detail.html:95
 msgid "Фамилия"
 msgstr "Last name"
 
@@ -942,7 +942,8 @@ msgstr "Other position"
 
 #: apps/catalog/person_forms.py:536
 msgid "Заполните, если отметили «другое». Несколько позиций — через запятую."
-msgstr "Fill this in if you picked \"other\". Separate several positions with commas."
+msgstr ""
+"Fill this in if you picked \"other\". Separate several positions with commas."
 
 #: apps/catalog/person_forms.py:539
 #: templates/catalog/partials/person_names.html:27
@@ -1194,7 +1195,7 @@ msgid "Редактирование команды"
 msgstr "Edit team"
 
 #: apps/catalog/views.py:1093 apps/catalog/views.py:1230
-#: templates/accounts/profile.html:99 templates/catalog/person_edit.html:129
+#: templates/accounts/profile.html:111 templates/catalog/person_edit.html:129
 #: templates/photos/contribute.html:47
 #: templates/photos/partials/people.html:109
 #: templates/photos/photo_details.html:57
@@ -1202,7 +1203,7 @@ msgid "Сохранить"
 msgstr "Save"
 
 #: apps/catalog/views.py:1128 apps/catalog/views.py:1134
-#: templates/accounts/profile.html:56 templates/accounts/profile.html:62
+#: templates/accounts/profile.html:68 templates/accounts/profile.html:74
 #: templates/catalog/my_teams.html:11 templates/partials/navbar.html:167
 msgid "Мои команды"
 msgstr "My teams"
@@ -1225,7 +1226,7 @@ msgid "Редактирование события"
 msgstr "Edit event"
 
 #: apps/catalog/views.py:1261 apps/catalog/views.py:1267
-#: templates/accounts/profile.html:67 templates/accounts/profile.html:73
+#: templates/accounts/profile.html:79 templates/accounts/profile.html:85
 #: templates/catalog/my_events.html:11 templates/partials/navbar.html:170
 msgid "Мои события"
 msgstr "My events"
@@ -1568,7 +1569,7 @@ msgid "порядок сортировки"
 msgstr "sort order"
 
 #: apps/core/schema.py:150 apps/moderation/people.py:145
-#: apps/moderation/queue.py:259 apps/moderation/users.py:203
+#: apps/moderation/queue.py:259 apps/moderation/users.py:206
 #: apps/photos/models.py:375 apps/photos/views.py:628 apps/photos/views.py:966
 #: apps/photos/views.py:1136 apps/photos/views.py:1140
 #: templates/photos/my_photos.html:71 templates/photos/photo_detail.html:68
@@ -1800,10 +1801,10 @@ msgid "заявитель"
 msgstr "reporter"
 
 #: apps/moderation/digest.py:285 apps/moderation/views.py:531
-#: apps/moderation/views.py:537 apps/moderation/views.py:670
+#: apps/moderation/views.py:537 apps/moderation/views.py:671
 #: templates/moderation/claims.html:11
 #: templates/moderation/email/digest_notification.txt:12
-#: templates/moderation/user_detail.html:56 templates/partials/navbar.html:156
+#: templates/moderation/user_detail.html:78 templates/partials/navbar.html:156
 msgid "Заявки «это я»"
 msgstr "“This is me” claims"
 
@@ -1881,7 +1882,7 @@ msgstr ""
 #: templates/moderation/email/claim_decision.txt:10
 #: templates/moderation/email/new_report_notification.txt:3
 #: templates/moderation/email/report_author_notification.txt:5
-#: templates/moderation/user_detail.html:87
+#: templates/moderation/user_detail.html:109
 msgid "Причина"
 msgstr "Reason"
 
@@ -1994,7 +1995,7 @@ msgid "решение"
 msgstr "decision"
 
 #: apps/moderation/models.py:86 apps/moderation/models.py:153
-#: templates/moderation/user_detail.html:79
+#: templates/moderation/user_detail.html:101
 msgid "решил"
 msgstr "resolved by"
 
@@ -2096,7 +2097,7 @@ msgstr "photo deleted"
 
 #: apps/moderation/queue.py:59 apps/photos/forms.py:57
 #: templates/admin/photos/photo/similar.html:30
-#: templates/moderation/user_detail.html:100
+#: templates/moderation/user_detail.html:122
 msgid "Фото"
 msgstr "Photo"
 
@@ -2108,12 +2109,12 @@ msgstr "The author updated the details"
 msgid "Сведения исправлены"
 msgstr "The details were corrected"
 
-#: apps/moderation/reports.py:366 apps/moderation/users.py:219
+#: apps/moderation/reports.py:366 apps/moderation/users.py:222
 msgid "объект недоступен"
 msgstr "object unavailable"
 
 #: apps/moderation/reports.py:368 apps/moderation/reports.py:370
-#: apps/moderation/users.py:222
+#: apps/moderation/users.py:225
 msgid "объект удалён"
 msgstr "object deleted"
 
@@ -2122,42 +2123,50 @@ msgstr "object deleted"
 msgid "анонимно"
 msgstr "anonymous"
 
-#: apps/moderation/users.py:97 apps/moderation/users.py:118
+#: apps/moderation/users.py:100 apps/moderation/users.py:121
 msgid "email подтверждён"
 msgstr "email confirmed"
 
-#: apps/moderation/users.py:97 apps/moderation/users.py:120
+#: apps/moderation/users.py:100 apps/moderation/users.py:123
 msgid "email не подтверждён"
 msgstr "email not confirmed"
 
-#: apps/moderation/users.py:131
+#: apps/moderation/users.py:134
 msgid "Отключён"
 msgstr "Disabled"
 
-#: apps/moderation/users.py:132
+#: apps/moderation/users.py:135
 msgid "Активен"
 msgstr "Active"
 
-#: apps/moderation/users.py:138
+#: apps/moderation/users.py:141
 msgid "суперадминистратор"
 msgstr "super administrator"
 
-#: apps/moderation/users.py:145
+#: apps/moderation/users.py:148
 msgid "все виды спорта"
 msgstr "all sports"
 
-#: apps/moderation/users.py:180 apps/moderation/users.py:458
+#: apps/moderation/users.py:183 apps/moderation/users.py:461
 msgid "Слито"
 msgstr "Merged"
 
-#: apps/moderation/users.py:182 apps/moderation/users.py:460
+#: apps/moderation/users.py:185 apps/moderation/users.py:463
 #: apps/photos/models.py:146
 msgid "Удалено"
 msgstr "Deleted"
 
-#: apps/moderation/users.py:400
+#: apps/moderation/users.py:403
 msgid "Без подписи"
 msgstr "No caption"
+
+#: apps/moderation/users.py:588
+msgid "выдан статус доверенного автора"
+msgstr "trusted author status granted"
+
+#: apps/moderation/users.py:590
+msgid "снят статус доверенного автора"
+msgstr "trusted author status removed"
 
 #: apps/moderation/views.py:111 templates/partials/report_link.html:19
 msgid "Уточнить сведения"
@@ -2196,7 +2205,7 @@ msgstr "Draft queue"
 #: apps/moderation/views.py:317 apps/moderation/views.py:358
 #: apps/moderation/views.py:463 apps/moderation/views.py:497
 #: apps/moderation/views.py:594 apps/moderation/views.py:631
-#: apps/moderation/views.py:795 apps/moderation/views.py:815
+#: apps/moderation/views.py:839 apps/moderation/views.py:859
 msgid "Уже обработано"
 msgstr "Already handled"
 
@@ -2221,7 +2230,8 @@ msgid "%(kind)s: отклонено, автор увидит причину."
 msgstr "%(kind)s: rejected, the author will see the reason."
 
 #: apps/moderation/views.py:353 apps/moderation/views.py:492
-#: apps/moderation/views.py:626 apps/moderation/views.py:817
+#: apps/moderation/views.py:626 apps/moderation/views.py:707
+#: apps/moderation/views.py:861
 msgid "Неизвестное действие"
 msgstr "Unknown action"
 
@@ -2250,26 +2260,38 @@ msgstr "The claim is approved: the card is linked to the account."
 msgid "Заявка отклонена, заявитель увидит причину."
 msgstr "The claim is rejected. The applicant will see the reason."
 
-#: apps/moderation/views.py:713 apps/moderation/views.py:719
+#: apps/moderation/views.py:712
+msgid "Статус доверенного автора выдан."
+msgstr "Trusted author status granted."
+
+#: apps/moderation/views.py:714
+msgid "Статус доверенного автора снят."
+msgstr "Trusted author status removed."
+
+#: apps/moderation/views.py:717
+msgid "Статус уже такой"
+msgstr "The status is already set"
+
+#: apps/moderation/views.py:757 apps/moderation/views.py:763
 #: templates/moderation/email/digest_notification.txt:13
 #: templates/moderation/report_list.html:11
-#: templates/moderation/user_detail.html:200 templates/partials/navbar.html:162
+#: templates/moderation/user_detail.html:222 templates/partials/navbar.html:162
 msgid "Жалобы"
 msgstr "Reports"
 
-#: apps/moderation/views.py:801
+#: apps/moderation/views.py:845
 msgid "Жалоба взята в работу"
 msgstr "The report is taken in work"
 
-#: apps/moderation/views.py:802
+#: apps/moderation/views.py:846
 msgid "Жалоба уже в работе"
 msgstr "The report is already in work"
 
-#: apps/moderation/views.py:811
+#: apps/moderation/views.py:855
 msgid "Жалоба решена"
 msgstr "Report resolved"
 
-#: apps/moderation/views.py:814
+#: apps/moderation/views.py:858
 msgid "Жалоба отклонена"
 msgstr "Report rejected"
 
@@ -3185,7 +3207,7 @@ msgstr "Sign out"
 msgid "Выйти из аккаунта?"
 msgstr "Do you want to sign out?"
 
-#: templates/account/logout.html:20 templates/accounts/profile.html:79
+#: templates/account/logout.html:20 templates/accounts/profile.html:91
 #: templates/partials/navbar.html:183
 msgid "Выйти"
 msgstr "Log out"
@@ -3196,7 +3218,7 @@ msgid "Смена пароля"
 msgstr "Change password"
 
 #: templates/account/password_change.html:20
-#: templates/accounts/profile.html:131 templates/partials/navbar.html:179
+#: templates/accounts/profile.html:143 templates/partials/navbar.html:179
 msgid "Сменить пароль"
 msgstr "Change password"
 
@@ -3379,7 +3401,7 @@ msgid "Подтверждение"
 msgstr "Confirmation"
 
 #: templates/accounts/delete_account.html:75
-#: templates/accounts/profile.html:147
+#: templates/accounts/profile.html:159
 msgid "Удалить аккаунт"
 msgstr "Delete account"
 
@@ -3407,19 +3429,30 @@ msgstr "Email"
 msgid "Дата регистрации"
 msgstr "Date joined"
 
-#: templates/accounts/profile.html:36
+#: templates/accounts/profile.html:39 templates/moderation/user_detail.html:32
+msgid "Доверенный автор"
+msgstr "Trusted author"
+
+#: templates/accounts/profile.html:41
+msgid ""
+"Ваши фото, команды и события публикуются сразу, без проверки модератором."
+msgstr ""
+"Your photos, teams and events are published right away, without a "
+"moderator check."
+
+#: templates/accounts/profile.html:48
 msgid "Мой профиль в архиве"
 msgstr "My archive profile"
 
-#: templates/accounts/profile.html:39
+#: templates/accounts/profile.html:51
 msgid "Ваш аккаунт связан со страницей человека в архиве."
 msgstr "Your account is linked to a person page in the archive."
 
-#: templates/accounts/profile.html:47
+#: templates/accounts/profile.html:59
 msgid "Аккаунт пока не связан ни с одним человеком в архиве."
 msgstr "Your account is not linked to any person in the archive yet."
 
-#: templates/accounts/profile.html:50
+#: templates/accounts/profile.html:62
 msgid ""
 "Если ваша карточка уже есть в архиве, откройте её, нажмите «Это я» и "
 "расскажите о себе — модератор проверит заявку."
@@ -3427,37 +3460,37 @@ msgstr ""
 "If your card is already in the archive, open it, click “This is me” and tell "
 "us about yourself — a moderator will check the claim."
 
-#: templates/accounts/profile.html:58
+#: templates/accounts/profile.html:70
 msgid "Команды, которые вы завели в архиве."
 msgstr "Teams you created in the archive."
 
-#: templates/accounts/profile.html:69
+#: templates/accounts/profile.html:81
 msgid "Турниры и встречи, которые вы завели в архиве."
 msgstr "Tournaments and games you added to the archive."
 
-#: templates/accounts/profile.html:85
+#: templates/accounts/profile.html:97
 msgid "Обращение"
 msgstr "Display name"
 
-#: templates/accounts/profile.html:113
+#: templates/accounts/profile.html:125
 msgid "версия"
 msgstr "version"
 
-#: templates/accounts/profile.html:119
+#: templates/accounts/profile.html:131
 #, python-format
 msgid "Документ обновлён, ознакомьтесь. Текущая версия: %(current)s."
 msgstr ""
 "The document has been updated, please read it. Current version: %(current)s."
 
-#: templates/accounts/profile.html:129
+#: templates/accounts/profile.html:141
 msgid "Безопасность"
 msgstr "Security"
 
-#: templates/accounts/profile.html:132
+#: templates/accounts/profile.html:144
 msgid "Изменить адрес почты"
 msgstr "Change email address"
 
-#: templates/accounts/profile.html:144
+#: templates/accounts/profile.html:156
 msgid ""
 "Аккаунт удаляется безвозвратно. Фотографии и комментарии остаются в архиве "
 "без указания имени автора."
@@ -4117,7 +4150,7 @@ msgid "Не удалось отправить. Попробуйте ещё ра�
 msgstr "Could not send the comment. Please try again."
 
 #: templates/comments/partials/list.html:18
-#: templates/moderation/user_detail.html:128
+#: templates/moderation/user_detail.html:150
 msgid "Комментарии"
 msgstr "Comments"
 
@@ -4916,47 +4949,51 @@ msgstr "All reports are handled"
 msgid "Подтверждение email"
 msgstr "Email confirmation"
 
-#: templates/moderation/user_detail.html:32
-msgid "Доверенный автор"
-msgstr "Trusted author"
+#: templates/moderation/user_detail.html:50
+msgid "Снять доверие"
+msgstr "Remove trust"
 
-#: templates/moderation/user_detail.html:40
+#: templates/moderation/user_detail.html:56
+msgid "Сделать доверенным"
+msgstr "Make trusted"
+
+#: templates/moderation/user_detail.html:62
 msgid "Область модератора"
 msgstr "Moderator scope"
 
-#: templates/moderation/user_detail.html:42
+#: templates/moderation/user_detail.html:64
 msgid "Карточка человека"
 msgstr "Person card"
 
-#: templates/moderation/user_detail.html:49
+#: templates/moderation/user_detail.html:71
 msgid "не связан"
 msgstr "not linked"
 
-#: templates/moderation/user_detail.html:94
+#: templates/moderation/user_detail.html:116
 msgid "Заявок нет."
 msgstr "No claims."
 
-#: templates/moderation/user_detail.html:122
+#: templates/moderation/user_detail.html:144
 msgid "Фото нет."
 msgstr "No photos."
 
-#: templates/moderation/user_detail.html:149
+#: templates/moderation/user_detail.html:171
 msgid "Комментариев нет."
 msgstr "No comments."
 
-#: templates/moderation/user_detail.html:155
+#: templates/moderation/user_detail.html:177
 msgid "Команды и события"
 msgstr "Teams and events"
 
-#: templates/moderation/user_detail.html:194
+#: templates/moderation/user_detail.html:216
 msgid "Команд и событий нет."
 msgstr "No teams or events."
 
-#: templates/moderation/user_detail.html:224
+#: templates/moderation/user_detail.html:246
 msgid "Жалоб нет."
 msgstr "No reports."
 
-#: templates/moderation/user_detail.html:231
+#: templates/moderation/user_detail.html:253
 msgid "Назад к заявкам"
 msgstr "Back to claims"
 

@@ -36,6 +36,28 @@
             {% else %}
                 {% trans "нет" %}
             {% endif %}
+            {% if can_change_trust %}
+                <form method="post"
+                      action="{% url 'moderation:user_trust' account.pk %}"
+                      class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="next"
+                           value="{{ request.get_full_path }}">
+                    {% if card.summary.is_trusted %}
+                        <input type="hidden" name="trusted" value="0">
+                        <button class="btn btn-sm btn-outline-secondary"
+                                type="submit">
+                            {% trans "Снять доверие" %}
+                        </button>
+                    {% else %}
+                        <input type="hidden" name="trusted" value="1">
+                        <button class="btn btn-sm btn-outline-secondary"
+                                type="submit">
+                            {% trans "Сделать доверенным" %}
+                        </button>
+                    {% endif %}
+                </form>
+            {% endif %}
         </dd>
         <dt>{% trans "Область модератора" %}</dt>
         <dd>{{ card.summary.scope_label }}</dd>

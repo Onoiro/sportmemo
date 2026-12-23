@@ -112,7 +112,7 @@ def can_change_trust(actor, target) -> bool:
 
 ## 3. Шаги
 
-### 1. [ ] **Документы-задачи**
+### 1. [x] **Документы-задачи**
 
 - `.koda/backlog.md`: задача P3-10 — добавить строку о том, что доверие
   меняется на странице аккаунта (модератор и суперадмин, не себе), а
@@ -123,7 +123,7 @@ def can_change_trust(actor, target) -> bool:
 Файлы:
 - .koda/backlog.md
 
-### 2. [ ] **Правило и сервис в `apps/moderation/users.py`**
+### 2. [x] **Правило и сервис в `apps/moderation/users.py`**
 
 - `can_change_trust(actor, target)` и `set_trusted(target, actor, trusted)`
   по решениям 2.1–2.2.
@@ -136,7 +136,7 @@ def can_change_trust(actor, target) -> bool:
 Файлы:
 - apps/moderation/users.py
 
-### 3. [ ] **Маршрут и представление**
+### 3. [x] **Маршрут и представление**
 
 - `apps/moderation/urls.py`: `path("moderation/users/<int:pk>/trust/",
   views.user_trust, name="user_trust")` после `user_detail`.
@@ -153,7 +153,7 @@ def can_change_trust(actor, target) -> bool:
 - apps/moderation/urls.py
 - apps/moderation/views.py
 
-### 4. [ ] **Кнопка на странице аккаунта**
+### 4. [x] **Кнопка на странице аккаунта**
 
 - `templates/moderation/user_detail.html`: в строке «Доверенный автор»
   форма-кнопка при `can_change_trust` (скрытые `next` — текущий путь,
@@ -163,7 +163,7 @@ def can_change_trust(actor, target) -> bool:
 Файлы:
 - templates/moderation/user_detail.html
 
-### 5. [ ] **Статус в профиле**
+### 5. [x] **Статус в профиле**
 
 - `templates/accounts/profile.html`, блок «Аккаунт»: при `user.is_trusted`
   строка «Доверенный автор» и пояснение о немедленной публикации (2.5).
@@ -172,7 +172,7 @@ def can_change_trust(actor, target) -> bool:
 Файлы:
 - templates/accounts/profile.html
 
-### 6. [ ] **Тесты: `tests/test_trusted_toggle.py`**
+### 6. [x] **Тесты: `tests/test_trusted_toggle.py`**
 
 Сценарии:
 
@@ -197,7 +197,7 @@ def can_change_trust(actor, target) -> bool:
 Файлы:
 - tests/test_trusted_toggle.py
 
-### 7. [ ] **Локализация**
+### 7. [x] **Локализация**
 
 - `make i18n`; в `locale/ru/LC_MESSAGES/django.po` снять `fuzzy` и
   выровнять пустые `msgstr`; в `locale/en/LC_MESSAGES/django.po` заполнить
@@ -208,7 +208,7 @@ def can_change_trust(actor, target) -> bool:
 - locale/ru/LC_MESSAGES/django.po
 - locale/en/LC_MESSAGES/django.po
 
-### 8. [ ] **Документация**
+### 8. [x] **Документация**
 
 - `KODA.md` и `AGENTS.md` синхронно: в описании `/moderation/users/<pk>/`
   — страница меняет доверие; в «Правилах для кода» — `can_change_trust` /
@@ -219,7 +219,7 @@ def can_change_trust(actor, target) -> bool:
 - KODA.md
 - AGENTS.md
 
-### 9. [ ] **Финальная проверка и bump версии**
+### 9. [x] **Финальная проверка и bump версии**
 
 - `make lint`, `make test`,
   `uv run python manage.py makemigrations --check --dry-run` (миграций нет).
@@ -251,12 +251,12 @@ def can_change_trust(actor, target) -> bool:
 
 | # | Шаг | Статус |
 |---|---|---|
-| 1 | Документы-задачи | [ ] |
-| 2 | Правило и сервис в `apps/moderation/users.py` | [ ] |
-| 3 | Маршрут и представление | [ ] |
-| 4 | Кнопка на странице аккаунта | [ ] |
-| 5 | Статус в профиле | [ ] |
-| 6 | Тесты: `tests/test_trusted_toggle.py` | [ ] |
-| 7 | Локализация | [ ] |
-| 8 | Документация | [ ] |
-| 9 | Финальная проверка и bump версии | [ ] |
+| 1 | Документы-задачи | [x] |
+| 2 | Правило и сервис в `apps/moderation/users.py` | [x] |
+| 3 | Маршрут и представление | [x] |
+| 4 | Кнопка на странице аккаунта | [x] |
+| 5 | Статус в профиле | [x] |
+| 6 | Тесты: `tests/test_trusted_toggle.py` | [x] |
+| 7 | Локализация | [x] |
+| 8 | Документация | [x] |
+| 9 | Финальная проверка и bump версии | [x] |

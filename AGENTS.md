@@ -763,9 +763,13 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   photos, comments, teams and events, and reports of the user (last 10 in each list). It
   is closed by role, not by scope (a user has no sport): a non-moderator gets 403, a
   missing number gets 404, the page is `noindex, nofollow` and `never_cache`. Photos and
-  objects follow the moderator scope: a foreign draft is neither shown nor counted. The
-  page only reads; email is visible to a moderator, and an anonymized account is shown
-  without `mailto`.
+  objects follow the moderator scope: a foreign draft is neither shown nor counted. Besides
+  reading, the page changes the trusted author status: the button form "Make trusted" /
+  "Remove trust" sends a POST to `moderation:user_trust` with an explicit `trusted=1|0` and
+  a return via `next`; the right is decided by `can_change_trust()` — a moderator and a
+  superuser change trust for another user, never for themselves, and an anonymized account
+  is not touched (404). The change is written to `LogEntry`. Email is visible to a moderator,
+  and an anonymized account is shown without `mailto`.
 - `/moderation/reports/` and `/moderation/reports/<pk>/` (4.6) are report handling and the
   decision on one report (POST only). They show open reports (`new`, `in_review`) of the
   moderator's sports, newest first, twenty per page; resolved and rejected reports stay in
@@ -855,7 +859,9 @@ priority of our pages explicit). Only `display_name` ("what to call you") can be
 and password are edited on their allauth pages, with links next to them — two places for one
 value would diverge. Saving is POST-redirect-GET with `messages.success`: without the redirect,
 refreshing the page would repeat the submission. The role is shown only to a moderator and an
-administrator (`user.is_moderator`). The "My profile in the archive" block shows a link only
+administrator (`user.is_moderator`). The "Trusted author" row appears only when
+`user.is_trusted`, with a note that materials are published at once: for a plain user "no"
+says nothing. The "My profile in the archive" block shows a link only
 when the `User.person` link exists; there is deliberately no "This is me" button in the
 profile — the claim lives on the person page, not in the profile. The user menu in the navbar is built only from existing routes (otherwise
 `NoReverseMatch` would break every page), and the name is truncated by CSS
@@ -2008,12 +2014,24 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   confirmation page the applicant sees the ready `claim_page_note()` text for a draft.
 - **The moderator account page `/moderation/users/<pk>/` lives in `apps/moderation/users.py`.**
   It is closed by role, not by scope (a user has no sport): a non-moderator gets 403, a missing
-  number gets 404, the page is `noindex, nofollow` and `never_cache`, and only reads. Photos,
+  number gets 404, the page is `noindex, nofollow` and `never_cache`; besides reading, it
+  changes the trusted author status (below). Photos,
   comments, teams and events follow the moderator scope: a foreign draft is neither shown nor
   counted (`_visible_photos_qs()` is one point of the rule for the list and the counter). Email
   is visible to a moderator only (the pages are closed by role and `noindex`); an anonymized
   account is shown without `mailto` and without email. People in the lists go through
   `public_name`, with the last name on a separate line, like in the queue.
+- **Trust is changed by `set_trusted()`, and the right is decided by `can_change_trust()`**
+  (`apps/moderation/users.py`). One right serves all interfaces: a moderator and a superuser
+  change the trusted author status for another user, never for themselves — otherwise a
+  moderator would grant themselves auto-publication without a second person; an anonymized
+  account is not touched. A second copy of the rule in a view or a template would drift from
+  the service. The change runs in `transaction.atomic()` together with a `LogEntry` record
+  (`log_actions`, not the deprecated `log_action`), so no status is left without a trace of
+  who granted it. Repeating the same value returns `False` and does not grow the log. The
+  buttons on the account page follow the ready `can_change_trust` flag from the view; the
+  template compares no roles. In the profile the "Trusted author" row appears only when
+  `is_trusted`: for a plain user "no" says nothing.
 - **Links to the account go through `account_url(user)` and
   `moderator_account_url(request, author)`** (`apps/moderation/users.py`), not a condition in a
   template. `account_url()` is empty for a missing or anonymized user; `moderator_account_url()`
