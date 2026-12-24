@@ -288,8 +288,8 @@ def _photo_team_data(person):
         teams = {}
         if photo.team_id:
             teams[photo.team_id] = photo.team
-        for link in photo.extra_teams.all():
-            teams[link.team_id] = link.team
+        for team in photo.extra_teams.all():
+            teams[team.pk] = team
         roles = {link.role for link in photo.photo_persons.all()}
         for team in teams.values():
             entry = collected.setdefault(

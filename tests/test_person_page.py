@@ -575,6 +575,22 @@ class TestPersonCareer:
         assert "2015" in html
         assert "2009 — 2015" not in html
 
+    def test_extra_team_from_photo_is_shown(self, client, person, baseball, user):
+        """Дополнительная команда на снимке тоже попадает в «Карьеру»."""
+        primary = make_team(baseball, user, "СКВ")
+        extra = make_team(baseball, user, "Грин Сокс")
+        photo = PhotoFactory(team=primary, year=2010)
+        photo.extra_teams.add(extra)
+        PhotoPersonFactory(photo=photo, person=person)
+
+        response = client.get(person.get_absolute_url())
+        html = response.content.decode()
+
+        assert response.status_code == 200
+        teams = {entry.team for entry in response.context["career_entries"]}
+        assert teams == {primary, extra}
+        assert "Грин Сокс" in html
+
     def test_confirmed_team_keeps_photo_roles(self, client, person, baseball, user):
         """Роль со снимка не теряется, если команда уже в членстве."""
         team = make_team(baseball, user, "СКВ")
