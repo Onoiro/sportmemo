@@ -19,6 +19,7 @@ from tests.factories import (
     ModeratorFactory,
     PersonFactory,
     PhotoFactory,
+    PhotoPersonFactory,
     TeamFactory,
     UserFactory,
 )
@@ -268,6 +269,104 @@ def test_merge_team_links_drops_extra_of_new_primary():
     teams.merge_team_links(source_team, target_team)
 
     assert not PhotoTeam.objects.filter(photo=photo).exists()
+
+
+def _assert_links_consistent(photo):
+    """Инвариант: команда отметки — NULL или одна из команд фото."""
+    allowed = {team.pk for team in photo.teams}
+    for link in PhotoPerson.objects.filter(photo=photo):
+        assert link.team_id is None or link.team_id in allowed
+        assert link.team_id != photo.team_id
+
+
+def test_remove_team_moves_links_to_primary():
+    """Снятая дополнительная команда не остаётся у отметок."""
+    primary = TeamFactory()
+    extra = TeamFactory()
+    photo = PhotoFactory(team=primary)
+    link = teams.add_team(photo, extra, None)
+    marked = PhotoPersonFactory(photo=photo, team=extra)
+    untouched = PhotoPersonFactory(photo=photo)
+
+    assert teams.remove_team(photo, link) is True
+
+    marked.refresh_from_db()
+    untouched.refresh_from_db()
+    assert marked.team_id is None
+    assert untouched.team_id is None
+    _assert_links_consistent(photo)
+
+
+def test_set_primary_pins_old_primary_links():
+    """`NULL`-отметки остаются в прежней основной, отметки новой — `NULL`."""
+    primary = TeamFactory()
+    extra = TeamFactory()
+    photo = PhotoFactory(team=primary)
+    teams.add_team(photo, extra, None)
+    old_link = PhotoPersonFactory(photo=photo)
+    extra_link = PhotoPersonFactory(photo=photo, team=extra)
+
+    assert teams.set_primary_team(photo, extra, None) is True
+
+    old_link.refresh_from_db()
+    extra_link.refresh_from_db()
+    assert old_link.team_id == primary.pk
+    assert extra_link.team_id is None
+    _assert_links_consistent(photo)
+
+
+def test_replace_primary_pins_old_primary_links():
+    """Смена основной в полной форме нормализует отметки тем же правилом."""
+    old = TeamFactory()
+    new = TeamFactory()
+    photo = PhotoFactory(team=old)
+    PhotoTeam.objects.create(photo=photo, team=new)
+    old_link = PhotoPersonFactory(photo=photo)
+    new_link = PhotoPersonFactory(photo=photo, team=new)
+
+    photo.team = new
+    photo.save()
+    teams.replace_primary(photo, old, new, None)
+
+    old_link.refresh_from_db()
+    new_link.refresh_from_db()
+    assert old_link.team_id == old.pk
+    assert new_link.team_id is None
+    _assert_links_consistent(photo)
+
+
+def test_merge_team_links_moves_person_teams():
+    """Слияние команд переводит отметки `source → target`."""
+    source_team = TeamFactory()
+    target_team = TeamFactory()
+    photo = PhotoFactory(team=TeamFactory())
+    PhotoTeam.objects.create(photo=photo, team=source_team)
+    PhotoTeam.objects.create(photo=photo, team=target_team)
+    link = PhotoPersonFactory(photo=photo, team=source_team)
+
+    teams.merge_team_links(source_team, target_team)
+
+    link.refresh_from_db()
+    assert link.team_id == target_team.pk
+    _assert_links_consistent(photo)
+
+
+def test_merge_team_links_clears_team_of_new_primary():
+    """Если `target` стала основной фото, отметка становится `NULL`."""
+    source_team = TeamFactory()
+    target_team = TeamFactory()
+    photo = PhotoFactory(team=source_team)
+    PhotoTeam.objects.create(photo=photo, team=target_team)
+    link = PhotoPersonFactory(photo=photo, team=target_team)
+
+    # `Team._merge_relations()` переносит основную команду фото на target.
+    photo.team = target_team
+    photo.save()
+    teams.merge_team_links(source_team, target_team)
+
+    link.refresh_from_db()
+    assert link.team_id is None
+    _assert_links_consistent(photo)
 
 
 def test_resolve_team_finds_published_team():

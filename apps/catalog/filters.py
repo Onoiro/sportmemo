@@ -352,33 +352,35 @@ def person_team_choices():
     """Команды, связанные хотя бы с одним видимым человеком.
 
     Команда попадает в список, если человек состоит в ней или отмечен
-    на её видимом фото: иначе фильтр не нашёл бы людей, известных только
-    по снимкам. Справочник строится по всей публичной выборке.
+    на её видимом фото по эффективной команде отметки: явная команда
+    отметки, иначе основная команда снимка. Команда, которая есть только
+    дополнительной на фото и ни у кого не выбрана, в справочник не
+    попадает — фильтр по ней ничего бы не нашёл. Справочник строится
+    по всей публичной выборке.
     """
     # Импорт внутри функции: `photos` зависит от `catalog`, и импорт
     # на уровне модуля дал бы цикл при загрузке приложений.
     from apps.catalog.models import TeamMembership
-    from apps.photos.models import PhotoPerson, PhotoTeam
+    from apps.photos.models import PhotoPerson
 
     people = visible_people()
     membership_ids = TeamMembership.objects.filter(person__in=people).values_list(
         "team_id", flat=True
     )
+    visible_links = PhotoPerson.objects.filter(
+        person__in=people,
+        photo__status=Status.PUBLISHED,
+        photo__deleted_at__isnull=True,
+    )
     main_ids = (
-        PhotoPerson.objects.filter(
-            person__in=people,
-            photo__status=Status.PUBLISHED,
-            photo__deleted_at__isnull=True,
-        )
+        visible_links.filter(team__isnull=True)
         .exclude(photo__team__isnull=True)
         .values_list("photo__team_id", flat=True)
     )
-    extra_ids = PhotoTeam.objects.filter(
-        photo__photo_persons__person__in=people,
-        photo__status=Status.PUBLISHED,
-        photo__deleted_at__isnull=True,
-    ).values_list("team_id", flat=True)
-    ids = set(membership_ids) | set(main_ids) | set(extra_ids)
+    link_ids = visible_links.filter(team__isnull=False).values_list(
+        "team_id", flat=True
+    )
+    ids = set(membership_ids) | set(main_ids) | set(link_ids)
     teams = Team.public.published().filter(pk__in=ids).order_by("name")
     return [(str(team.pk), str(team)) for team in teams]
 

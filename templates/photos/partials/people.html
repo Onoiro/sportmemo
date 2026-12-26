@@ -34,6 +34,14 @@
                         {% endif %}
                     {% endif %}
                     <span class="person-list__role">{{ link.get_role_display }}</span>
+                    {% if show_person_teams and link.effective_team %}
+                        {% comment %}
+                        Команда отметки: на многокомандном снимке человек
+                        относится к своей команде, а не ко всем сразу.
+                        Пустая команда — основная команда снимка.
+                        {% endcomment %}
+                        <span class="person-list__team">{{ link.effective_team.name }}</span>
+                    {% endif %}
                     {% if link.position %}
                         <span class="person-list__position">{{ link.position }}</span>
                     {% endif %}
@@ -90,6 +98,22 @@
                                         {% endfor %}
                                     </select>
                                 </div>
+                                {% if show_person_teams %}
+                                    {% comment %}
+                                    Поле команды только на многокомандном
+                                    снимке: на одном выбирать не из чего.
+                                    Имя `team` совпадает с формой, а пустое
+                                    значение — основная команда снимка.
+                                    {% endcomment %}
+                                    <div class="people-form__field">
+                                        <label class="form-label" for="link-team-{{ link.pk }}">{% trans "Команда на фото" %}</label>
+                                        <select class="form-select" name="team" id="link-team-{{ link.pk }}">
+                                            {% for value, label in team_choices %}
+                                                <option value="{{ value }}"{% if link.team_id == value or not link.team_id and not value %} selected{% endif %}>{{ label }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                {% endif %}
                                 <div class="people-form__field">
                                     <label class="form-label" for="link-position-{{ link.pk }}">{% trans "Позиция в кадре" %}</label>
                                     <input class="form-control" type="text" name="position"

@@ -351,14 +351,37 @@ def has_draft_people(photo) -> bool:
     return any(link.person.status == Status.DRAFT for link in photo.photo_persons.all())
 
 
-def add_person(photo, person, *, user, role, position="") -> PhotoPerson | None:
+def normalize_person_team(photo, team):
+    """Привести команду отметки к хранимому виду.
+
+    Основная команда снимка всегда хранится как `NULL`: два способа
+    записать одно и то же разошлись бы в фильтре и в сравнении.
+    Явная команда обязана быть среди команд снимка, иначе отметка
+    осталась бы с командой, которой на фото нет.
+    """
+    if team is None or team.pk == photo.team_id:
+        return None
+    if team.pk in {t.pk for t in photo.teams}:
+        return team
+    raise ValueError("Команда не указана на снимке")
+
+
+def add_person(
+    photo, person, *, user, role, position="", team=None
+) -> PhotoPerson | None:
     """Отметить человека на фото. `None` — уже отмечен или предел.
 
     `get_or_create` держит двойной клик по «Добавить»: уникальность пары
     `(photo, person)` не даст второй связи, а автор увидит «уже отмечен»
     вместо страницы с ошибкой. `IntegrityError` при гонке двух запросов
     тоже означает «уже отмечен», поэтому наружу он не выходит.
+
+    Команда нормализуется до записи: основная становится `NULL`,
+    а чужая команда — `ValueError`, а не отметка с чужим названием.
+    Существующая отметка команду не перетирает: `get_or_create` её не
+    трогает.
     """
+    team = normalize_person_team(photo, team)
     if people_limit_reached(photo):
         return None
     try:
@@ -366,7 +389,12 @@ def add_person(photo, person, *, user, role, position="") -> PhotoPerson | None:
             link, created = PhotoPerson.objects.get_or_create(
                 photo=photo,
                 person=person,
-                defaults={"role": role, "position": position, "added_by": user},
+                defaults={
+                    "role": role,
+                    "position": position,
+                    "team": team,
+                    "added_by": user,
+                },
             )
     except IntegrityError:
         return None
@@ -426,7 +454,7 @@ def create_person(person, *, user, alias="") -> Person:
 
 
 def create_person_for_photo(
-    photo, person, *, user, role, position="", alias=""
+    photo, person, *, user, role, position="", alias="", team=None
 ) -> Person:
     """Сохранить человека, вариант имени и отметку одной транзакцией.
 
@@ -444,5 +472,5 @@ def create_person_for_photo(
         if people_limit_reached(photo):
             raise ValueError("Предел людей на фото исчерпан")
         _save_new_person(person, user, alias, photo=photo)
-        add_person(photo, person, user=user, role=role, position=position)
+        add_person(photo, person, user=user, role=role, position=position, team=team)
     return person

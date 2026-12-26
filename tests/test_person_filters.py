@@ -94,12 +94,21 @@ class TestTeamChoices:
 
         assert option_values(person_team_choices()) == [str(team.pk)]
 
-    def test_team_from_extra_photo_is_listed(self):
+    def test_extra_photo_team_without_link_is_not_listed(self):
         team = published_team(name="Акулы")
         person = published_person()
         photo = PhotoFactory()
         PhotoTeam.objects.create(photo=photo, team=team)
         PhotoPersonFactory(photo=photo, person=person)
+
+        assert person_team_choices() == []
+
+    def test_extra_photo_team_chosen_on_link_is_listed(self):
+        team = published_team(name="Акулы")
+        person = published_person()
+        photo = PhotoFactory()
+        PhotoTeam.objects.create(photo=photo, team=team)
+        PhotoPersonFactory(photo=photo, person=person, team=team)
 
         assert option_values(person_team_choices()) == [str(team.pk)]
 
@@ -238,16 +247,32 @@ class TestTeamFilter:
 
         assert listed_pks(response) == [person.pk]
 
-    def test_finds_by_extra_photo_team(self, client):
+    def test_extra_photo_team_does_not_match_by_itself(self):
         team = published_team()
         person = published_person()
         photo = PhotoFactory()
         PhotoTeam.objects.create(photo=photo, team=team)
         PhotoPersonFactory(photo=photo, person=person)
 
-        response = client.get(reverse("catalog:person_list"), {"team": team.pk})
+        pks = set(filter_by_team(public_people(), team.pk).values_list("pk", flat=True))
 
-        assert listed_pks(response) == [person.pk]
+        assert pks == set()
+
+    def test_link_without_team_matches_only_main_team(self, client):
+        main = published_team()
+        extra = published_team()
+        main_person = published_person()
+        extra_person = published_person()
+        photo = PhotoFactory(team=main)
+        PhotoTeam.objects.create(photo=photo, team=extra)
+        PhotoPersonFactory(photo=photo, person=main_person)
+        PhotoPersonFactory(photo=photo, person=extra_person, team=extra)
+
+        main_response = client.get(reverse("catalog:person_list"), {"team": main.pk})
+        extra_response = client.get(reverse("catalog:person_list"), {"team": extra.pk})
+
+        assert listed_pks(main_response) == [main_person.pk]
+        assert listed_pks(extra_response) == [extra_person.pk]
 
     def test_both_links_do_not_duplicate_person(self, client):
         team = published_team()

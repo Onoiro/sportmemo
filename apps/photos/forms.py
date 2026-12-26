@@ -692,7 +692,7 @@ class PhotoTeamForm(BootstrapFormMixin, forms.Form):
 
 
 class PhotoPersonForm(BootstrapFormMixin, forms.Form):
-    """Отметить человека на фото: имя с подсказкой, роль, позиция.
+    """Отметить человека на фото: имя с подсказкой, роль, позиция, команда.
 
     Ввод устроен как у команды и события: поле с нативным `<datalist>`,
     а сервер резолвит введённое. Без JavaScript остаётся обычный текст,
@@ -701,6 +701,9 @@ class PhotoPersonForm(BootstrapFormMixin, forms.Form):
     Резолв идёт через `people.resolve_person()`, а подсказки — через
     `people.person_options()`: одна выборка на оба пути, иначе подсказка
     предложит человека, которого резолв потом не найдёт.
+
+    Команда на фото спрашивается только при нескольких командах снимка:
+    на однокомандном выбора нет, и поле было бы лишним вопросом.
     """
 
     person_name = forms.CharField(
@@ -729,11 +732,28 @@ class PhotoPersonForm(BootstrapFormMixin, forms.Form):
         # в текст ошибки ссылку не вставить, он экранируется.
         self.unresolved = ""
         self.ambiguous = []
+        teams = photo.teams
+        if len(teams) > 1:
+            self.fields["team"] = forms.ModelChoiceField(
+                label=_("Команда на фото"),
+                queryset=Team.objects.filter(pk__in=[team.pk for team in teams]),
+                required=False,
+                empty_label=_("Основная команда снимка"),
+                help_text=_("По умолчанию основная команда снимка."),
+            )
 
     @property
     def suggestions(self):
         """Подсказки `<datalist>`: те же кандидаты, что найдёт резолв."""
         return people.person_options(self.photo, self.user)
+
+    def clean_team(self):
+        """Привести команду к хранимому виду: основная всегда `None`."""
+        team = self.cleaned_data.get("team")
+        try:
+            return people.normalize_person_team(self.photo, team)
+        except ValueError:
+            raise forms.ValidationError(_("Этой команды нет на снимке.")) from None
 
     def clean_person_name(self):
         """Резолв введённого имени в человека.
@@ -756,26 +776,55 @@ class PhotoPersonForm(BootstrapFormMixin, forms.Form):
 
 
 class PhotoPersonEditForm(BootstrapFormMixin, forms.ModelForm):
-    """Правка отметки: роль, позиция в кадре и примечание.
+    """Правка отметки: роль, команда на фото, позиция и примечание.
 
     Человек на снимке не меняется: ошибку в имени исправляют снятием
     и новой отметкой, а подмена человека в существующей связи потеряла бы
     автора отметки и её историю. Роль — главное, зачем форма нужна:
     «игрок» по умолчанию неверен для тренера и судьи на том же кадре.
+
+    Команда показывается только при нескольких командах снимка; при одной
+    поле убирается, чтобы не спрашивать выбор, которого нет. `initial`
+    берёт явную команду отметки (`instance.team`), а не эффективную:
+    основная хранится как `NULL` и показывается пустым значением.
     """
 
     class Meta:
         model = PhotoPerson
-        fields = ["role", "position", "note"]
+        fields = ["role", "team", "position", "note"]
         labels = {
             "role": _("Роль"),
+            "team": _("Команда на фото"),
             "position": _("Позиция в кадре"),
             "note": _("Примечание"),
         }
         help_texts = {
+            "team": _("По умолчанию основная команда снимка."),
             "position": _("Например: «слева второй». Необязательно."),
             "note": _("Только для модераторов. Необязательно."),
         }
+
+    def __init__(self, *args, photo=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.photo = photo or self.instance.photo
+        teams = self.photo.teams
+        if len(teams) <= 1:
+            self.fields.pop("team", None)
+            return
+        field = self.fields["team"]
+        field.queryset = Team.objects.filter(pk__in=[team.pk for team in teams])
+        field.required = False
+        field.empty_label = _("Основная команда снимка")
+        if not self.is_bound:
+            self.initial["team"] = self.instance.team_id
+
+    def clean_team(self):
+        """Привести команду к хранимому виду: основная всегда `None`."""
+        team = self.cleaned_data.get("team")
+        try:
+            return people.normalize_person_team(self.photo, team)
+        except ValueError:
+            raise forms.ValidationError(_("Этой команды нет на снимке.")) from None
 
 
 def _pixels_message():

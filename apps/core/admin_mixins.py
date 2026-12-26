@@ -259,6 +259,14 @@ class MergeActionsMixin:
         ids = ",".join(str(pk) for pk in queryset.values_list("pk", flat=True))
         return redirect(f"{url}?ids={ids}")
 
+    def merge_hint(self, sources):
+        """Подсказка на странице слияния; по умолчанию пустая.
+
+        Правило о судьбе связей знает только наследник, а общая страница
+        слияния должна оставаться пригодной для моделей без него.
+        """
+        return ""
+
     def merge_candidates(self, queryset, sources):
         """Цели слияния: не слитые и не удалённые объекты.
 
@@ -345,6 +353,7 @@ class MergeActionsMixin:
             "sources": sources,
             "candidates": candidates,
             "ids": ",".join(str(pk) for pk in source_pks),
+            "merge_hint": self.merge_hint(sources),
         }
         return render(request, "admin/core/merge_form.html", context)
 

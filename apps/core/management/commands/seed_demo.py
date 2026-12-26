@@ -771,8 +771,10 @@ class Command(BaseCommand):
         events = self._seed_events(teams)
         sources = self._seed_sources()
         photos = self._seed_photos(teams, events, sources, options["photos"])
-        self._seed_photo_persons(photos, persons)
+        # Команды снимка ставятся раньше людей: отметка выбирает команду
+        # из уже существующих `photo.teams`.
         self._seed_photo_teams(photos)
+        self._seed_photo_persons(photos, persons)
 
         self.stdout.write(
             self.style.SUCCESS(
@@ -1027,15 +1029,24 @@ class Command(BaseCommand):
     def _seed_photo_persons(self, photos, persons):
         pool = list(persons.values())
         roles = list(PhotoPersonRole.values)
+        # Свой генератор: команда отметки не должна зависеть от того,
+        # сколько людей выпало на предыдущих снимках. На однокомандном
+        # фото `None` — основная команда; на многокомандном выбор даёт
+        # и `None`, и дополнительную команду, чтобы демо показывало
+        # распределение людей по командам.
+        rng = random.Random(DEMO_SEED + 1)
         for photo in photos:
+            extra_teams = [team for team in photo.teams if team.pk != photo.team_id]
             count = self.rng.randint(1, 4)
             for person in self.rng.sample(pool, k=min(count, len(pool))):
+                team = rng.choice([None, *extra_teams]) if extra_teams else None
                 PhotoPerson.objects.update_or_create(
                     photo=photo,
                     person=person,
                     defaults={
                         "role": self.rng.choice(roles),
                         "position": self.rng.choice(POSITIONS),
+                        "team": team,
                         "added_by": self.demo_user,
                     },
                 )

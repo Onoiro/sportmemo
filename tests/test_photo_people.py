@@ -14,7 +14,7 @@ from django.urls import reverse
 from apps.catalog.models import NameKind, NameVisibility, Person, PersonName
 from apps.catalog.person_forms import PersonCreateForm
 from apps.core.models import Status
-from apps.photos.forms import PhotoPersonForm
+from apps.photos.forms import PhotoPersonEditForm, PhotoPersonForm
 from apps.photos.models import Photo, PhotoPerson, PhotoPersonRole, PhotoTeam
 from apps.photos.people import (
     MAX_PHOTO_PEOPLE,
@@ -22,6 +22,7 @@ from apps.photos.people import (
     add_person,
     create_person_for_photo,
     is_adult_birth_year,
+    normalize_person_team,
     people_limit_reached,
     person_creation_policy,
     person_options,
@@ -292,6 +293,91 @@ def test_add_person_twice_returns_none():
     assert PhotoPerson.objects.filter(photo=photo, person=person).count() == 1
 
 
+def test_normalize_person_team_keeps_none():
+    """Пустая команда значит основную и остаётся пустой."""
+    photo = PhotoFactory(team=TeamFactory())
+
+    assert normalize_person_team(photo, None) is None
+
+
+def test_normalize_person_team_turns_primary_into_none():
+    """Основная команда снимка хранится как `NULL`."""
+    primary = TeamFactory()
+    photo = PhotoFactory(team=primary)
+
+    assert normalize_person_team(photo, primary) is None
+
+
+def test_normalize_person_team_keeps_extra_team():
+    """Дополнительная команда снимка сохраняется явно."""
+    photo = PhotoFactory(team=TeamFactory())
+    extra = TeamFactory()
+    PhotoTeam.objects.create(photo=photo, team=extra)
+
+    assert normalize_person_team(photo, extra) == extra
+
+
+def test_normalize_person_team_rejects_foreign_team():
+    """Команда, которой нет на снимке, — ошибка, а не запись."""
+    photo = PhotoFactory(team=TeamFactory())
+
+    with pytest.raises(ValueError):
+        normalize_person_team(photo, TeamFactory())
+
+
+def test_add_person_saves_extra_team():
+    """Отметка помнит дополнительную команду снимка."""
+    author = UserFactory()
+    photo = PhotoFactory(uploaded_by=author, team=TeamFactory())
+    extra = TeamFactory()
+    PhotoTeam.objects.create(photo=photo, team=extra)
+    person = PersonFactory(status=Status.PUBLISHED)
+
+    link = add_person(
+        photo, person, user=author, role=PhotoPersonRole.PLAYER, team=extra
+    )
+
+    assert link is not None
+    assert link.team == extra
+    assert link.effective_team == extra
+
+
+def test_add_person_turns_primary_team_into_none():
+    """Основная команда снимка в отметке остаётся пустой."""
+    author = UserFactory()
+    primary = TeamFactory()
+    photo = PhotoFactory(uploaded_by=author, team=primary)
+    person = PersonFactory(status=Status.PUBLISHED)
+
+    link = add_person(
+        photo, person, user=author, role=PhotoPersonRole.PLAYER, team=primary
+    )
+
+    assert link is not None
+    assert link.team is None
+    assert link.effective_team == primary
+
+
+def test_add_person_twice_keeps_existing_team():
+    """Повторная отметка не перетирает уже выбранную команду."""
+    author = UserFactory()
+    photo = PhotoFactory(uploaded_by=author, team=TeamFactory())
+    extra = TeamFactory()
+    PhotoTeam.objects.create(photo=photo, team=extra)
+    person = PersonFactory(status=Status.PUBLISHED)
+    link = add_person(
+        photo, person, user=author, role=PhotoPersonRole.PLAYER, team=extra
+    )
+
+    again = add_person(
+        photo, person, user=author, role=PhotoPersonRole.PLAYER, team=None
+    )
+
+    assert again is None
+    link.refresh_from_db()
+    assert link.team == extra
+
+
 def test_add_person_refuses_at_limit():
     """Предел людей на фото отказывает в новой отметке."""
     author = UserFactory()
@@ -344,6 +430,22 @@ def test_create_person_is_draft_for_regular_author():
     assert created.status == Status.DRAFT
     assert created.created_by == author
     assert PhotoPerson.objects.filter(photo=photo, person=created).exists()
+
+
+def test_create_person_for_photo_passes_team_to_link():
+    """Команда отметки доходит до созданного человека."""
+    author = UserFactory()
+    photo = PhotoFactory(uploaded_by=author, team=TeamFactory())
+    extra = TeamFactory()
+    PhotoTeam.objects.create(photo=photo, team=extra)
+    person = Person(first_name="Сергей", last_name="Иванов")
+
+    created = create_person_for_photo(
+        photo, person, user=author, role=PhotoPersonRole.PLAYER, team=extra
+    )
+
+    link = PhotoPerson.objects.get(photo=photo, person=created)
+    assert link.team == extra
 
 
 def test_create_person_is_published_for_trusted_author():
@@ -1031,6 +1133,29 @@ class TestPhotoPersonAdd:
         assert link.role == PhotoPersonRole.COACH
         assert link.added_by == user
 
+    def test_author_adds_person_with_extra_team(self, client, user, baseball):
+        """Команда отметки с формы добавления сохраняется явным значением."""
+        primary = TeamFactory(sport=baseball)
+        photo = PhotoFactory(uploaded_by=user, sport=baseball, team=primary)
+        extra = TeamFactory(sport=baseball, name="Грин Сокс")
+        PhotoTeam.objects.create(photo=photo, team=extra)
+        person = _published_person(first_name="Сергей", last_name="Иванов")
+        client.force_login(user)
+
+        response = client.post(
+            _url(ADD_URL, photo),
+            {
+                "person_name": "Иванов Сергей",
+                "role": "player",
+                "team": extra.pk,
+                "next": _url(EDIT_URL, photo),
+            },
+        )
+
+        assert response.status_code == 302
+        link = PhotoPerson.objects.get(photo=photo, person=person)
+        assert link.team == extra
+
     def test_author_sees_success_message(self, client, user, baseball):
         photo = PhotoFactory(uploaded_by=user, sport=baseball)
         _published_person(first_name="Сергей", last_name="Иванов")
@@ -1273,6 +1398,29 @@ class TestPhotoPersonCreate:
         assert person.status == Status.DRAFT
         assert person.name_visibility == NameVisibility.FIRST_NAME_ONLY
         assert PhotoPerson.objects.filter(photo=photo, person=person).exists()
+
+    def test_author_creates_person_with_extra_team(self, client, user, baseball):
+        """Новый человек с многокомандного снимка получает команду отметки."""
+        primary = TeamFactory(sport=baseball)
+        photo = PhotoFactory(uploaded_by=user, sport=baseball, team=primary)
+        extra = TeamFactory(sport=baseball, name="Грин Сокс")
+        PhotoTeam.objects.create(photo=photo, team=extra)
+        client.force_login(user)
+
+        response = client.post(
+            _url(NEW_URL, photo),
+            {
+                "first_name": "Сергей",
+                "last_name": "Иванов",
+                "name_visibility": NameVisibility.FULL,
+                "role": "player",
+                "team": extra.pk,
+            },
+        )
+
+        assert response.status_code == 302
+        link = PhotoPerson.objects.get(photo=photo, person__first_name="Сергей")
+        assert link.team == extra
 
     def test_create_page_shows_policy_to_contributor(
         self, client, user, other_user, baseball
@@ -1603,6 +1751,36 @@ class TestPhotoPeoplePage:
         assert _url(ADD_URL, photo) not in html
         assert f"не больше {MAX_PHOTO_PEOPLE} человек" in html
 
+    def test_multi_team_edit_page_shows_team_choice(self, client, user, baseball):
+        """На многокомандном снимке видно команду отметки и выбор."""
+        primary = TeamFactory(sport=baseball)
+        photo = PhotoFactory(uploaded_by=user, sport=baseball, team=primary)
+        extra = TeamFactory(sport=baseball, name="Грин Сокс")
+        PhotoTeam.objects.create(photo=photo, team=extra)
+        person = _published_person(first_name="Сергей", last_name="Иванов")
+        link = PhotoPersonFactory(photo=photo, person=person, team=extra)
+        client.force_login(user)
+
+        html = client.get(_url(EDIT_URL, photo)).content.decode()
+
+        assert "person-list__team" in html
+        assert 'name="team"' in html
+        assert f'id="link-team-{link.pk}"' in html
+        assert "Грин Сокс" in html
+
+    def test_single_team_edit_page_has_no_team_choice(self, client, user, baseball):
+        """На однокомандном снимке выбирать команду не из чего."""
+        primary = TeamFactory(sport=baseball)
+        photo = PhotoFactory(uploaded_by=user, sport=baseball, team=primary)
+        person = _published_person(first_name="Сергей", last_name="Иванов")
+        PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(user)
+
+        html = client.get(_url(EDIT_URL, photo)).content.decode()
+
+        assert 'name="team"' not in html
+        assert "person-list__team" not in html
+
     def test_create_page_opens_for_author(self, client, user, baseball):
         photo = PhotoFactory(uploaded_by=user, sport=baseball)
         client.force_login(user)
@@ -1638,6 +1816,31 @@ class TestPhotoDetailPeopleLink:
         # Секции людей анониму нет, но пункт «Люди на фото» в блоке
         # «Чего не хватает» (6.3) виден: это призыв к вкладу, а не форма.
         assert 'id="photo-people"' not in html
+
+    def test_multi_team_photo_shows_effective_team(self, client, baseball):
+        """На публичной странице видно, из какой команды человек."""
+        primary = TeamFactory(sport=baseball)
+        photo = PhotoFactory(sport=baseball, team=primary)
+        extra = TeamFactory(sport=baseball, name="Грин Сокс")
+        PhotoTeam.objects.create(photo=photo, team=extra)
+        person = _published_person(first_name="Сергей", last_name="Иванов")
+        PhotoPersonFactory(photo=photo, person=person, team=extra)
+
+        html = client.get(f"/photos/{photo.pk}/").content.decode()
+
+        assert "person-list__team" in html
+        assert "Грин Сокс" in html
+
+    def test_single_team_photo_has_no_team_mark(self, client, baseball):
+        """На однокомандном снимке лишней метки команды нет."""
+        primary = TeamFactory(sport=baseball)
+        photo = PhotoFactory(sport=baseball, team=primary)
+        person = _published_person(first_name="Сергей", last_name="Иванов")
+        PhotoPersonFactory(photo=photo, person=person)
+
+        html = client.get(f"/photos/{photo.pk}/").content.decode()
+
+        assert "person-list__team" not in html
 
     def test_author_does_not_see_link_on_draft(self, client, baseball):
         """Черновик не публичный: вклад со страницы фото ему не нужен."""
@@ -1996,6 +2199,31 @@ class TestPhotoPersonEdit:
         assert link.role == PhotoPersonRole.COACH
         assert link.position == "слева второй"
 
+    def test_photo_author_changes_link_team(self, client, user, baseball):
+        """Явная команда отметки меняется и возвращается к основной."""
+        primary = TeamFactory(sport=baseball)
+        photo = PhotoFactory(uploaded_by=user, sport=baseball, team=primary)
+        extra = TeamFactory(sport=baseball, name="Грин Сокс")
+        PhotoTeam.objects.create(photo=photo, team=extra)
+        person = _published_person(first_name="Сергей", last_name="Иванов")
+        link = PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(user)
+
+        url = _url(LINK_EDIT_URL, photo, link)
+        client.post(
+            url,
+            {"role": PhotoPersonRole.PLAYER, "team": extra.pk, "position": ""},
+        )
+        link.refresh_from_db()
+        assert link.team == extra
+
+        client.post(
+            url,
+            {"role": PhotoPersonRole.PLAYER, "team": "", "position": ""},
+        )
+        link.refresh_from_db()
+        assert link.team is None
+
     def test_person_who_added_link_edits_on_foreign_photo(self, client, baseball):
         """Добавивший отметку знает кадр лучше, чем владелец альбома."""
         photo = PhotoFactory(sport=baseball, status=Status.PUBLISHED)
@@ -2235,3 +2463,165 @@ class TestPeopleBlockRights:
 
         assert "Главное фото" in html
         assert _avatar_url(person, photo) not in html
+
+
+def _multi_team_photo():
+    """Фото с основной и дополнительной командой."""
+    primary = TeamFactory(name="Основная")
+    extra = TeamFactory(name="Дополнительная")
+    photo = PhotoFactory(team=primary)
+    PhotoTeam.objects.create(photo=photo, team=extra)
+    return photo, primary, extra
+
+
+def test_person_form_hides_team_on_single_team_photo():
+    """На однокомандном снимке выбора команды нет."""
+    photo = PhotoFactory(team=TeamFactory())
+
+    form = PhotoPersonForm(photo=photo, user=None)
+
+    assert "team" not in form.fields
+
+
+def test_person_form_shows_team_on_multi_team_photo():
+    """На многокомандном снимке поле предлагает команды снимка."""
+    photo, primary, extra = _multi_team_photo()
+
+    form = PhotoPersonForm(photo=photo, user=None)
+
+    assert "team" in form.fields
+    assert set(form.fields["team"].queryset) == {primary, extra}
+
+
+def test_person_form_saves_primary_team_as_none():
+    """Пустое значение — основная команда снимка, хранится как `None`."""
+    person = PersonFactory(
+        first_name="Сергей", last_name="Иванов", status=Status.PUBLISHED
+    )
+    photo, _primary, _extra = _multi_team_photo()
+
+    form = PhotoPersonForm(
+        data={"person_name": person.public_name, "role": "player", "team": ""},
+        photo=photo,
+        user=None,
+    )
+
+    assert form.is_valid()
+    assert form.cleaned_data["team"] is None
+
+
+def test_person_form_saves_extra_team():
+    """Явная команда снимка остаётся в `cleaned_data`."""
+    person = PersonFactory(
+        first_name="Сергей", last_name="Иванов", status=Status.PUBLISHED
+    )
+    photo, _primary, extra = _multi_team_photo()
+
+    form = PhotoPersonForm(
+        data={"person_name": person.public_name, "role": "player", "team": extra.pk},
+        photo=photo,
+        user=None,
+    )
+
+    assert form.is_valid()
+    assert form.cleaned_data["team"] == extra
+
+
+def test_person_form_rejects_foreign_team():
+    """Команда, которой нет на снимке, — ошибка поля."""
+    person = PersonFactory(
+        first_name="Сергей", last_name="Иванов", status=Status.PUBLISHED
+    )
+    photo, _primary, _extra = _multi_team_photo()
+    foreign = TeamFactory(name="Чужая")
+
+    form = PhotoPersonForm(
+        data={"person_name": person.public_name, "role": "player", "team": foreign.pk},
+        photo=photo,
+        user=None,
+    )
+
+    assert not form.is_valid()
+    assert "team" in form.errors
+
+
+def test_create_form_hides_team_without_photo():
+    """Без фото отметки нет, и поле команды убирается."""
+    form = PersonCreateForm(photo=None, user=None)
+
+    assert "team" not in form.fields
+
+
+def test_create_form_shows_team_on_multi_team_photo():
+    """При нескольких командах снимка новая отметка выбирает команду."""
+    photo, _primary, extra = _multi_team_photo()
+
+    form = PersonCreateForm(
+        data={
+            "first_name": "Пётр",
+            "last_name": "Сидоров",
+            "role": "player",
+            "team": extra.pk,
+        },
+        photo=photo,
+        user=None,
+    )
+
+    assert "team" in form.fields
+    assert form.is_valid()
+    assert form.cleaned_data["team"] == extra
+
+
+def test_edit_form_hides_team_on_single_team_photo():
+    """На однокомандном снимке правка отметки не спрашивает команду."""
+    photo = PhotoFactory(team=TeamFactory())
+    link = PhotoPersonFactory(photo=photo)
+
+    form = PhotoPersonEditForm(instance=link, photo=photo)
+
+    assert "team" not in form.fields
+
+
+def test_edit_form_initial_is_explicit_team():
+    """Начальное значение — явная команда отметки, а не эффективная."""
+    photo, primary, extra = _multi_team_photo()
+    link = PhotoPersonFactory(photo=photo, team=extra)
+
+    form = PhotoPersonEditForm(instance=link, photo=photo)
+
+    assert "team" in form.fields
+    assert form.initial["team"] == extra.pk
+
+
+def test_edit_form_changes_team():
+    """POST правки сохраняет выбранную команду отметки."""
+    photo, _primary, extra = _multi_team_photo()
+    link = PhotoPersonFactory(photo=photo)
+
+    form = PhotoPersonEditForm(
+        data={"role": "coach", "team": extra.pk, "position": "", "note": ""},
+        instance=link,
+        photo=photo,
+    )
+
+    assert form.is_valid()
+    form.save()
+    link.refresh_from_db()
+    assert link.team == extra
+    assert link.role == "coach"
+
+
+def test_edit_form_rejects_foreign_team():
+    """Чужая команда в правке отметки — ошибка поля."""
+    photo, _primary, _extra = _multi_team_photo()
+    link = PhotoPersonFactory(photo=photo)
+    foreign = TeamFactory(name="Чужая")
+
+    form = PhotoPersonEditForm(
+        data={"role": "player", "team": foreign.pk, "position": "", "note": ""},
+        instance=link,
+        photo=photo,
+    )
+
+    assert not form.is_valid()
+    assert "team" in form.errors

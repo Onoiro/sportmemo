@@ -436,6 +436,69 @@ class TestPhotoMergeRelations:
         assert links.count() == 1
         assert links.get().note == "канон"
 
+    def test_merge_photo_pins_source_links_to_source_primary(self, baseball):
+        """Отметка без команды источника остаётся в основной источника."""
+        canon_team = TeamFactory(sport=baseball)
+        source_team = TeamFactory(sport=baseball)
+        canon = PhotoFactory(sport=baseball, team=canon_team)
+        source = PhotoFactory(sport=baseball, team=source_team)
+        link = PhotoPersonFactory(photo=source)
+
+        source.merge_into(canon)
+
+        link.refresh_from_db()
+        assert link.photo == canon
+        assert link.team_id == source_team.pk
+        assert source_team.pk in {team.pk for team in canon.teams}
+
+    def test_merge_photo_normalizes_team_became_primary(self, baseball):
+        """Команда отметки, ставшая основной канона, превращается в `NULL`."""
+        team = TeamFactory(sport=baseball)
+        canon = PhotoFactory(sport=baseball)
+        PhotoTeam.objects.create(photo=canon, team=team)
+        source = PhotoFactory(sport=baseball, team=team)
+        link = PhotoPersonFactory(photo=canon, team=team)
+
+        source.merge_into(canon)
+
+        canon.refresh_from_db()
+        link.refresh_from_db()
+        assert canon.team_id == team.pk
+        assert link.team_id is None
+
+    def test_merge_photo_keeps_link_team_on_duplicate(self, baseball):
+        """Команда дубля не теряется, если у отметки канона она пуста."""
+        person = PersonFactory()
+        canon_team = TeamFactory(sport=baseball)
+        source_team = TeamFactory(sport=baseball)
+        canon = PhotoFactory(sport=baseball, team=canon_team)
+        source = PhotoFactory(sport=baseball, team=source_team)
+        PhotoPersonFactory(photo=canon, person=person)
+        PhotoPersonFactory(photo=source, person=person, team=source_team)
+
+        source.merge_into(canon)
+
+        link = PhotoPerson.objects.get(photo=canon, person=person)
+        assert link.team_id == source_team.pk
+        assert source_team.pk in {team.pk for team in canon.teams}
+
+    def test_merge_person_keeps_link_team_from_duplicate(self, baseball):
+        """Слияние людей переносит команду отметки дубля в пустую у канона."""
+        canon_person = PersonFactory()
+        source_person = PersonFactory()
+        primary = TeamFactory(sport=baseball)
+        extra = TeamFactory(sport=baseball)
+        photo = PhotoFactory(sport=baseball, team=primary)
+        PhotoTeam.objects.create(photo=photo, team=extra)
+        canon_link = PhotoPersonFactory(photo=photo, person=canon_person)
+        PhotoPersonFactory(photo=photo, person=source_person, team=extra)
+
+        source_person.merge_into(canon_person)
+
+        canon_link.refresh_from_db()
+        assert canon_link.team_id == extra.pk
+        assert not PhotoPerson.objects.filter(person=source_person).exists()
+
     def test_link_created_from_form_moves_to_canonical(self, baseball):
         """Отметка из формы ведёт себя как любая другая: переносится.
 

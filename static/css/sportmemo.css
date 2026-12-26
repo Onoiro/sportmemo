@@ -990,6 +990,7 @@ body.photo-lightbox-open {
 }
 
 .person-list__role,
+.person-list__team,
 .person-list__position {
     color: var(--bs-secondary-color);
     font-size: 0.875rem;

@@ -20,7 +20,7 @@ from django.utils import timezone
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
-from apps.catalog.models import Person, Role, TeamMembership
+from apps.catalog.models import Person, Role, Team, TeamMembership
 from apps.catalog.person_names import (
     MAX_PERSON_NAMES,
     add_person_names,
@@ -155,6 +155,16 @@ class PersonCreateForm(BootstrapFormMixin, forms.ModelForm):
             # некуда записать, и поля убираются до отрисовки.
             self.fields.pop("role", None)
             self.fields.pop("position", None)
+        elif len(photo.teams) > 1:
+            # На многокомандном снимке человек из другой команды — обычное
+            # дело; на однокомандном выбора нет, и поле было бы лишним.
+            self.fields["team"] = forms.ModelChoiceField(
+                label=_("Команда на фото"),
+                queryset=Team.objects.filter(pk__in=[team.pk for team in photo.teams]),
+                required=False,
+                empty_label=_("Основная команда снимка"),
+                help_text=_("По умолчанию основная команда снимка."),
+            )
         # Будущий год — заведомая опечатка, а верхняя граница зависит
         # от текущего года, поэтому ставится здесь, а не в объявлении поля.
         self.fields["birth_year"].validators.append(
@@ -170,6 +180,16 @@ class PersonCreateForm(BootstrapFormMixin, forms.ModelForm):
             self.fields.pop("name_visibility", None)
             self.instance.name_visibility = self.policy.name_visibility
         self.duplicates = self.find_duplicates()
+
+    def clean_team(self):
+        """Привести команду к хранимому виду: основная всегда `None`."""
+        team = self.cleaned_data.get("team")
+        if self.photo is None:
+            return None
+        try:
+            return people.normalize_person_team(self.photo, team)
+        except ValueError:
+            raise forms.ValidationError(_("Этой команды нет на снимке.")) from None
 
     def _current(self, field_name) -> str:
         """Значение поля до отправки: для поиска похожих при открытии."""

@@ -104,15 +104,20 @@ def filter_by_team(queryset, team_id):
     """Люди, связанные с командой: членство или отметка на фото команды.
 
     Только членства потеряли бы людей, отмеченных на снимках команды без
-    записи в составе. Отбор идёт через `Exists`, а не join: иначе человек
+    записи в составе. Отметка относится к команде снимка по эффективной
+    команде: явная команда отметки, иначе основная команда снимка.
+    Дополнительная команда сама по себе человека не притягивает — он
+    играл не за неё. Отбор идёт через `Exists`, а не join: иначе человек
     с членством и отметкой на фото дал бы две строки.
     """
     from apps.catalog.models import TeamMembership
 
     membership = TeamMembership.objects.filter(person=OuterRef("pk"), team_id=team_id)
-    main_team = _visible_photo_person().filter(photo__team_id=team_id)
-    extra_team = _visible_photo_person().filter(photo__photo_teams__team_id=team_id)
-    return queryset.filter(Exists(membership) | Exists(main_team) | Exists(extra_team))
+    link_team = _visible_photo_person().filter(team_id=team_id)
+    main_team = _visible_photo_person().filter(
+        team__isnull=True, photo__team_id=team_id
+    )
+    return queryset.filter(Exists(membership) | Exists(link_team) | Exists(main_team))
 
 
 def filter_by_event(queryset, event_id):

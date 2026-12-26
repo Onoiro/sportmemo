@@ -82,8 +82,8 @@ def _mirrored(obj) -> bool:
 class PhotoPersonInline(admin.TabularInline):
     model = PhotoPerson
     extra = 0
-    autocomplete_fields = ("person",)
-    fields = ("person", "role", "position", "note")
+    autocomplete_fields = ("person", "team")
+    fields = ("person", "team", "role", "position", "note")
 
 
 class PhotoTeamInline(admin.TabularInline):
@@ -257,6 +257,19 @@ class PhotoAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
             super().merge_candidates(queryset, sources).filter(sport_id__in=sport_ids)
         )
 
+    def merge_hint(self, sources):
+        """Подсказка о судьбе отметок людей при слиянии фото.
+
+        Модератор выбирает канон с другой основной командой и не знает,
+        куда уедут отметки без команды; правило живёт в модели, и
+        повторять его здесь своими словами нельзя.
+        """
+        return _(
+            "Люди переносятся со своей командой отметки; отметки без команды "
+            "относятся к основной команде снимка и при слиянии остаются "
+            "в основной команде канона."
+        )
+
     @admin.display(description=_("Аккаунт автора"))
     def author_account(self, obj):
         """Ссылка на служебную страницу аккаунта загрузившего."""
@@ -398,12 +411,22 @@ class PhotoAdmin(MergeActionsMixin, ModerationActionsMixin, BaseHistoryAdmin):
 
 @admin.register(PhotoPerson)
 class PhotoPersonAdmin(BaseHistoryAdmin):
-    list_display = ("person", "photo", "role", "position", "added_by", "added_at")
+    list_display = (
+        "person",
+        "photo",
+        "team",
+        "role",
+        "position",
+        "added_by",
+        "added_at",
+    )
     list_filter = ("role",)
     search_fields = (
         "person__last_name",
         "person__first_name",
         "photo__title",
         "position",
+        "team__name",
     )
-    autocomplete_fields = ("photo", "person", "added_by")
+    autocomplete_fields = ("photo", "person", "team", "added_by")
+    list_select_related = ("person", "photo", "team", "added_by")

@@ -498,13 +498,22 @@ class Person(TimeStampedModel, SlugModel, StatusModel, SoftDeleteModel, Mergeabl
         target.save(update_fields=["is_claimed", "updated_at"])
 
     def _merge_photo_persons(self, target):
-        """Перенести отметки на фото, снимая повтор у цели."""
-        marked = set(target.photo_persons.values_list("photo_id", flat=True))
+        """Перенести отметки на фото, снимая повтор у цели.
+
+        Если у отметки канона на том же фото команда пуста, а у дубля
+        указана, команда переносится: ручное значение у канона важнее,
+        а терять команду отметки при слиянии людей нельзя.
+        """
+        marked = {link.photo_id: link for link in target.photo_persons.all()}
         for link in self.photo_persons.all():
-            if link.photo_id in marked:
+            existing = marked.get(link.photo_id)
+            if existing is not None:
+                if existing.team_id is None and link.team_id is not None:
+                    existing.team_id = link.team_id
+                    existing.save(update_fields=["team", "updated_at"])
                 link.delete()
                 continue
-            marked.add(link.photo_id)
+            marked[link.photo_id] = link
             link.person = target
             link.save(update_fields=["person", "updated_at"])
 

@@ -25,8 +25,8 @@ from apps.catalog.person_teams import (
     can_remove_membership,
     career_entries,
     membership_role_from_photo_role,
+    person_photo_teams,
     person_positions,
-    photo_team_choices,
     remove_membership,
     update_membership,
 )
@@ -380,13 +380,47 @@ class TestPhotoRole:
         ):
             assert membership_role_from_photo_role(role) is None
 
-    def test_photo_team_choices_start_with_primary(self):
-        primary = TeamFactory(name="Основная")
-        extra = TeamFactory(name="Дополнительная")
+
+class TestPersonPhotoTeams:
+    """Снимок подтверждает эффективную команду отметки, а не все команды."""
+
+    def test_only_effective_team_is_confirmed(self):
+        person = published_person()
+        primary = published_team(name="Основная")
+        extra = published_team(name="Дополнительная")
         photo = PhotoFactory(team=primary)
         photo.extra_teams.add(extra)
+        PhotoPersonFactory(photo=photo, person=person)
 
-        assert photo_team_choices(photo) == (primary, extra)
+        assert list(person_photo_teams(person)) == [primary]
+
+    def test_explicit_team_is_confirmed(self):
+        person = published_person()
+        primary = published_team(name="Основная")
+        extra = published_team(name="Дополнительная")
+        photo = PhotoFactory(team=primary)
+        photo.extra_teams.add(extra)
+        PhotoPersonFactory(photo=photo, person=person, team=extra)
+
+        assert list(person_photo_teams(person)) == [extra]
+
+    def test_non_playing_role_confirms_nothing(self):
+        person = published_person()
+        team = published_team(name="Основная")
+        photo = PhotoFactory(team=team)
+        PhotoPersonFactory(photo=photo, person=person, role="umpire")
+
+        assert not person_photo_teams(person).exists()
+
+    def test_open_photo_uses_link_team(self):
+        person = published_person()
+        primary = published_team(name="Основная")
+        extra = published_team(name="Дополнительная")
+        photo = PhotoFactory(team=primary)
+        photo.extra_teams.add(extra)
+        PhotoPersonFactory(photo=photo, person=person, team=extra)
+
+        assert list(person_photo_teams(person, photo)) == [extra]
 
 
 class TestCanAddMembership:
@@ -401,6 +435,16 @@ class TestCanAddMembership:
         PhotoPersonFactory(photo=photo, person=person)
 
         assert can_add_membership(UserFactory(), person, team)
+
+    def test_stranger_cannot_add_extra_team_of_other_link(self):
+        person = published_person()
+        primary = published_team(name="Основная")
+        extra = published_team(name="Дополнительная")
+        photo = PhotoFactory(team=primary)
+        photo.extra_teams.add(extra)
+        PhotoPersonFactory(photo=photo, person=person)
+
+        assert not can_add_membership(UserFactory(), person, extra)
 
     def test_stranger_cannot_add_other_team(self):
         person = published_person()

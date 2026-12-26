@@ -16,6 +16,9 @@
 <p>
     {% blocktranslate with count=sources|length %}Будет слито объектов: {{ count }}. Связи будут перенесены в целевой объект, а источники помечены как удалённые. Операция обратима через историю изменений.{% endblocktranslate %}
 </p>
+{% if merge_hint %}
+<p class="help">{{ merge_hint }}</p>
+{% endif %}
 
 <h2>{% translate "Объекты к слиянию" %}</h2>
 <ul>

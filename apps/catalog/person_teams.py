@@ -53,40 +53,39 @@ def membership_role_from_photo_role(role):
     return PHOTO_ROLE_TO_MEMBERSHIP_ROLE.get(role)
 
 
-def photo_team_choices(photo) -> tuple:
-    """Команды снимка: основная первой, затем дополнительные по названию."""
-    if photo is None:
-        return ()
-    teams = []
-    if photo.team_id:
-        teams.append(photo.team)
-    extra = photo.photo_teams.select_related("team").order_by("team__name")
-    teams.extend(link.team for link in extra)
-    return tuple(teams)
-
-
 def person_photo_teams(person, photo=None):
     """Команды, которые подтверждают снимки с человеком.
 
     Подсказка формы и право добавления берут один список: если подсказка
     предложит команду, которую правило потом не примет, человек увидит
-    отказ после отправки. Считаются обе связи — основная и дополнительные:
-    снимок подтверждает любую команду, что на нём есть.
+    отказ после отправки. Снимок подтверждает только эффективную команду
+    отметки (`PhotoPerson.effective_team`), а не все команды снимка:
+    человек из дополнительной команды не подтверждает основную и наоборот.
 
-    `photo` добавляет команды снимка, открытого прямо сейчас. Черновой
-    и чужой снимок не участвует: он не виден постороннему, и подтверждать
-    им нечего.
+    Роль важна: судья, зритель и фотограф команду не подтверждают — они
+    не играли за неё. В список попадают только игрок и тренер.
+
+    `photo` добавляет эффективную команду отметки на снимке, открытом
+    прямо сейчас. Черновой и чужой снимок не участвует: он не виден
+    постороннему, и подтверждать им нечего.
     """
-    photos = visible_photos().filter(photo_persons__person=person)
-    ids = set(photos.exclude(team__isnull=True).values_list("team_id", flat=True))
+    links = PhotoPerson.objects.filter(
+        person=person,
+        role__in=PHOTO_ROLE_TO_MEMBERSHIP_ROLE,
+        photo__in=visible_photos(),
+    )
+    ids = set(links.exclude(team__isnull=True).values_list("team_id", flat=True))
     ids |= set(
-        photos.exclude(extra_teams__isnull=True).values_list(
-            "extra_teams__pk", flat=True
-        )
+        links.filter(team__isnull=True)
+        .exclude(photo__team__isnull=True)
+        .values_list("photo__team_id", flat=True)
     )
     if photo is not None and photo.is_public:
-        if photo.photo_persons.filter(person=person).exists():
-            ids |= {team.pk for team in photo_team_choices(photo)}
+        link = photo.photo_persons.filter(
+            person=person, role__in=PHOTO_ROLE_TO_MEMBERSHIP_ROLE
+        ).first()
+        if link is not None and link.effective_team_id:
+            ids.add(link.effective_team_id)
     return Team.objects.filter(pk__in=ids, deleted_at__isnull=True).order_by("name")
 
 
@@ -270,34 +269,42 @@ class CareerEntry:
 
 
 def _photo_team_data(person):
-    """Команды, годы и роли со всех опубликованных снимков человека."""
+    """Команды, годы и роли со всех опубликованных снимков человека.
+
+    Каждая отметка даёт одну запись по эффективной команде: пустая команда
+    отметки значит основную команду снимка, явная — выбранную. Снимок
+    с двумя командами больше не раздаёт обе каждому отмеченному.
+
+    Роль вне `PHOTO_ROLE_TO_MEMBERSHIP_ROLE` пропускается: судья и зритель
+    команду в «Карьеру» не дают.
+    """
     photos = (
         visible_photos()
         .filter(photo_persons__person=person)
         .select_related("team")
         .prefetch_related(
-            "extra_teams",
             Prefetch(
                 "photo_persons",
-                queryset=PhotoPerson.objects.filter(person=person),
+                queryset=PhotoPerson.objects.filter(person=person).select_related(
+                    "team"
+                ),
             ),
         )
     )
     collected = {}
     for photo in photos:
-        teams = {}
-        if photo.team_id:
-            teams[photo.team_id] = photo.team
-        for team in photo.extra_teams.all():
-            teams[team.pk] = team
-        roles = {link.role for link in photo.photo_persons.all()}
-        for team in teams.values():
+        for link in photo.photo_persons.all():
+            if link.role not in PHOTO_ROLE_TO_MEMBERSHIP_ROLE:
+                continue
+            team = link.effective_team
+            if team is None:
+                continue
             entry = collected.setdefault(
                 team.pk, {"team": team, "years": set(), "roles": set()}
             )
             if photo.year:
                 entry["years"].add(photo.year)
-            entry["roles"].update(roles)
+            entry["roles"].add(link.role)
     return collected
 
 

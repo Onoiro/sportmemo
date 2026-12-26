@@ -17,7 +17,7 @@ from django.db.models import Q
 
 from apps.catalog.models import Team
 from apps.core.models import Status
-from apps.photos.models import PhotoTeam
+from apps.photos.models import PhotoPerson, PhotoTeam
 from apps.photos.services import resolve_by_name
 
 # Одна основная команда и до трёх дополнительных. Игровые виды спорта
@@ -113,10 +113,17 @@ def remove_team(photo, link) -> bool:
     Основную не снимают, а меняют: без команды фото потеряло бы привязку
     к альбому. Связь ищется вместе с фото у вызывающего, здесь только
     защита от чужой связи.
+
+    Отметки, закреплённые за снятой командой, переходят на основную
+    (`team = NULL`), иначе эффективная команда осталась бы вне команд
+    снимка. Сброс идёт `update()`, без записи в `simple_history`:
+    это служебная нормализация, а не действие человека.
     """
     if link.photo_id != photo.pk or link.team_id == photo.team_id:
         return False
-    link.delete()
+    with transaction.atomic():
+        PhotoPerson.objects.filter(photo=photo, team_id=link.team_id).update(team=None)
+        link.delete()
     return True
 
 
@@ -129,6 +136,11 @@ def set_primary_team(photo, team, user) -> bool:
 
     `False` — команда уже основная или её нет среди дополнительных:
     «сделать основной» применяется к строке списка, а не к новой команде.
+
+    Отметки нормализуются в два шага: сначала `NULL`-отметки закрепляются
+    за прежней основной (она станет дополнительной), потом отметки новой
+    основной становятся `NULL`. Обратный порядок отправил бы новые `NULL`
+    в старую основную.
     """
     if team is None or team.pk == photo.team_id:
         return False
@@ -143,6 +155,11 @@ def set_primary_team(photo, team, user) -> bool:
         photo.save(update_fields=["team", "updated_at"])
         if old_team is not None:
             add_team(photo, old_team, user)
+        if old_team is not None and old_team.pk in {t.pk for t in photo.teams}:
+            PhotoPerson.objects.filter(photo=photo, team__isnull=True).update(
+                team=old_team
+            )
+        PhotoPerson.objects.filter(photo=photo, team=team).update(team=None)
     return True
 
 
@@ -157,6 +174,10 @@ def replace_primary(photo, old_team, new_team, user) -> None:
     Очистка основной при непустых дополнительных — `ValueError`:
     дополнительные без основной запрещены, и форма проверяет то же
     заранее. Исключение страхует прямой вызов, как у `reject_object`.
+
+    Отметки нормализуются тем же порядком, что в `set_primary_team()`:
+    `NULL`-отметки закрепляются за прежней основной, отметки новой
+    основной становятся `NULL`.
     """
     if new_team is None:
         if photo.photo_teams.exists():
@@ -165,9 +186,15 @@ def replace_primary(photo, old_team, new_team, user) -> None:
     if old_team is not None and old_team.pk == new_team.pk:
         return
 
-    photo.photo_teams.filter(team=new_team).delete()
-    if old_team is not None:
-        add_team(photo, old_team, user)
+    with transaction.atomic():
+        photo.photo_teams.filter(team=new_team).delete()
+        if old_team is not None:
+            add_team(photo, old_team, user)
+        if old_team is not None and old_team.pk in {t.pk for t in photo.teams}:
+            PhotoPerson.objects.filter(photo=photo, team__isnull=True).update(
+                team=old_team
+            )
+        PhotoPerson.objects.filter(photo=photo, team=new_team).update(team=None)
 
 
 def merge_photo_teams(source, target) -> None:
@@ -212,6 +239,10 @@ def merge_team_links(source_team, target_team) -> None:
     стала основной, не должно держать её же в дополнительных. Порядок
     важен — если чистить до переноса, связь вернётся из `source`.
     Операция идемпотентна: повторный вызов не создаёт дублей.
+
+    Отметки людей переводятся `source → target`; там, где `target` стала
+    основной командой фото, отметка нормализуется в `NULL` — эффективная
+    команда остаётся среди команд снимка.
     """
     for link in PhotoTeam.objects.filter(team=source_team):
         exists = PhotoTeam.objects.filter(
@@ -224,3 +255,8 @@ def merge_team_links(source_team, target_team) -> None:
             link.save(update_fields=["team", "updated_at"])
 
     PhotoTeam.objects.filter(team=target_team, photo__team=target_team).delete()
+
+    PhotoPerson.objects.filter(team=source_team).update(team=target_team)
+    PhotoPerson.objects.filter(team=target_team, photo__team=target_team).update(
+        team=None
+    )

@@ -92,6 +92,43 @@ class TestPhotoAdminSourceFields:
         assert "source_origin" in model_admin.list_filter
 
 
+class TestPhotoPersonTeamAdmin:
+    """Команда отметки видна модератору в админке и на странице слияния."""
+
+    def test_inline_has_team_field(self):
+        from apps.photos.admin import PhotoPersonInline
+
+        assert "team" in PhotoPersonInline.fields
+        assert "team" in PhotoPersonInline.autocomplete_fields
+
+    def test_photo_person_admin_shows_team(self):
+        from apps.photos.models import PhotoPerson
+
+        model_admin = admin.site._registry[PhotoPerson]
+        assert "team" in model_admin.list_display
+        assert "team" in model_admin.autocomplete_fields
+
+    def test_photo_merge_page_shows_link_team_hint(self, admin_client_logged_in, photo):
+        url = reverse("admin:photos_photo_merge")
+
+        response = admin_client_logged_in.get(url, {"ids": str(photo.pk)})
+
+        assert response.status_code == 200
+        assert "Люди переносятся со своей командой отметки" in (
+            response.content.decode()
+        )
+
+    def test_team_merge_page_has_no_photo_hint(self, admin_client_logged_in, team):
+        url = reverse("admin:catalog_team_merge")
+
+        response = admin_client_logged_in.get(url, {"ids": str(team.pk)})
+
+        assert response.status_code == 200
+        assert "Люди переносятся со своей командой отметки" not in (
+            response.content.decode()
+        )
+
+
 class TestModerationActions:
     def test_publish_action_sets_status_and_logs(
         self, admin_client_logged_in, team, admin_user

@@ -229,6 +229,14 @@
                                         <span class="person-list__name">{{ link.person.public_name }}</span>
                                     {% endif %}
                                     <span class="person-list__role">{{ link.get_role_display }}</span>
+                                    {% if show_person_teams and link.effective_team %}
+                                        {% comment %}
+                                        На многокомандном снимке видно, из
+                                        какой команды человек: без этого
+                                        отметка относила его ко всем командам.
+                                        {% endcomment %}
+                                        <span class="person-list__team">{{ link.effective_team.name }}</span>
+                                    {% endif %}
                                     {% if link.position %}
                                         <span class="person-list__position">{{ link.position }}</span>
                                     {% endif %}

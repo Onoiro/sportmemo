@@ -1384,6 +1384,23 @@ chosen automatically. The DNS zone and its gotchas are in the README section
 - **A photo tag is not a content entity.** `PhotoPerson` is removed physically: it has no
   `deleted_at`, and soft delete in this project covers objects with `deleted_at`
   (invariant 9). "Who removed it and when" stays in `HistoricalRecords`.
+- **A photo tag has a team — `PhotoPerson.team`.** Empty means the main team of the photo
+  (`Photo.team`), an explicit value means a team chosen from the photo teams. The main
+  team is always stored as `NULL`: the read rule is `effective_team` / `effective_team_id`,
+  and writing normalizes through `normalize_person_team()` (`apps/photos/people.py`),
+  where a foreign team raises `ValueError`; `PhotoPerson.clean()` repeats the check for
+  the admin. The invariant "the effective team of a tag is always among the photo teams"
+  is held by `remove_team()` (tags of the removed team become `NULL`),
+  `set_primary_team()` / `replace_primary()` (old `NULL` tags are pinned to the previous
+  main team, tags of the new main team become `NULL`), photo merges and
+  `merge_team_links()`. The reset uses `update()` without a history record: it is service
+  normalization. A person merge moves the duplicate's team when the target tag has none.
+- **A photo confirms a team only by the effective team of the tag.** `person_photo_teams()`,
+  `_photo_team_data()` and the `filter_by_team()` filter use `effective_team`, not every
+  team on the photo; a role outside `PHOTO_ROLE_TO_MEMBERSHIP_ROLE` (not `player`/`coach`)
+  gives no team to the career or to confirmation. The filter directory
+  `person_team_choices()` does not walk `PhotoTeam`: an extra team that nobody selected
+  is not in it.
 - **Person card rights live in `apps/catalog/person_rules.py`.** `can_edit_person()`
   covers the author, a moderator, the owner (`is_person_owner`, `user.person_id ==
   person.pk`) and a trusted user on a published person; `can_contribute_person()` opens

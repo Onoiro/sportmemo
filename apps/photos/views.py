@@ -205,9 +205,13 @@ def _get_contributable_photo_or_404(request, pk):
     черновик отдаёт 404, а не 403, — то же правило, что у правки.
     """
     try:
-        photo = Photo.public.select_related(
-            "team", "event", "sport", "uploaded_by"
-        ).get(pk=pk)
+        photo = (
+            Photo.public.select_related("team", "event", "sport", "uploaded_by")
+            # Формы людей и команд спрашивают список команд снимка: без
+            # предвыборки он перезапрашивался бы на каждую проверку.
+            .prefetch_related("photo_teams__team")
+            .get(pk=pk)
+        )
     except Photo.DoesNotExist as exc:
         raise Http404("Фотография не найдена") from exc
 
@@ -262,13 +266,19 @@ def _get_link_editable_photo_or_404(request, pk, link_pk):
     только на опубликованном. Посторонним — 404, а не 403.
     """
     try:
-        photo = Photo.public.select_related("team", "event", "sport").get(pk=pk)
+        photo = (
+            Photo.public.select_related("team", "event", "sport")
+            # Форма правки спрашивает список команд снимка: без предвыборки
+            # каждая отметка дала бы запрос на дополнительные команды.
+            .prefetch_related("photo_teams__team")
+            .get(pk=pk)
+        )
     except Photo.DoesNotExist as exc:
         raise Http404("Фотография не найдена") from exc
 
     link = (
         PhotoPerson.objects.filter(pk=link_pk, photo=photo)
-        .select_related("person")
+        .select_related("person", "team")
         .first()
     )
     if link is None or not services.can_edit_photo_person(request.user, link):
@@ -284,6 +294,7 @@ def _people_rights_context(request, photo):
     Шаблон печатает готовое и не спрашивает сервис.
     """
     links = list(photo.photo_persons.all())
+    photo_teams = photo.teams
     return {
         "editable_link_ids": {
             link.pk
@@ -306,6 +317,16 @@ def _people_rights_context(request, photo):
             if can_view_person(request.user, link.person)
         },
         "role_choices": PhotoPersonRole.choices,
+        # Команда отметки нужна только на многокомандном снимке: на одном
+        # команде выбирать не из чего. Варианты готовит представление,
+        # шаблон ничего не сравнивает; пустое значение — основная команда.
+        "show_person_teams": len(photo_teams) > 1,
+        "team_choices": (
+            [("", _("Основная команда снимка"))]
+            + [(team.pk, team.name) for team in photo_teams[1:]]
+            if len(photo_teams) > 1
+            else []
+        ),
     }
 
 
@@ -521,9 +542,13 @@ def _photo_edit_context(request, photo, form, people_form=None, teams_form=None)
     в `_get_editable_photo_or_404`: её зовут и POST-действия, которым
     список не нужен.
     """
-    photo = Photo.public.prefetch_related(
-        "photo_persons__person", "photo_teams__team"
-    ).get(pk=photo.pk)
+    photo = (
+        Photo.public.select_related("team")
+        .prefetch_related(
+            "photo_persons__person", "photo_persons__team", "photo_teams__team"
+        )
+        .get(pk=photo.pk)
+    )
     edit_url = reverse("photos:photo_edit", args=[photo.pk])
     return {
         "photo": photo,
@@ -577,9 +602,13 @@ def _contribute_context(request, photo, form, people_form=None, teams_form=None)
     Блоки людей и команд показываются и у полного фото: «никто не отмечен»
     — тоже неполнота, а вторую команду на снимке знает не только автор.
     """
-    photo = Photo.public.prefetch_related(
-        "photo_persons__person", "photo_teams__team"
-    ).get(pk=photo.pk)
+    photo = (
+        Photo.public.select_related("team")
+        .prefetch_related(
+            "photo_persons__person", "photo_persons__team", "photo_teams__team"
+        )
+        .get(pk=photo.pk)
+    )
     people_form = people_form or PhotoPersonForm(photo=photo, user=request.user)
     contribute_url = reverse("photos:photo_contribute", args=[photo.pk])
     return {
@@ -712,6 +741,7 @@ def photo_person_add(request, pk):
             user=request.user,
             role=data["role"],
             position=data["position"],
+            team=data.get("team"),
         )
     if link is not None:
         messages.success(request, _("Человек отмечен на фото."))
@@ -758,12 +788,12 @@ def photo_person_edit(request, pk, link_pk):
     на двух страницах, и своя разметка ошибок дублировала бы обе.
     """
     photo, link = _get_link_editable_photo_or_404(request, pk, link_pk)
-    form = PhotoPersonEditForm(request.POST, instance=link)
+    form = PhotoPersonEditForm(request.POST, instance=link, photo=photo)
     if form.is_valid():
         form.save()
         messages.success(request, _("Отметка обновлена."))
     else:
-        messages.error(request, _("Проверьте роль и позицию в кадре."))
+        messages.error(request, _("Проверьте роль, команду и позицию в кадре."))
     return redirect(safe_next(request, reverse("photos:photo_detail", args=[photo.pk])))
 
 
@@ -924,6 +954,7 @@ def photo_person_create(request, pk):
                 role=data["role"],
                 position=data["position"],
                 alias=data["alias"],
+                team=data.get("team"),
             )
             messages.success(
                 request,
@@ -1109,6 +1140,7 @@ def photo_detail(request, pk):
         # собирается из отметок, и без предвыборки каждая дала бы запрос.
         .prefetch_related(
             "photo_persons__person",
+            "photo_persons__team",
             "photo_persons__added_by",
             # Команды на странице печатаются списком, а их вкладчики идут
             # в блок подписи: без предвыборки каждая связь дала бы запрос.
@@ -1165,6 +1197,9 @@ def photo_detail(request, pk):
         "photo": photo,
         "photo_persons": photo_persons,
         "linked_person_ids": linked_person_ids,
+        # Команда отметки видна только на многокомандном снимке: на одном
+        # она совпадает с командой фото и ничего не добавляет.
+        "show_person_teams": len(photo.teams) > 1,
         "can_edit": can_edit,
         "can_resubmit": (
             can_edit

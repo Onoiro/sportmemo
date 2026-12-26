@@ -576,7 +576,7 @@ class TestPersonCareer:
         assert "2009 — 2015" not in html
 
     def test_extra_team_from_photo_is_shown(self, client, person, baseball, user):
-        """Дополнительная команда на снимке тоже попадает в «Карьеру»."""
+        """Без команды отметки в «Карьеру» идёт только основная команда."""
         primary = make_team(baseball, user, "СКВ")
         extra = make_team(baseball, user, "Грин Сокс")
         photo = PhotoFactory(team=primary, year=2010)
@@ -588,8 +588,35 @@ class TestPersonCareer:
 
         assert response.status_code == 200
         teams = {entry.team for entry in response.context["career_entries"]}
-        assert teams == {primary, extra}
+        assert teams == {primary}
+        assert "Грин Сокс" not in html
+
+    def test_extra_team_of_link_is_shown(self, client, person, baseball, user):
+        """Явная команда отметки даёт в «Карьеру» только её."""
+        primary = make_team(baseball, user, "СКВ")
+        extra = make_team(baseball, user, "Грин Сокс")
+        photo = PhotoFactory(team=primary, year=2010)
+        photo.extra_teams.add(extra)
+        PhotoPersonFactory(photo=photo, person=person, team=extra)
+
+        response = client.get(person.get_absolute_url())
+        html = response.content.decode()
+
+        teams = {entry.team for entry in response.context["career_entries"]}
+        assert teams == {extra}
         assert "Грин Сокс" in html
+
+    @pytest.mark.parametrize("role", ["spectator", "umpire", "photographer"])
+    def test_non_playing_role_gives_no_team(self, client, person, baseball, user, role):
+        """Зритель, судья и фотограф команду в «Карьеру» не дают."""
+        team = make_team(baseball, user, "СКВ")
+        photo = PhotoFactory(team=team, year=2010)
+        PhotoPersonFactory(photo=photo, person=person, role=role)
+
+        response = client.get(person.get_absolute_url())
+
+        assert response.context["career_entries"] == []
+        assert "Карьера" not in response.content.decode()
 
     def test_confirmed_team_keeps_photo_roles(self, client, person, baseball, user):
         """Роль со снимка не теряется, если команда уже в членстве."""

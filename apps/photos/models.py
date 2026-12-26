@@ -6,6 +6,7 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVectorField
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -551,13 +552,26 @@ class Photo(TimeStampedModel, StatusModel, SoftDeleteModel, MergeableModel):
         from apps.moderation.models import Report
         from apps.photos.teams import merge_photo_teams
 
+        # `NULL`-отметки источника значат его основную команду. Если у канона
+        # основная другая, отметки закрепляются за основной источника, иначе
+        # после переноса они стали бы основной канона.
+        if self.team_id and target.team_id and self.team_id != target.team_id:
+            PhotoPerson.objects.filter(photo=self, team__isnull=True).update(
+                team_id=self.team_id
+            )
+
         for link in self.photo_persons.select_related("person"):
             # `UniqueConstraint(photo, person)`: массовый `update()` упал бы
             # на одном дубле человека и потерял бы остальные связи.
-            exists = PhotoPerson.objects.filter(
+            existing = PhotoPerson.objects.filter(
                 photo=target, person_id=link.person_id
-            ).exists()
-            if exists:
+            ).first()
+            if existing is not None:
+                # Команда дубля не теряется, если у отметки канона она пуста:
+                # ручное значение у канона важнее.
+                if existing.team_id is None and link.team_id is not None:
+                    existing.team_id = link.team_id
+                    existing.save(update_fields=["team", "updated_at"])
                 link.delete()
             else:
                 link.photo = target
@@ -602,6 +616,15 @@ class Photo(TimeStampedModel, StatusModel, SoftDeleteModel, MergeableModel):
         # основную канона, иначе связь с только что заполненной командой
         # осталась бы дублем.
         merge_photo_teams(self, target)
+
+        # После переноса команд нормализуем отметки канона: явная команда,
+        # которой у канона нет или которая стала основной, превращается
+        # в `NULL`. Инвариант — эффективная команда всегда среди команд фото.
+        allowed = {team.pk for team in target.teams} - {target.team_id}
+        stale = PhotoPerson.objects.filter(photo=target, team__isnull=False)
+        if allowed:
+            stale = stale.exclude(team_id__in=allowed)
+        stale.update(team_id=None)
 
 
 class PhotoTeam(TimeStampedModel):
@@ -674,6 +697,12 @@ class PhotoPerson(TimeStampedModel):
 
     Роль важна: на фото есть не только игроки, но и тренеры, судьи, зрители,
     сам фотограф.
+
+    Команда отметки (`team`) необязательна: пустое значение значит основную
+    команду снимка (`Photo.team`). Явное значение нужно, когда на снимке
+    несколько команд и человек из другой. Основная команда всегда хранится
+    как `NULL`, поэтому двух способов записать одно и то же нет.
+    Снятие отметки физическое, как и раньше: `deleted_at` у неё нет.
     """
 
     photo = models.ForeignKey(
@@ -701,6 +730,18 @@ class PhotoPerson(TimeStampedModel):
         help_text=_("Например: «слева второй»"),
     )
     note = models.TextField(_("примечание"), blank=True)
+    team = models.ForeignKey(
+        "catalog.Team",
+        verbose_name=_("команда на фото"),
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        help_text=_(
+            "Оставьте пустым для основной команды снимка. "
+            "Указывайте, если человек на фото из другой команды."
+        ),
+    )
     added_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         verbose_name=_("добавил"),
@@ -723,6 +764,30 @@ class PhotoPerson(TimeStampedModel):
             ),
         ]
         indexes = [models.Index(fields=["person"])]
+
+    def clean(self):
+        """Явная команда отметки обязана входить в команды снимка.
+
+        Правило живёт в модели, а не только в сервисах: админка и формы
+        должны отвечать одинаково. Модель не импортирует `teams.py`,
+        чтобы не получить цикл приложений.
+        """
+        super().clean()
+        if self.team_id is None or self.photo_id is None:
+            return
+        team_ids = {self.photo.team_id, *(t.pk for t in self.photo.teams)}
+        if self.team_id not in team_ids:
+            raise ValidationError({"team": _("Эта команда не указана на снимке.")})
+
+    @property
+    def effective_team_id(self):
+        """Команда отметки, иначе основная команда снимка."""
+        return self.team_id or self.photo.team_id
+
+    @property
+    def effective_team(self):
+        """Объект эффективной команды: явная или основная снимка."""
+        return self.team or self.photo.team
 
     def __str__(self):
         return f"{self.person} — {self.photo}"
