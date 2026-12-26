@@ -151,6 +151,12 @@ class TestCanRemoveName:
         assert not can_remove_name(trusted, PersonFactory(status=Status.DRAFT))
         assert can_remove_name(trusted, PersonFactory(status=Status.PUBLISHED))
 
+    def test_trusted_cannot_remove_on_published_with_live_owner(self):
+        trusted = UserFactory(is_trusted=True)
+        person = PersonFactory(status=Status.PUBLISHED)
+        make_owner(person)
+        assert not can_remove_name(trusted, person)
+
 
 class TestPersonNamesForm:
     def test_empty_field_adds_nothing(self):

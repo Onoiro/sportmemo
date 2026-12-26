@@ -31,6 +31,13 @@ urlpatterns = [
     path("people/", views.person_list, name="person_list"),
     path("people/new/", views.person_create, name="person_create"),
     path("people/<uslug:slug>/", views.person_detail, name="person_detail"),
+    # Рамка портрета: квадрат из главного фото для витрины карточки.
+    # Стоит после страницы человека и не пересекается с `claim/` и `edit/`.
+    path(
+        "people/<uslug:slug>/avatar/",
+        views.person_avatar_crop,
+        name="person_avatar_crop",
+    ),
     path("people/<uslug:slug>/edit/", views.person_update, name="person_update"),
     # Заявка «Это я»: GET — страница подтверждения с объяснением и формой,
     # POST — отправка. Аноним уходит на вход с возвратом на эту страницу,

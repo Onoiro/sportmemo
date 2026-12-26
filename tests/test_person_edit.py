@@ -15,6 +15,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.accounts.services import anonymize_user
 from apps.catalog.models import NameVisibility, Role
 from apps.catalog.person_rules import (
     MISSING_KEYS,
@@ -127,6 +128,30 @@ class TestCanEditPerson:
         assert not can_edit_person(trusted, full_person())
         assert can_edit_person(trusted, full_person(status=Status.PUBLISHED))
 
+    def test_trusted_cannot_edit_published_with_live_owner(self):
+        trusted = UserFactory(is_trusted=True)
+        person = full_person(status=Status.PUBLISHED)
+        make_owner(person)
+
+        assert not can_edit_person(trusted, person)
+
+    def test_trusted_edits_published_with_inactive_owner(self):
+        trusted = UserFactory(is_trusted=True)
+        person = full_person(status=Status.PUBLISHED)
+        owner = make_owner(person)
+        owner.is_active = False
+        owner.save(update_fields=["is_active"])
+
+        assert can_edit_person(trusted, person)
+
+    def test_trusted_edits_published_with_anonymized_owner(self):
+        trusted = UserFactory(is_trusted=True)
+        person = full_person(status=Status.PUBLISHED)
+        owner = make_owner(person)
+        anonymize_user(owner)
+
+        assert can_edit_person(trusted, person)
+
     def test_owner_is_not_moderator(self):
         person = full_person()
         owner = make_owner(person)
@@ -157,6 +182,11 @@ class TestCanContributePerson:
         person = full_person()
         assert can_contribute_person(make_owner(person), person)
 
+    def test_trusted_contributes_published_with_live_owner(self):
+        person = full_person(status=Status.PUBLISHED)
+        make_owner(person)
+        assert can_contribute_person(UserFactory(is_trusted=True), person)
+
 
 class TestCanChangeVisibility:
     def test_only_moderator_changes_visibility(self):
@@ -181,6 +211,20 @@ class TestCanSetAvatar:
         published = full_person(status=Status.PUBLISHED)
         assert not can_set_avatar(trusted, draft)
         assert can_set_avatar(trusted, published)
+
+    def test_trusted_cannot_set_avatar_with_live_owner(self):
+        trusted = UserFactory(is_trusted=True)
+        person = full_person(status=Status.PUBLISHED)
+        make_owner(person)
+        assert not can_set_avatar(trusted, person)
+
+    def test_trusted_sets_avatar_with_inactive_owner(self):
+        trusted = UserFactory(is_trusted=True)
+        person = full_person(status=Status.PUBLISHED)
+        owner = make_owner(person)
+        owner.is_active = False
+        owner.save(update_fields=["is_active"])
+        assert can_set_avatar(trusted, person)
 
     def test_owner_can_set_avatar(self):
         person = full_person()

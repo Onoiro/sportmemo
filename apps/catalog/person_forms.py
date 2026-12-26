@@ -9,6 +9,7 @@
 не трогает.
 """
 
+import json
 from collections import Counter
 
 from django import forms
@@ -428,6 +429,40 @@ class PersonContributeForm(BootstrapFormMixin, forms.ModelForm):
             person.save(update_fields=[*fields, "updated_at"])
         self.has_changes = bool(fields)
         return person
+
+
+class AvatarCropForm(forms.Form):
+    """Рамка портрета: скрытый JSON и действие «сохранить» или «сбросить».
+
+    Поля не проходят модель: рамка — это `crop_data` из браузера, а его
+    проверяет `normalize_avatar_crop()`. Мусор в JSON здесь не ошибка
+    формы: кропер шлёт координаты, и подделанный ввод должен тихо стать
+    «без рамки» (центр), а не 400 на пустом месте.
+    """
+
+    ACTION_SAVE = "save"
+    ACTION_RESET = "reset"
+
+    crop_data = forms.CharField(required=False, widget=forms.HiddenInput)
+    action = forms.CharField(
+        required=False, initial=ACTION_SAVE, widget=forms.HiddenInput
+    )
+
+    def clean_crop_data(self) -> dict:
+        raw = (self.cleaned_data.get("crop_data") or "").strip()
+        if not raw:
+            return {}
+        try:
+            data = json.loads(raw)
+        except (TypeError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def clean_action(self) -> str:
+        value = (self.cleaned_data.get("action") or "").strip()
+        if value == self.ACTION_RESET:
+            return self.ACTION_RESET
+        return self.ACTION_SAVE
 
 
 class PersonNamesForm(BootstrapFormMixin, forms.Form):

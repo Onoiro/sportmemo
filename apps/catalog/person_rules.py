@@ -78,8 +78,11 @@ def can_edit_person(user, person) -> bool:
     """Может ли пользователь править сведения о человеке.
 
     Правит автор (`created_by`), модератор и владелец карточки. Доверенный
-    правит только опубликованного человека: на чужом черновике его нет
-    в публичной выдаче, и представление отдаёт 404, а не 403.
+    правит только опубликованную карточку без живого владельца: если
+    человек подтвердил «это я», витрину и сведения его карточки посторонний
+    не меняет. Анонимизированный и неактивный аккаунт владельцем не
+    считается (`Person.owner_user` возвращает `None`). Дополнение пустых
+    полей остаётся в `can_contribute_person()`.
     `Person` не привязан к виду спорта, поэтому `can_moderate()` отвечает
     «можно» любому модератору — инвариант № 1. Правило одно с правкой
     команды и события: своя копия здесь разошлась бы с `can_edit`.
@@ -94,7 +97,7 @@ def can_edit_person(user, person) -> bool:
 
     if can_edit(user, person):
         return True
-    return bool(user.is_trusted) and person.is_published
+    return bool(user.is_trusted) and person.is_published and person.owner_user is None
 
 
 def can_view_person(user, person) -> bool:
@@ -151,8 +154,8 @@ def can_set_avatar(user, person) -> bool:
     """Может ли пользователь поставить главное фото человеку.
 
     Автор, модератор и владелец — как при правке. Доверенный — только на
-    опубликованном человеке: это правило уже в `can_edit_person`, и своя
-    копия здесь разошлась бы с ним при изменении.
+    опубликованном человеке без живого владельца: это правило уже в
+    `can_edit_person`, и своя копия здесь разошлась бы с ним при изменении.
     """
     return can_edit_person(user, person)
 
@@ -235,7 +238,7 @@ def get_editable_person_or_404(request, slug) -> Person:
     `select_related("sport")`, а у `Person` нет вида спорта.
     """
     try:
-        person = Person.public.get(slug=slug)
+        person = Person.public.select_related("user").get(slug=slug)
     except Person.DoesNotExist as exc:
         raise Http404("Человек не найден") from exc
 
@@ -270,7 +273,7 @@ def get_avatar_person_or_404(request, slug) -> Person:
     никто. Посторонним — 404, а не 403.
     """
     try:
-        person = Person.public.get(slug=slug)
+        person = Person.public.select_related("user").get(slug=slug)
     except Person.DoesNotExist as exc:
         raise Http404("Человек не найден") from exc
 

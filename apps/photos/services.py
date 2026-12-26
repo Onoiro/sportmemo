@@ -420,5 +420,25 @@ def process_photo(photo: Photo) -> Photo:
     photo.processing_status = ProcessingStatus.PROCESSED
     photo.processing_error = ""
     photo.save(update_fields=list(PROCESSED_FIELDS))
+    _refresh_avatar_previews(photo)
     logger.info("Фото #%s обработано: %s×%s", photo.pk, photo.width, photo.height)
     return photo
+
+
+def _refresh_avatar_previews(photo):
+    """Пересчитать превью людей, у кого это главное фото.
+
+    Превью строится по `display`, а переобработка кадра меняет и картинку,
+    и её размеры. Ошибка пересчёта не должна ломать обработку фото: превью
+    — производная, её восстановит команда `people_avatars`.
+    """
+    try:
+        from apps.catalog.avatars import refresh_avatars_for_photo
+        from apps.catalog.models import Person
+
+        if Person.objects.filter(avatar=photo).exists():
+            refresh_avatars_for_photo(photo)
+    except Exception as exc:  # превью не важнее самого фото
+        logger.warning(
+            "Не удалось обновить превью аватаров фото #%s: %s", photo.pk, exc
+        )

@@ -15,6 +15,7 @@ from django.db.models import (
     IntegerField,
     OuterRef,
     Q,
+    Subquery,
     Value,
     When,
 )
@@ -24,7 +25,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.catalog.models import NameVisibility
 from apps.catalog.roster import membership_years, team_fallback_years
 from apps.core.models import Status
-from apps.core.shortcuts import visible_people
+from apps.core.shortcuts import PHOTO_ORDERING, visible_people
 
 PERSON_PAGE_SIZE = 24
 
@@ -188,3 +189,69 @@ def filter_by_year(queryset, year):
         person_id for person_id, years in person_years_map().items() if year in years
     ]
     return queryset.filter(pk__in=ids)
+
+
+def card_images(people):
+    """URL картинки карточки: превью аватара или первое видимое фото.
+
+    Собирается пачкой, чтобы число запросов не росло с порцией списка:
+    `people` должны прийти с предвыбранным `avatar`. Правило картинки
+    повторяет страницу человека — превью при видимом аватаре, иначе
+    одиночный снимок, иначе первое видимое фото.
+    """
+    from apps.photos.models import Photo, PhotoPerson
+
+    people = list(people)
+    images = {}
+    for person in people:
+        if person.avatar_id and person.avatar.is_public and person.avatar_preview:
+            images[person.pk] = person.avatar_preview.url
+    pending = [person.pk for person in people if person.pk not in images]
+    if not pending:
+        return images
+
+    order = tuple(
+        f"-photo__{field[1:]}" if field.startswith("-") else f"photo__{field}"
+        for field in PHOTO_ORDERING
+    )
+    # Число отметок считаем подзапросом: join по `photo` сузил бы выборку
+    # до одного человека, и любое фото выглядело бы одиночным.
+    people_count = (
+        PhotoPerson.objects.filter(photo=OuterRef("photo_id"))
+        .values("photo_id")
+        .annotate(n=Count("pk"))
+        .values("n")
+    )
+    chosen = {}
+    single_rows = (
+        PhotoPerson.objects.filter(
+            person_id__in=pending,
+            photo__status=Status.PUBLISHED,
+            photo__deleted_at__isnull=True,
+        )
+        .annotate(people_count=Subquery(people_count))
+        .filter(people_count=1)
+        .order_by(*order)
+        .values_list("person_id", "photo_id")
+    )
+    for person_id, photo_id in single_rows:
+        chosen.setdefault(person_id, photo_id)
+    remaining = [person_id for person_id in pending if person_id not in chosen]
+    if remaining:
+        rows = (
+            PhotoPerson.objects.filter(
+                person_id__in=remaining,
+                photo__status=Status.PUBLISHED,
+                photo__deleted_at__isnull=True,
+            )
+            .order_by(*order)
+            .values_list("person_id", "photo_id")
+        )
+        for person_id, photo_id in rows:
+            chosen.setdefault(person_id, photo_id)
+    photos = Photo.objects.in_bulk(set(chosen.values()))
+    for person_id, photo_id in chosen.items():
+        photo = photos.get(photo_id)
+        if photo is not None:
+            images[person_id] = photo.thumbnail.url
+    return images

@@ -253,8 +253,24 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.62.0; development branch `feature/scoreboard-people-plurals`; tests
+- Version: 0.66.0; development branch `feature/person-avatar-crop`; tests
   pass on 3.12 and 3.13 (`make test`); linter clean (`make lint`).
+  Portrait crop (plan
+  [`plans/person-avatar-crop.md`](.koda/plans/person-avatar-crop.md)):
+  `Person.avatar_crop` (a square in the `display` coordinates of the main
+  photo) and the derived `Person.avatar_preview` (600×600 JPEG in the public
+  storage); the service `apps/catalog/avatars.py` (`build_avatar_preview`,
+  `save_avatar_crop`, `reset_avatar_crop`, `set_avatar_photo`,
+  `refresh_avatars_for_photo`); the page `/people/<slug>/avatar/` with
+  Cropper.js (`aspectRatio: 1`, source is `display`, the original is never
+  served) and the "Change main photo" button on the person page; the main
+  photo fallback lives in `apps/catalog/person_hero.py` (visible `avatar` →
+  first visible photo with a single mark → first visible photo); the preview
+  is shown on the person page, in the `/people/` list card
+  (`card_images()` in one batch) and in `og:image`; `Photo.merge_into` resets
+  the crop and rebuilds previews, `Person.merge_into` moves the crop with
+  `avatar`, `process_photo` refreshes previews, and `manage.py people_avatars`
+  rebuilds them.
   The home scoreboard shows four counters (teams, photos, people, years), and
   its labels are pluralized by number via `ngettext` in `archive_stats()`;
   "в архиве" is dropped from the years label. Plan
@@ -1279,6 +1295,31 @@ chosen automatically. The DNS zone and its gotchas are in the README section
 
 ### Code rules
 
+- **A trusted author cannot edit a person card with a live owner.**
+  `can_edit_person()` (`apps/catalog/person_rules.py`) gives a trusted author
+  editing rights only on a published card whose `owner_user` is empty; an
+  anonymised or inactive account does not count as an owner. Contributing empty
+  fields of a published card stays in `can_contribute_person()` and does not
+  depend on this rule. `can_set_avatar()` stays a call to `can_edit_person()`;
+  a second copy of the rule would drift.
+- **The portrait crop is the separate field `Person.avatar_crop`, not
+  `Photo.crop_data`.** `Photo.crop_data` crops the photo itself for the
+  gallery, `display` and `og:image`; the card display is a square cut from
+  the `display` of the main photo in `display` coordinates (the `crop_data`
+  version 1 format, an empty dict means a centered square). The derived
+  `Person.avatar_preview` (600×600 JPEG, `AVATAR_PREVIEW_SIZE`) lives in the
+  public `default` storage and is rebuilt by `apps/catalog/avatars.py`. The
+  crop page `/people/<slug>/avatar/` (Cropper.js, `aspectRatio: 1`) serves
+  only `display`; the original is never shown. Saving the crop pins the
+  fallback photo as `Person.avatar`, changing the main photo and
+  `Photo.merge_into` reset the crop, and `process_photo` plus the
+  `people_avatars` command rebuild previews.
+- **The main photo fallback lives in `apps/catalog/person_hero.py`:**
+  a visible `avatar` → the first visible photo with a single mark of the
+  person → the first visible photo. A single photo is preferred because the
+  center of a group shot is often another person and the card cuts a square
+  from the center; the portrait crop does not replace this preference. The
+  person page, the "this is me" claim and the crop page call the same function.
 - Models with `deleted_at` must have both `objects` (everything, including deleted rows) and `public`
   (deleted excluded). Public queries go through `public` only.
 - Fields with `auto_now_add` cannot be populated from JSON fixtures — seed data belongs in a data

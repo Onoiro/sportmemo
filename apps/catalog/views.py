@@ -4,6 +4,7 @@
 зарегистрированным пользователем.
 """
 
+import json
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from django.contrib import messages
@@ -18,21 +19,29 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
+from apps.catalog.avatars import (
+    reset_avatar_crop,
+    save_avatar_crop,
+    set_avatar_photo,
+)
 from apps.catalog.filters import event_filters, person_filters, team_filters
 from apps.catalog.forms import EventForm, TeamForm
 from apps.catalog.models import Event, Person, Team, TeamMembership
 from apps.catalog.person_forms import (
+    AvatarCropForm,
     PersonContributeForm,
     PersonCreateForm,
     PersonEditForm,
     PersonNamesForm,
     TeamMembershipFormSet,
 )
-from apps.catalog.person_list import PERSON_PAGE_SIZE
+from apps.catalog.person_hero import hero_photo as pick_hero_photo
+from apps.catalog.person_list import PERSON_PAGE_SIZE, card_images
 from apps.catalog.person_rules import (
     can_change_visibility,
     can_contribute_person,
     can_edit_person,
+    can_set_avatar,
     filled_items,
     get_avatar_person_or_404,
     get_contributable_person_or_404,
@@ -416,8 +425,16 @@ def person_list(request):
     справочники вариантов и нормализованный запрос для `canonical`.
     """
     filters = person_filters(request)
+    page_obj = paginate(
+        request, filters.queryset.select_related("avatar"), PERSON_PAGE_SIZE
+    )
+    # Картинку карточки собирает `card_images()` пачкой: шаблон печатает
+    # готовый адрес и не ходит за фото сам.
+    images = card_images(page_obj.object_list)
+    for person in page_obj.object_list:
+        person.image_url = images.get(person.pk, "")
     context = {
-        "page_obj": paginate(request, filters.queryset, PERSON_PAGE_SIZE),
+        "page_obj": page_obj,
         "filters": filters.panel,
         "meta": page_meta(
             request,
@@ -505,6 +522,27 @@ def person_create(request):
     return render(request, "catalog/person_form.html", context)
 
 
+def _hero_image_url(person, hero_photo):
+    """Картинка витрины: превью рамки, иначе превью главного фото.
+
+    Превью показывается только при видимом `avatar`: черновик аватара
+    в публичную разметку не попадает, и страница откатывается на
+    fallback-снимок, который шаблон и так видит.
+    """
+    if person.avatar_id and person.avatar.is_public and person.avatar_preview:
+        return person.avatar_preview.url
+    if hero_photo is not None:
+        return hero_photo.thumbnail.url
+    return ""
+
+
+def _hero_meta_image(person, hero_photo):
+    """Картинка `og:image`: та же витрина, но в разрешении для соцсетей."""
+    if person.avatar_id and person.avatar.is_public and person.avatar_preview:
+        return person.avatar_preview
+    return hero_photo.preview if hero_photo else None
+
+
 @require_GET
 def person_detail(request, slug):
     """Страница человека: главное фото, биография, команды и фотографии.
@@ -518,7 +556,7 @@ def person_detail(request, slug):
     # имён. Порядок членств задан в `Prefetch`, а не в шаблоне: страница
     # печатает список как есть.
     person = (
-        Person.public.select_related("avatar", "created_by")
+        Person.public.select_related("avatar", "created_by", "user")
         .prefetch_related(
             Prefetch(
                 "memberships",
@@ -536,14 +574,9 @@ def person_detail(request, slug):
     photos = with_people_flag(
         visible_photos().filter(photo_persons__person=person)
     ).select_related("team", "event")
-    # Главное фото: аватар, если он видим; иначе — самое свежее видимое фото
-    # с этим человеком. Невидимый аватар игнорируется: правило прав и статуса
-    # живёт в `Photo.is_public`.
-    hero_photo = None
-    if person.avatar_id and person.avatar.is_public:
-        hero_photo = person.avatar
-    else:
-        hero_photo = photos.order_by(*PHOTO_ORDERING).first()
+    # Правило выбора главного фото живёт в `person_hero`: страница человека,
+    # заявка и страница рамки должны показывать один и тот же снимок.
+    hero_photo = pick_hero_photo(person, photos)
 
     # Команда-черновик остаётся в списке: её название выводится текстом.
     memberships = person.memberships.all()
@@ -554,11 +587,16 @@ def person_detail(request, slug):
     context = {
         "person": person,
         "hero_photo": hero_photo,
+        "hero_image_url": _hero_image_url(person, hero_photo),
         "positions": positions,
         # Права и пропуски считаются здесь: вторая проверка в разметке
         # разошлась бы с сервисом, а гость увидел бы кнопку, которая
         # отвечает 404.
         "can_edit": can_edit_person(request.user, person),
+        # Кнопка «Изменить главное фото»: право на витрину и наличие снимка,
+        # на котором можно поставить рамку.
+        "can_set_avatar": can_set_avatar(request.user, person),
+        "has_hero_photo": hero_photo is not None,
         "author_account_url": moderation_users.moderator_account_url(
             request, person.created_by
         ),
@@ -593,7 +631,7 @@ def person_detail(request, slug):
                 if person.is_full_name_public
                 else ""
             ),
-            image=hero_photo.preview if hero_photo else None,
+            image=_hero_meta_image(person, hero_photo),
             image_alt=person.public_name,
             noindex=not person.is_published,
         ),
@@ -932,9 +970,8 @@ def person_claim(request, slug):
         status = 200
 
     person = Person.public.select_related("avatar").get(pk=person.pk)
-    hero_photo = None
-    if person.avatar_id and person.avatar.is_public:
-        hero_photo = person.avatar
+    photos = visible_photos().filter(photo_persons__person=person)
+    hero_photo = pick_hero_photo(person, photos)
     first_membership = person.memberships.select_related("team").order_by("pk").first()
     context = {
         "person": person,
@@ -942,6 +979,7 @@ def person_claim(request, slug):
         "state": state,
         "draft_notice": claims.claim_page_note(person),
         "hero_photo": hero_photo,
+        "hero_image_url": _hero_image_url(person, hero_photo),
         "first_membership": first_membership,
         "next_url": person.get_absolute_url(),
         "meta": page_meta(
@@ -992,10 +1030,71 @@ def person_avatar_set(request, slug, pk):
         messages.info(request, _("Это фото уже главное."))
         return redirect(back)
 
-    person.avatar = photo
-    person.save(update_fields=["avatar", "updated_at"])
+    set_avatar_photo(person, photo)
     messages.success(request, _("Фото стало главным."))
     return redirect(back)
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+def person_avatar_crop(request, slug):
+    """Рамка портрета для витрины карточки человека.
+
+    Источник — `display` показанного фото: оригинал не отдаётся никому,
+    а витрина и так строится от `display`. Если главное фото ещё не выбрано
+    явно, показывается fallback-снимок, и сохранение рамки закрепляет его
+    как `avatar` (`save_avatar_crop`): иначе рамка описывала бы снимок,
+    которого в витрине нет.
+
+    Право проверяет `get_avatar_person_or_404`: посторонним — 404,
+    а не 403, как у остальных правок. Нет видимого фото — рамку ставить
+    не на что, отвечаем 404.
+    """
+    person = get_avatar_person_or_404(request, slug)
+    photos = visible_photos().filter(photo_persons__person=person)
+    photo = pick_hero_photo(person, photos)
+    if photo is None:
+        raise Http404("У человека нет фотографий")
+    is_fallback = not (person.avatar_id and person.avatar.is_public)
+
+    if request.method == "POST":
+        form = AvatarCropForm(request.POST)
+        if form.is_valid():
+            if form.cleaned_data["action"] == AvatarCropForm.ACTION_RESET:
+                reset_avatar_crop(person)
+                messages.success(request, _("Рамка сброшена."))
+            else:
+                save_avatar_crop(person, photo, form.cleaned_data["crop_data"])
+                messages.success(request, _("Рамка сохранена."))
+            return redirect(person.get_absolute_url())
+        status = 400
+    else:
+        form = AvatarCropForm()
+        status = 200
+
+    context = {
+        "person": person,
+        "photo": photo,
+        "form": form,
+        "is_fallback": is_fallback,
+        # Текущую рамку кропер получает готовым JSON: шаблон не собирает
+        # словарь и не решает, что показать.
+        "current_crop": json.dumps(person.avatar_crop) if person.avatar_crop else "",
+        "meta": page_meta(
+            request,
+            title=_("Главное фото"),
+            description="",
+            noindex=True,
+            nofollow=True,
+        ),
+        "breadcrumbs": [
+            {"url": reverse("core:home"), "label": _("Главная")},
+            {"url": person.get_absolute_url(), "label": person.public_name},
+            {"label": _("Главное фото")},
+        ],
+    }
+    return render(request, "catalog/person_avatar_crop.html", context, status=status)
 
 
 @login_required

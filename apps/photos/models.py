@@ -591,8 +591,15 @@ class Photo(TimeStampedModel, StatusModel, SoftDeleteModel, MergeableModel):
             )
 
         # Аватар человека переводим на канон: иначе главное фото осталось бы
-        # ссылкой на снимок, которого нет в публичной выдаче.
-        Person.objects.filter(avatar_id=self.pk).update(avatar_id=target.pk)
+        # ссылкой на снимок, которого нет в публичной выдаче. Рамка портрета
+        # относится к `display` источника, поэтому сбрасывается, а превью
+        # пересчитывается уже по канону.
+        moved_people = Person.objects.filter(avatar_id=self.pk)
+        if moved_people.exists():
+            moved_people.update(avatar_id=target.pk, avatar_crop={})
+            from apps.catalog.avatars import refresh_avatars_for_photo
+
+            refresh_avatars_for_photo(target)
 
         filled = []
         for field in (

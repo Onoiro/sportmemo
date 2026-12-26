@@ -293,7 +293,7 @@ def _people_rights_context(request, photo):
     добавил отметку, и набор номеров точнее одного флага на весь блок.
     Шаблон печатает готовое и не спрашивает сервис.
     """
-    links = list(photo.photo_persons.all())
+    links = list(photo.photo_persons.select_related("person", "person__user"))
     photo_teams = photo.teams
     return {
         "editable_link_ids": {

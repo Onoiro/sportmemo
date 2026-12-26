@@ -4,8 +4,10 @@
 Подпись зависит от права: автор, модератор, доверенный и владелец
 видят «Редактировать», остальные — «Дополнить сведения». Ссылки
 обратной связи стоят отдельным партиалом (`report_link.html`).
+Кнопка «Изменить главное фото» ведёт на страницу рамки портрета:
+её видит тот, кому позволено менять витрину, и только при наличии снимка.
 {% endcomment %}
-{% if can_edit or can_contribute %}
+{% if can_edit or can_contribute or can_set_avatar and has_hero_photo %}
 <p class="person-actions">
     {% if can_edit %}
         <a class="btn btn-outline-secondary btn-sm"
@@ -18,6 +20,13 @@
            href="{% url 'catalog:person_update' person.slug %}">
             <i class="bi bi-pencil-square" aria-hidden="true"></i>
             {% trans "Дополнить сведения" %}
+        </a>
+    {% endif %}
+    {% if can_set_avatar and has_hero_photo %}
+        <a class="btn btn-outline-secondary btn-sm"
+           href="{% url 'catalog:person_avatar_crop' person.slug %}">
+            <i class="bi bi-crop" aria-hidden="true"></i>
+            {% trans "Изменить главное фото" %}
         </a>
     {% endif %}
 </p>

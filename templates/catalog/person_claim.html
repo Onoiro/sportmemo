@@ -19,8 +19,8 @@
     {% endif %}
 
     <div class="person-claim__card">
-        {% if hero_photo %}
-            <img class="person-claim__photo" src="{{ hero_photo.thumbnail.url }}"
+        {% if hero_image_url %}
+            <img class="person-claim__photo" src="{{ hero_image_url }}"
                  alt="{% trans "Главное фото" %}"
                  width="120" height="120" decoding="async">
         {% endif %}

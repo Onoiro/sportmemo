@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load i18n static %}
+
+{% block breadcrumbs %}
+    {% include "partials/breadcrumbs.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <header class="page-header">
+        <h1 class="page-header__title">{% trans "Главное фото" %}</h1>
+        <p class="page-header__lead">
+            {% trans "Рамка меняет только главное фото карточки, сам снимок не меняется." %}
+        </p>
+    </header>
+
+    {% if is_fallback %}
+        <p class="person-avatar-crop__notice">
+            {% trans "Это фото ещё не закреплено за карточкой: при сохранении рамки оно станет главным." %}
+        </p>
+    {% endif %}
+
+    {% if form.errors %}
+        <div class="alert alert-danger" role="alert">
+            {% trans "Не удалось сохранить рамку. Проверьте форму и попробуйте ещё раз." %}
+        </div>
+    {% endif %}
+
+    {% comment %}
+    Кропер строится поверх картинки `display`: оригинал не отдаётся
+    никому, а витрина и так строится от `display`. Без JavaScript рамка
+    не меняется, поэтому форма остаётся обычной, а подсказка стоит
+    в `<noscript>`.
+    {% endcomment %}
+    <div class="person-avatar-crop" id="person-avatar-crop"
+         data-current-crop="{{ current_crop }}">
+        <form class="person-avatar-crop__form" method="post"
+              action="{% url 'catalog:person_avatar_crop' person.slug %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save">
+            {{ form.crop_data }}
+
+            <div class="person-avatar-crop__stage">
+                <img class="person-avatar-crop__source"
+                     id="person-avatar-source"
+                     src="{{ photo.display.url }}"
+                     alt="{% trans "Главное фото" %}"
+                     decoding="async">
+            </div>
+
+            <noscript>
+                <p class="person-avatar-crop__note">
+                    {% trans "Без JavaScript рамку не изменить. Сбросить рамку можно кнопкой ниже." %}
+                </p>
+            </noscript>
+
+            <div class="person-avatar-crop__actions">
+                <button class="btn btn-primary" type="submit">
+                    {% trans "Сохранить" %}
+                </button>
+                <a class="btn btn-outline-secondary" href="{{ person.get_absolute_url }}">
+                    {% trans "Отмена" %}
+                </a>
+            </div>
+        </form>
+
+        <form class="person-avatar-crop__reset" method="post"
+              action="{% url 'catalog:person_avatar_crop' person.slug %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="reset">
+            <button class="btn btn-outline-secondary" type="submit">
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                {% trans "Сбросить рамку" %}
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_head %}
+    <link rel="stylesheet" href="{% static 'vendor/cropperjs/cropper.min.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'vendor/cropperjs/cropper.min.js' %}"></script>
+    <script src="{% static 'js/person-avatar-crop.js' %}"></script>
+{% endblock %}

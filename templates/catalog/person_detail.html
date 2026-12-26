@@ -13,8 +13,8 @@
     видимости имени.
     {% endcomment %}
     <header class="person-header person-sheet">
-        {% if hero_photo %}
-            <img class="person-header__photo" src="{{ hero_photo.thumbnail.url }}"
+        {% if hero_image_url %}
+            <img class="person-header__photo" src="{{ hero_image_url }}"
                  alt="{% trans "Главное фото" %}"
                  width="200" height="200" decoding="async">
         {% else %}

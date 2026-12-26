@@ -5,6 +5,7 @@
 структуре таблиц нет.
 """
 
+import uuid
 from datetime import date
 
 from django.conf import settings
@@ -12,6 +13,7 @@ from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVectorField
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
+from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
@@ -262,6 +264,17 @@ class TeamMembership(TimeStampedModel):
         return str(_("год не указан"))
 
 
+def person_avatar_path(instance, filename):
+    """UUID-имя превью аватара: `people/avatar/YYYY/MM/<uuid>.jpg`.
+
+    Превью — производная в публичном хранилище, а исходное имя файла
+    пришло бы от клиента и могло раскрыть содержимое. Расширение всегда
+    `.jpg`: `encode_avatar_preview()` пишет JPEG.
+    """
+    stamp = timezone.now().strftime("%Y/%m")
+    return f"people/avatar/{stamp}/{uuid.uuid4().hex}.jpg"
+
+
 class NameVisibility(models.TextChoices):
     """Публичность имени: защита несовершеннолетних."""
 
@@ -301,6 +314,26 @@ class Person(TimeStampedModel, SlugModel, StatusModel, SoftDeleteModel, Mergeabl
         blank=True,
         on_delete=models.SET_NULL,
         related_name="+",
+    )
+    avatar_crop = models.JSONField(
+        _("рамка главного фото"),
+        default=dict,
+        blank=True,
+        help_text=_(
+            "Квадрат портрета в координатах display главного фото. "
+            "Пустой словарь — квадрат по центру кадра."
+        ),
+    )
+    avatar_preview = models.ImageField(
+        _("превью главного фото"),
+        upload_to=person_avatar_path,
+        max_length=255,
+        blank=True,
+        default="",
+        help_text=_(
+            "Квадратное превью 600×600 для витрины карточки и og:image. "
+            "Производная: строится из display главного фото и рамки."
+        ),
     )
     is_claimed = models.BooleanField(_("«это я» подтверждено"), default=False)
     created_by = models.ForeignKey(
@@ -448,10 +481,20 @@ class Person(TimeStampedModel, SlugModel, StatusModel, SoftDeleteModel, Mergeabl
         self._merge_claims(target)
         self._merge_owner(target)
         # Аватар переносим только если у цели его нет:
-        # чужое главное фото не перетираем.
+        # чужое главное фото не перетираем. Рамка и превью относятся
+        # к этому снимку, поэтому переезжают вместе с ним.
         if self.avatar_id and not target.avatar_id:
             target.avatar = self.avatar
-            target.save(update_fields=["avatar", "updated_at"])
+            target.avatar_crop = self.avatar_crop
+            target.avatar_preview = self.avatar_preview
+            target.save(
+                update_fields=[
+                    "avatar",
+                    "avatar_crop",
+                    "avatar_preview",
+                    "updated_at",
+                ]
+            )
 
     def _merge_claims(self, target):
         """Перенести заявки «это я», снимая дубль открытой заявки.

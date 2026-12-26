@@ -8,7 +8,8 @@ from django.urls import reverse
 from apps.catalog.models import NameVisibility
 from apps.catalog.person_list import PERSON_PAGE_SIZE, public_people
 from apps.core.models import Status
-from tests.factories import PersonFactory
+from tests.factories import PersonFactory, PhotoFactory
+from tests.utils import make_image_file
 
 pytestmark = pytest.mark.django_db
 
@@ -187,3 +188,53 @@ class TestPeopleEntryPoints:
         html = client.get(reverse("core:home")).content.decode()
 
         assert f'href="{url}"' in html
+
+
+class TestPersonCardImages:
+    def test_card_shows_avatar_preview(self, client):
+        person = PersonFactory(status=Status.PUBLISHED)
+        person.avatar = PhotoFactory()
+        person.avatar_preview = make_image_file("avatar.jpg")
+        person.save()
+
+        html = client.get(reverse("catalog:person_list")).content.decode()
+
+        assert person.avatar_preview.url in html
+
+    def test_card_shows_first_photo_without_preview(self, client):
+        person = PersonFactory(status=Status.PUBLISHED)
+        photo = PhotoFactory()
+        photo.photo_persons.create(person=person)
+
+        html = client.get(reverse("catalog:person_list")).content.decode()
+
+        assert photo.thumbnail.url in html
+
+    def test_card_without_photo_has_no_image(self, client):
+        PersonFactory(status=Status.PUBLISHED)
+
+        html = client.get(reverse("catalog:person_list")).content.decode()
+
+        assert "entity-card__photo" not in html
+
+    def test_queries_do_not_grow_with_page_size(self, client):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        def count_queries():
+            with CaptureQueriesContext(connection) as ctx:
+                response = client.get(reverse("catalog:person_list"))
+            assert response.status_code == 200
+            return len(ctx)
+
+        first = PersonFactory(status=Status.PUBLISHED)
+        PhotoFactory().photo_persons.create(person=first)
+        # Прогрев: первый запрос загружает ContentType и прочий кеш.
+        count_queries()
+        small = count_queries()
+
+        for _ in range(12):
+            person = PersonFactory(status=Status.PUBLISHED)
+            PhotoFactory().photo_persons.create(person=person)
+
+        assert count_queries() == small

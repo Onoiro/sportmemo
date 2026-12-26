@@ -1122,6 +1122,14 @@ body.photo-lightbox-open {
     transform: translateY(-2px);
 }
 
+.entity-card__photo {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: var(--sm-radius) var(--sm-radius) 0 0;
+}
+
 .entity-card__body {
     padding: 1rem 1.125rem 1.125rem;
 }
@@ -1739,6 +1747,48 @@ body.photo-lightbox-open {
 }
 
 .photo-crop__note {
+    margin: 0.75rem 0 0;
+    color: var(--bs-secondary-color);
+    font-size: 0.875rem;
+}
+
+/* Рамка портрета: квадрат из главного фото для витрины карточки. */
+.person-avatar-crop {
+    margin-bottom: 1.25rem;
+    max-width: 40rem;
+}
+
+.person-avatar-crop__notice {
+    margin-bottom: 1rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.9375rem;
+}
+
+/* Высота сцены задана явно: Cropper меряет родителя, а квадрат вписывает
+   сам. Нулевая высота схлопнула бы рамку в минимум. */
+.person-avatar-crop__stage {
+    position: relative;
+    height: 28rem;
+    background-color: var(--bs-tertiary-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--sm-radius);
+    overflow: hidden;
+}
+
+.person-avatar-crop__source {
+    display: block;
+    max-width: 100%;
+}
+
+.person-avatar-crop__actions,
+.person-avatar-crop__reset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.person-avatar-crop__note {
     margin: 0.75rem 0 0;
     color: var(--bs-secondary-color);
     font-size: 0.875rem;
@@ -2981,6 +3031,10 @@ body.photo-lightbox-open {
 
     .photo-crop__stage {
         height: 16rem;
+    }
+
+    .person-avatar-crop__stage {
+        height: 20rem;
     }
 
     /* Снимок и поля рядом не помещаются: снимок сверху, поля снизу. */

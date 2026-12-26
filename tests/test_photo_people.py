@@ -2391,6 +2391,24 @@ class TestPersonAvatar:
         assert published.avatar_id == photo.pk
         assert draft.avatar_id is None
 
+    def test_trusted_cannot_set_avatar_with_live_owner(
+        self, client, trusted_user, baseball
+    ):
+        """Живой владелец карточки: посторонний витрину не переставляет."""
+        person = PersonFactory(status=Status.PUBLISHED)
+        owner = UserFactory()
+        owner.person = person
+        owner.save(update_fields=["person"])
+        photo = PhotoFactory(sport=baseball, status=Status.PUBLISHED)
+        PhotoPersonFactory(photo=photo, person=person)
+        client.force_login(trusted_user)
+
+        response = client.post(_avatar_url(person, photo))
+
+        assert response.status_code == 404
+        person.refresh_from_db()
+        assert person.avatar_id is None
+
     def test_anonymous_post_goes_to_login(self, client, baseball):
         person = PersonFactory(status=Status.PUBLISHED)
         photo = PhotoFactory(sport=baseball)

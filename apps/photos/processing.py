@@ -41,6 +41,11 @@ DISPLAY_MAX_SIDE = 2048
 
 DISPLAY_QUALITY = 85
 
+# Витрина карточки человека — квадрат 200 CSS px, а на экранах 3x это
+# 600 px. Тот же файл идёт в список и в `og:image`.
+AVATAR_PREVIEW_SIZE = 600
+AVATAR_PREVIEW_QUALITY = 82
+
 # Меньше этого кроп — не кроп, а случайное дрожание курсора.
 MIN_CROP_SIDE = 100
 
@@ -275,6 +280,90 @@ def encode_display(image: Image.Image) -> bytes:
     """
     buffer = io.BytesIO()
     image.save(buffer, format="JPEG", quality=DISPLAY_QUALITY, optimize=True)
+    return buffer.getvalue()
+
+
+def center_square_crop(size) -> dict:
+    """Квадрат по центру кадра в формате `crop_data`.
+
+    Пустая рамка аватара значит именно это: человек ничего не выбрал,
+    и центр кадра — разумное значение по умолчанию. Слишком мелкий кадр
+    даёт `{}` — кропа нет, как и у `normalize_crop_data`.
+    """
+    width, height = size
+    side = min(width, height)
+    if side < MIN_CROP_SIDE:
+        logger.warning("Кадр меньше %s px, квадрат аватара пропущен", MIN_CROP_SIDE)
+        return {}
+    left = (width - side) // 2
+    top = (height - side) // 2
+    return {
+        "version": CROP_VERSION,
+        "x": left,
+        "y": top,
+        "width": side,
+        "height": side,
+        "rotate": 0,
+    }
+
+
+def normalize_avatar_crop(crop_data, size=None) -> dict:
+    """Правило «что считается рамкой аватара»: всегда квадрат.
+
+    Витрина карточки квадратная, и прямоугольник с клиента вырезал бы
+    из неё полосу. Поэтому прямоугольник приводится к квадрату по центру,
+    а не отклоняется: человек видел рамку на экране, и лишний отказ
+    выглядел бы поломкой. Пустой результат значит «без рамки» — центр
+    применяет `apply_avatar_crop`.
+    """
+    if not crop_data:
+        return {}
+    data = normalize_crop_data(crop_data, size=size)
+    if not data:
+        return {}
+    if data["width"] != data["height"] and size is not None:
+        side = min(data["width"], data["height"])
+        data["x"] += (data["width"] - side) // 2
+        data["y"] += (data["height"] - side) // 2
+        data["width"] = side
+        data["height"] = side
+        data = normalize_crop_data(data, size=size)
+    return data
+
+
+def apply_avatar_crop(image: Image.Image, crop_data) -> Image.Image:
+    """Вырезать квадрат портрета из `display` человека.
+
+    Пустая рамка — центр кадра: витрине нужен квадрат всегда, а не
+    только когда человек его выбрал.
+    """
+    data = normalize_avatar_crop(crop_data, size=image.size)
+    if not data:
+        data = center_square_crop(image.size)
+    if not data:
+        return image
+    box = (
+        data["x"],
+        data["y"],
+        data["x"] + data["width"],
+        data["y"] + data["height"],
+    )
+    return image.crop(box)
+
+
+def encode_avatar_preview(image: Image.Image) -> bytes:
+    """Сохранить превью аватара в JPEG без метаданных.
+
+    Квадрат уже получен кропом, поэтому здесь только RGB, ресайз до
+    600 px и JPEG без EXIF и ICC: превью отдаётся публично.
+    """
+    if image.mode != "RGB":
+        image = image.convert("RGB")
+    size = (AVATAR_PREVIEW_SIZE, AVATAR_PREVIEW_SIZE)
+    if image.size != size:
+        image = image.resize(size, Image.Resampling.LANCZOS)
+    buffer = io.BytesIO()
+    image.save(buffer, format="JPEG", quality=AVATAR_PREVIEW_QUALITY)
     return buffer.getvalue()
 
 

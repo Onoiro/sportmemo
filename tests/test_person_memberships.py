@@ -465,6 +465,14 @@ class TestCanAddMembership:
         trusted = UserFactory(is_trusted=True)
         assert not can_add_membership(trusted, person, published_team())
 
+    def test_trusted_cannot_add_any_team_with_live_owner(self):
+        person = published_person()
+        owner = UserFactory()
+        owner.person = person
+        owner.save(update_fields=["person"])
+        trusted = UserFactory(is_trusted=True)
+        assert not can_add_membership(trusted, person, published_team())
+
 
 class TestCanRemoveMembership:
     def test_adder_can_remove(self):
