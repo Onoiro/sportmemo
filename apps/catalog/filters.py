@@ -492,6 +492,7 @@ def person_filters(request):
             value=q,
             placeholder=_("Имя или фамилия"),
         ),
+        collapsible=True,
         active_count=active_count,
         search_url=search_url,
     )

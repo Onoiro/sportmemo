@@ -479,6 +479,14 @@ class TestFilterForm:
         assert 'name="city"' in html
         assert 'name="sort"' in html
 
+    def test_team_filters_are_not_collapsible(self, client, baseball, user):
+        make_team(baseball, user, "Московская", city="Москва")
+
+        html = client.get(reverse("catalog:team_list")).content.decode()
+
+        assert "<details" not in html
+        assert 'class="filter-bar__fields"' not in html
+
     def test_reset_link_only_when_filters_active(self, client, baseball, user):
         make_team(baseball, user, "Московская", city="Москва")
 

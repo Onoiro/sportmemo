@@ -844,6 +844,50 @@ class TestPanelAndEmpty:
         assert "Ничего не найдено" not in html
 
 
+# --- мобильный фильтр-бар -----------------------------------------------
+
+
+class TestMobileFilterBar:
+    def test_people_panel_is_collapsible(self, client):
+        response = client.get(reverse("catalog:person_list"))
+        html = response.content.decode()
+
+        assert response.context["filters"].collapsible is True
+        assert '<details class="filter-bar__more">' in html
+        assert "Фильтры (0)" in html
+
+    def test_summary_shows_number_of_selected_filters(self, client):
+        team = published_team()
+        person = published_person()
+        PhotoPersonFactory(photo=PhotoFactory(team=team, year=1994), person=person)
+
+        html = client.get(
+            reverse("catalog:person_list"), {"team": team.pk, "year": "1994"}
+        ).content.decode()
+
+        assert "Фильтры (2)" in html
+
+    def test_summary_ignores_sort(self, client):
+        published_person()
+
+        html = client.get(
+            reverse("catalog:person_list"), {"sort": "photos_desc"}
+        ).content.decode()
+
+        assert "Фильтры (0)" in html
+
+    def test_search_and_sort_stay_outside_details(self, client):
+        html = client.get(reverse("catalog:person_list")).content.decode()
+        start = html.index('<details class="filter-bar__more">')
+        end = html.index("</details>")
+
+        assert html.index('name="q"') < start
+        assert start < html.index('name="team"') < end
+        assert start < html.index('name="event"') < end
+        assert start < html.index('name="year"') < end
+        assert html.index('name="sort"') > end
+
+
 # --- число запросов -----------------------------------------------------
 
 

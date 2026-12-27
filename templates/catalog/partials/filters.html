@@ -5,6 +5,11 @@
 
 Поля и варианты приходят из `apps/catalog/filters.py`: шаблон ничего
 не сравнивает с `request.GET` и не решает, какое значение валидно.
+
+При `collapsible` поля отбора прячутся под `<details>`: на телефоне
+поиск и сортировка должны быть видны сразу, а стена фильтров уводила
+карточки за первый экран. На десктопе CSS раскрывает поля, не трогая
+разметку.
 {% endcomment %}
 <form class="filter-bar" method="get" role="search">
     {% if filters.search %}
@@ -12,6 +17,11 @@
             <label class="filter-bar__label" for="filter-{{ filters.search.name }}">{{ filters.search.label }}</label>
             <input class="form-control filter-bar__input" type="search" id="filter-{{ filters.search.name }}" name="{{ filters.search.name }}" value="{{ filters.search.value }}" placeholder="{{ filters.search.placeholder }}">
         </div>
+    {% endif %}
+    {% if filters.collapsible %}
+        <details class="filter-bar__more">
+            <summary class="filter-bar__summary">{% blocktranslate with count=filters.active_count %}Фильтры ({{ count }}){% endblocktranslate %}</summary>
+            <div class="filter-bar__fields">
     {% endif %}
     {% for field in filters.fields %}
         <div class="filter-bar__field">
@@ -26,6 +36,10 @@
             </select>
         </div>
     {% endfor %}
+    {% if filters.collapsible %}
+            </div>
+        </details>
+    {% endif %}
 
     <div class="filter-bar__field">
         <label class="filter-bar__label" for="filter-{{ filters.sort.name }}">{{ filters.sort.label }}</label>

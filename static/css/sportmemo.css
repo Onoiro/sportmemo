@@ -1373,6 +1373,45 @@ body.photo-lightbox-open {
     font-size: 0.875rem;
 }
 
+/* Свёрнутые фильтры на телефоне: поиск и сортировка остаются сверху. */
+.filter-bar__more {
+    flex: 1 1 100%;
+}
+
+.filter-bar__summary {
+    cursor: pointer;
+    font-size: 0.875rem;
+    color: var(--bs-secondary-color);
+}
+
+.filter-bar__fields {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+
+/* На десктопе `details` и обёртка растворяются в панели: поля фильтров
+   стоят в одной строке с поиском и сортировкой, как до сворачивания. */
+@media (min-width: 768px) {
+    .filter-bar__more {
+        display: contents;
+    }
+
+    .filter-bar__summary {
+        display: none;
+    }
+
+    .filter-bar__more::details-content {
+        display: contents;
+        content-visibility: visible;
+    }
+
+    .filter-bar__fields {
+        display: contents;
+    }
+}
+
 /* --- Страница человека --- */
 
 .person-header {
