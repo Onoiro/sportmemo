@@ -142,7 +142,7 @@ class TestPersonNamePrivacy:
 
         html = client.get(person.get_absolute_url()).content.decode()
 
-        assert "Кирилл" in html
+        assert "Кирилл П." in html
         assert "Прохоров" not in html
 
     def test_hidden_name_shows_neutral_label(self, client, user):

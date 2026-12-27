@@ -101,7 +101,7 @@ class TestPersonListPage:
 
         html = client.get(reverse("catalog:person_list")).content.decode()
 
-        assert "Алексей" in html
+        assert "Алексей С." in html
         assert "Скрытая" not in html
 
     def test_hidden_person_uses_neutral_name(self, client):

@@ -254,7 +254,7 @@ class TestNamePrivacy:
         html = client.get(person.get_absolute_url()).content.decode()
 
         assert "Смирнов" not in html
-        assert title_content(html) == "Иван — SportMemo"
+        assert title_content(html) == "Иван С. — SportMemo"
         assert meta_content(html, "property", "og:description") == (
             "Публичный архив спортивных фотографий: команды, события, люди"
         )

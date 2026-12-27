@@ -1031,7 +1031,7 @@ class TestClaimsQueue:
 
         card = page_cards(moderator)[0]
 
-        assert card.name == "Алексей"
+        assert card.name == "Алексей П."
         assert "Петров" not in card.name
         assert card.last_name == "Петров"
 

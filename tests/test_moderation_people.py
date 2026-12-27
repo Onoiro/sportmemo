@@ -187,7 +187,7 @@ class TestCard:
 
         card = page_cards(moderator)[0]
 
-        assert card.name == "Алексей"
+        assert card.name == "Алексей П."
         assert "Петров" not in card.name
         assert person.display_name != card.name
 

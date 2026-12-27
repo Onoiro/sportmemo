@@ -392,13 +392,36 @@ class Person(TimeStampedModel, SlugModel, StatusModel, SoftDeleteModel, Mergeabl
         """Имя для публичного контекста с учётом `name_visibility`.
 
         Фамилии несовершеннолетних не публикуются: при `first_name_only`
-        возвращается только имя, при `hidden` — нейтральная подпись.
+        остаётся имя и первая буква фамилии, при `hidden` — нейтральная
+        подпись.
         """
         if self.name_visibility == NameVisibility.HIDDEN:
             return str(_("Имя не указано"))
         if self.name_visibility == NameVisibility.FIRST_NAME_ONLY:
+            last_initial = self.last_name.strip()[:1]
+            if last_initial:
+                return f"{self.first_name} {last_initial.upper()}."
             return self.first_name
         return self.display_name or self.full_name or self.first_name
+
+    @property
+    def initials(self) -> str:
+        """Инициалы из публичных полей имени для витрины карточки.
+
+        При `hidden` буквы не раскрываются; фамилия участвует только
+        первой буквой, потому что её скрытая часть не должна утекать
+        даже в инициалы.
+        """
+        if self.name_visibility == NameVisibility.HIDDEN:
+            return ""
+        letters = [self.first_name.strip()[:1]]
+        letters.append(self.last_name.strip()[:1])
+        return "".join(part.upper() for part in letters if part)
+
+    @property
+    def avatar_tone(self) -> int:
+        """Оттенок заглушки-аватара: 1…6, стабильно по номеру человека."""
+        return (self.pk % 6) + 1
 
     @property
     def is_full_name_public(self) -> bool:

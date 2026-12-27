@@ -381,7 +381,7 @@ class TestPersonSchema:
 
         html = client.get(person.get_absolute_url()).content.decode()
 
-        assert jsonld_of_type(html, "Person")["name"] == "Иван"
+        assert jsonld_of_type(html, "Person")["name"] == "Иван С."
         assert "Смирнов" not in html
 
     def test_hidden_person_has_no_block(self, client, user):

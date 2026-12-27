@@ -164,8 +164,17 @@ class TestPersonPublicName:
             name_visibility=NameVisibility.FIRST_NAME_ONLY,
         )
 
-        assert person.public_name == "Ваня"
+        assert person.public_name == "Ваня С."
         assert "Смирнов" not in person.public_name
+
+    def test_first_name_only_without_last_name_keeps_first_name(self):
+        person = Person(
+            first_name="Ваня",
+            last_name="   ",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+        )
+
+        assert person.public_name == "Ваня"
 
     def test_hidden_returns_placeholder(self):
         person = Person(
@@ -176,11 +185,38 @@ class TestPersonPublicName:
 
         assert person.public_name == "Имя не указано"
 
+    def test_initials_use_public_letters(self):
+        full = Person(first_name="иван", last_name="смирнов")
+        only_name = Person(
+            first_name="иван",
+            last_name="смирнов",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+        )
+        no_last_name = Person(first_name="иван", last_name="")
+        hidden = Person(
+            first_name="иван",
+            last_name="смирнов",
+            name_visibility=NameVisibility.HIDDEN,
+        )
+
+        assert full.initials == "ИС"
+        assert only_name.initials == "ИС"
+        assert no_last_name.initials == "И"
+        assert hidden.initials == ""
+
+    def test_avatar_tone_is_stable_and_in_range(self):
+        person = Person(pk=1)
+
+        assert person.avatar_tone == 2
+        assert person.avatar_tone == 2
+        assert Person(pk=6).avatar_tone == 1
+        assert Person(pk=42).avatar_tone == 1
+
     def test_public_name_used_in_str(self, person):
         person.name_visibility = NameVisibility.FIRST_NAME_ONLY
         person.save()
 
-        assert str(person) == "Иван"
+        assert str(person) == "Иван С."
 
     def test_display_name_filled_on_save(self, user):
         person = Person.objects.create(

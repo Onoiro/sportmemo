@@ -204,7 +204,7 @@ class TestPrivacy:
 
         person = Person.objects.get(slug="kirill-prohorov")
 
-        assert person.public_name == "Кирилл"
+        assert person.public_name == "Кирилл П."
         assert "Прохоров" not in person.public_name
 
     def test_hidden_name_has_neutral_label(self, seed):
