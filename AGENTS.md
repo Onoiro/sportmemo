@@ -253,7 +253,7 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.67.0; branch `master`; tests
+- Version: 0.68.0; branch `master`; tests
   pass on 3.12 and 3.13 (`make test`); linter clean (`make lint`).
   Portrait crop (plan
   [`plans/person-avatar-crop.md`](.koda/plans/person-avatar-crop.md)):
@@ -289,6 +289,17 @@ constructor". Legal pages and SMTP are stage 5.
   option lookups and `person_filters()` live in `filters.py`. The choice is
   single, as for teams and events. Next is 6.13 (multiple choice in list
   filters, deferred) or a sub-stage by the owner's decision.
+  Sub-stage P6-17 (plan
+  [`plans/people-list-search-sort.md`](.koda/plans/people-list-search-sort.md))
+  is closed in 0.68.0: `public_name` with `first_name_only` is "Alexey S."
+  (first name and the first letter of the last name), a person has `initials`
+  and `avatar_tone`, the middle name and last name stay out of the search index
+  with `first_name_only`, the list sorting is one select with seven options, the
+  card shows the number of visible photos, the list search is `?q=` through
+  `search_vector` (`build_search_query()`), `q` gives `noindex, follow` without
+  `canonical`, the mobile filter bar hides team, event and year in a `<details>`
+  "Filters (N)", initials replace an empty square, and a person page with no
+  photos asks the reader to upload one.
   Sub-stage 6.11 (plan
   [`plans/community-contribution-6.11-people-list.md`](.koda/plans/community-contribution-6.11-people-list.md))
   was closed earlier: the public `/people/` list sorted by the public name with
@@ -701,10 +712,23 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   attributes, gallery, links); `/people/` (24 per page) is the people list, `/people/new/`
   creates a person without a photo (6.11), and `/people/<slug>/` is a person (main photo,
   public name, life years, biography, attributes, "Career", "Photos", "Also known as").
-  The list is sorted by the public name, not by the hidden last name, and is indexed;
-  hidden names go last by `pk`. List filters (6.12) are by team, event and year plus
-  sorting by name or by the number of visible photos; the panel is the shared
-  `catalog/partials/filters.html`, and the choice is single (multiple is P6-13).
+  The list is sorted by the public name (`_sort_name`), not by the hidden last name;
+  with `first_name_only` the order is by the first letter of the last name and the
+  first name. Hidden names go last by `pk` for any sorting. Sorting (P6-17) is one
+  select with seven options: `surname_asc` (default), `surname_desc`, `birth_asc`,
+  `birth_desc`, `photos_desc`, `photos_asc`, `recent`; the old `name` and `photos`
+  are aliases and never reach the URL or `canonical`, and an empty `birth_year` goes
+  last in both directions. The list search is `?q=` through `search_vector` and
+  `build_search_query()` (case, "е/ё", word order, partial words), `hidden` is
+  excluded; with a non-empty `q` the page gets `noindex, follow` and
+  `include_canonical=False` (no canonical), and an empty screen offers a filter reset
+  and a link to `/search/?q=…`. The mobile filter bar shows search and sorting
+  always, and hides team, event and year in a `<details>` "Filters (N)"; on desktop
+  the fields are open via CSS. List filters (6.12) are by team, event and year; the
+  panel is the shared `catalog/partials/filters.html`, and the choice is single
+  (multiple is P6-13). The card shows the number of visible photos (`photos_total`,
+  "No photos yet" at zero) and initials (`Person.initials`, `avatar_tone`) instead
+  of an empty square.
   A team counts membership and a mark on a visible photo where the team is primary
   or extra; an event counts only a mark on a visible photo of that event (not
   `EventTeam`); a year counts memberships by the `roster.py` rule and `Photo.year`
@@ -1790,6 +1814,10 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   of the `seo_meta` context processor for pages that set no `meta` of their own: a new page
   stays out of search engines until its author describes it. The view context overrides the
   processor, so the `meta` dict from `page_meta()` must be complete, never partial.
+  `page_meta(..., include_canonical=False)` drops `canonical` (an empty string the
+  partial does not render) while `og:url` keeps the current full URL: a page with an
+  arbitrary `?q=` needs it, because a canonical would lie while the card link must
+  point to the page itself.
 - Schema.org markup is built in `apps/core/schema.py`, not in templates, for the same reason
   as meta tags: the name privacy rule and the image choice must live in one place. The
   `{% jsonld %}` tag (`apps/core/templatetags/jsonld.py`) serialises the dict and escapes `<`,
@@ -1825,10 +1853,12 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   `django-simple-history` and move `updated_at` (which feeds `lastmod` in the sitemap)
   on every reindex.
 - One function, `build_search_text()` (`apps/search/indexing.py`), builds the indexed text:
-  the name privacy rule must live in one place. With `first_name_only` the last name and name
-  variants stay out of the text; with `hidden` the text is empty; `display_name` is never
-  indexed. The trigram index keeps the raw fields, so hiding there is done by the query
-  filter: public search results must go through `public.published()` and respect
+  the name privacy rule must live in one place. With `first_name_only` the middle name,
+  last name and name variants stay out of the text (`public_name`, `first_name`, `bio`
+  remain); with `hidden` the text is empty; `display_name` is never indexed. The initial
+  of the last name does not work in the index: PostgreSQL drops single-letter tokens.
+  The trigram index keeps the raw fields, so hiding there is done by the query filter:
+  public search results must go through `public.published()` and respect
   `name_visibility`.
 - Drafts are indexed as usual: publication is filtered by
   the queryset, not by the index. Reindexing on every status change would mean extra writes.
@@ -1975,7 +2005,8 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   could be bypassed through someone else's photo. People are not touched when the photo
   decision failed or the photo was rejected.
 - **The person card prints `public_name` and the surname on a separate line.** At "first name
-  only" `public_name` hides the surname, but the moderator decides whether to open it and must
+  only" `public_name` hides the full surname (only its first letter shows), but the moderator
+  decides whether to open it and must
   see what is being opened; the page is role-protected and `noindex`. The visibility select
   ("first name only" / "full name", "first name only" by default) lives on the card and applies
   on publish: a new person from a contributor arrives with visibility based on the birth
@@ -2429,12 +2460,31 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   `PhotoPerson.added_by` and history; the photo author is not listed; no email
   is printed, and an anonymised account gives "Deleted user".** A status change
   by a moderator alone is not a contribution: the caption was not added to.
+- **`Person.public_name` with `first_name_only` is "Name L.".** The first name and
+  the first letter of the last name with a dot; without a last name — the first name
+  only. This rule lives in the model and is shared by markup, SEO and Schema.org:
+  the full last name is shown nowhere, while the first letter is the "name and first
+  letter of the last name" promised by `ABOUT.md` and `/rules/`. `Person.initials` is
+  the first letter of the first name plus the first letter of the last name from the
+  public name (empty with `hidden`), `Person.avatar_tone` is tone 1…6 by `pk`; the
+  template prints ready values and never decides what to show.
 - **The people list is sorted by the public name, not by the hidden last name.**
-  The rule lives in `apps/catalog/person_list.py` (`public_people()`): with
-  `first_name_only` the order is by first name, with `hidden` names go last by
-  `pk`. Sorting by `last_name` would reveal the last name through position even
-  when the name itself is not shown. The card is the shared
-  `catalog/partials/person_card.html`, with no photo or teams, and there is no N+1.
+  The rule lives in `apps/catalog/person_list.py` (`public_people()`): `_sort_name`
+  with `first_name_only` is the first letter of the last name plus the first name,
+  with `full` — last name and first name, with `hidden` — empty, and hidden names go
+  last by `pk` for any sorting. Sorting by `last_name` would reveal the last name
+  through position even when the name itself is not shown. There are seven variants,
+  `normalize_person_sort()` knows the `name` and `photos` aliases; `photos_total` is
+  always annotated, including in `_people()` of the general search. The card is the
+  shared `catalog/partials/person_card.html`, and there is no N+1.
+- **The people list search is `?q=` through `search_vector` and
+  `build_search_query()`**, not its own SQL: the visibility rule is shared with the
+  general search, and the behaviour (case, "е/ё", word order, partial words) matches.
+  With a non-empty `q` the view passes
+  `page_meta(..., noindex=True, include_canonical=False)`: URLs with an arbitrary query
+  must stay out of the index, and a `canonical` without `q` would lie. `active_count`
+  counts only filters (no `q` or sorting), and `reset_url` keeps the sorting and drops
+  `q`.
 - **The people selection and sorting live in `apps/catalog/person_list.py`, and
   option lookups and `person_filters()` live in `apps/catalog/filters.py`.**
   The template never compares `request.GET` and gets a ready panel, as for teams
@@ -2442,6 +2492,12 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   counts as "filter not applied", and `canonical` is built from normalized
   parameters. Models from `photos` are imported inside functions: at module level
   they would create a `catalog` ↔ `photos` import cycle.
+- **The mobile filter bar is `FilterPanel(collapsible=True, active_count, search)`
+  for people only.** Team, event and year hide in a `<details>` "Filters (N)",
+  while search, sorting and "Apply" stay visible always; on desktop `summary` is
+  hidden by CSS and the fields are opened by overriding the closed-`<details>`
+  hiding rule. Teams and events keep the old markup (panel defaults), so their
+  layout does not change.
 - **The team filter uses `Exists` over membership and both photo links.** It
   matches membership (`TeamMembership.team`) and a mark on a visible photo where
   the team is primary (`Photo.team`) or extra (`Photo.extra_teams`). The selection
