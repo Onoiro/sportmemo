@@ -26,7 +26,7 @@ from apps.catalog.person_list import (
     filter_by_event,
     filter_by_team,
     filter_by_year,
-    person_photos_count,
+    normalize_person_sort,
     person_years,
     public_people,
 )
@@ -421,9 +421,7 @@ def person_filters(request):
     team = selected_value(request, "team", {value for value, _ in teams})
     event = selected_value(request, "event", {value for value, _ in events})
     year = selected_value(request, "year", {value for value, _ in years})
-    sort = (
-        selected_value(request, "sort", set(PERSON_SORT_ORDER)) or DEFAULT_PERSON_SORT
-    )
+    sort = normalize_person_sort(request.GET.get("sort"))
 
     queryset = public_people()
     if team:
@@ -432,8 +430,6 @@ def person_filters(request):
         queryset = filter_by_event(queryset, int(event))
     if year:
         queryset = filter_by_year(queryset, int(year))
-    if sort == "photos":
-        queryset = queryset.annotate(photos_total=person_photos_count())
     queryset = queryset.order_by(*PERSON_SORT_ORDER[sort])
 
     panel = FilterPanel(

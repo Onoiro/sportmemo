@@ -1,9 +1,9 @@
 """Правила публичного списка людей: выборка, отбор и порядок.
 
-Сортировка идёт по публичному имени, а не по фамилии: при
-`first_name_only` порядок по `last_name` раскрыл бы скрытую фамилию
-позицией в списке, даже если сама фамилия не выводится. Правило живёт
-здесь, а не в шаблоне и не в представлении.
+При `first_name_only` порядок идёт по первой букве фамилии и имени:
+полная фамилия скрыта, но её первая буква и так стоит в публичном
+имени, а сортировка по `last_name` раскрыла бы скрытую фамилию позицией
+в списке. Правило живёт здесь, а не в шаблоне и не в представлении.
 """
 
 from django.db.models import (
@@ -19,7 +19,7 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Concat
+from django.db.models.functions import Concat, Substr
 from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.models import NameVisibility
@@ -30,23 +30,62 @@ from apps.core.shortcuts import PHOTO_ORDERING, visible_people
 PERSON_PAGE_SIZE = 24
 
 PERSON_SORT_CHOICES = [
-    ("name", _("По имени")),
-    ("photos", _("По числу фотографий")),
+    ("surname_asc", _("Фамилия: А → Я")),
+    ("surname_desc", _("Фамилия: Я → А")),
+    ("birth_asc", _("Сначала старшие")),
+    ("birth_desc", _("Сначала младшие")),
+    ("photos_desc", _("Больше фото")),
+    ("photos_asc", _("Меньше фото")),
+    ("recent", _("Недавно добавленные")),
 ]
-DEFAULT_PERSON_SORT = "name"
+DEFAULT_PERSON_SORT = "surname_asc"
+# Старые значения из ссылок и закладок: ведут к новому варианту.
+PERSON_SORT_ALIASES = {
+    "name": "surname_asc",
+    "photos": "photos_desc",
+}
 PERSON_SORT_ORDER = {
-    "name": ("_hidden", "_sort_name", "pk"),
-    "photos": ("_hidden", "-photos_total", "_sort_name", "pk"),
+    "surname_asc": ("_hidden", "_sort_name", "pk"),
+    "surname_desc": ("_hidden", "-_sort_name", "pk"),
+    "birth_asc": (
+        "_hidden",
+        F("birth_year").asc(nulls_last=True),
+        "_sort_name",
+        "pk",
+    ),
+    "birth_desc": (
+        "_hidden",
+        F("birth_year").desc(nulls_last=True),
+        "_sort_name",
+        "pk",
+    ),
+    "photos_desc": ("_hidden", "-photos_total", "_sort_name", "pk"),
+    "photos_asc": ("_hidden", "photos_total", "_sort_name", "pk"),
+    "recent": ("_hidden", "-created_at", "-pk"),
 }
 
 
+def normalize_person_sort(value):
+    """Вариант сортировки из адреса: алиасы и мусор.
+
+    Неизвестное значение считается вариантом по умолчанию: опечатка
+    в ссылке не должна давать ошибку или странный порядок.
+    """
+    value = (value or "").strip()
+    value = PERSON_SORT_ALIASES.get(value, value)
+    if value in PERSON_SORT_ORDER:
+        return value
+    return DEFAULT_PERSON_SORT
+
+
 def public_people():
-    """Опубликованные люди с аннотациями для алфавитного порядка.
+    """Опубликованные люди с аннотациями для сортировки и карточки.
 
     Скрытые имена уходят в конец списка и не сравниваются по тексту:
     у них нет публичного имени, и сортировка по внутреннему значению
-    снова выдала бы скрытые данные. Внутри группы порядок стабильный —
-    по `pk`.
+    снова выдала бы скрытые данные. `photos_total` аннотируется всегда:
+    по нему сортирует список и его показывает карточка, а вторая аннотация
+    в представлении дала бы другой ответ на той же странице.
     """
     return (
         visible_people()
@@ -63,13 +102,23 @@ def public_people():
                 ),
                 When(
                     name_visibility=NameVisibility.FIRST_NAME_ONLY,
+                    last_name="",
                     then=F("first_name"),
+                ),
+                When(
+                    name_visibility=NameVisibility.FIRST_NAME_ONLY,
+                    then=Concat(
+                        Substr("last_name", 1, 1),
+                        Value(" "),
+                        "first_name",
+                    ),
                 ),
                 default=Value(""),
                 output_field=CharField(),
             ),
+            photos_total=person_photos_count(),
         )
-        .order_by("_hidden", "_sort_name", "pk")
+        .order_by(*PERSON_SORT_ORDER[DEFAULT_PERSON_SORT])
     )
 
 

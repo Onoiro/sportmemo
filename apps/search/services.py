@@ -226,12 +226,16 @@ def _people(query):
     варианты имён входят в текст человека при сборке индекса.
     """
     from apps.catalog.models import NameVisibility, Person
+    from apps.catalog.person_list import person_photos_count
 
     return (
         Person.public.published()
         .exclude(name_visibility=NameVisibility.HIDDEN)
         .filter(search_vector=query)
-        .annotate(rank=SearchRank(F("search_vector"), query))
+        .annotate(
+            rank=SearchRank(F("search_vector"), query),
+            photos_total=person_photos_count(),
+        )
         .order_by("-rank", "last_name", "first_name")
     )
 

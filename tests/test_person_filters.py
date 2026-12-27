@@ -22,6 +22,7 @@ from apps.catalog.filters import (
 )
 from apps.catalog.models import EventTeam, NameVisibility
 from apps.catalog.person_list import (
+    PERSON_SORT_CHOICES,
     filter_by_event,
     filter_by_team,
     filter_by_year,
@@ -490,7 +491,7 @@ class TestCombinedFilters:
 
 
 class TestPersonSort:
-    def test_default_sort_is_by_name(self, client):
+    def test_default_sort_is_by_surname(self, client):
         published_person(first_name="Яна", last_name="Яковлева")
         published_person(first_name="Алла", last_name="Абрамова")
 
@@ -499,7 +500,16 @@ class TestPersonSort:
         names = [p.first_name for p in response.context["page_obj"].object_list]
         assert names == ["Алла", "Яна"]
 
-    def test_first_name_only_sorts_by_first_name(self, client):
+    def test_surname_desc_reverses_order(self, client):
+        published_person(first_name="Яна", last_name="Яковлева")
+        published_person(first_name="Алла", last_name="Абрамова")
+
+        response = client.get(reverse("catalog:person_list"), {"sort": "surname_desc"})
+
+        names = [p.first_name for p in response.context["page_obj"].object_list]
+        assert names == ["Яна", "Алла"]
+
+    def test_first_name_only_sorts_by_last_name_initial(self, client):
         published_person(
             first_name="Яна",
             last_name="Абрамова",
@@ -514,9 +524,26 @@ class TestPersonSort:
         response = client.get(reverse("catalog:person_list"))
 
         names = [p.first_name for p in response.context["page_obj"].object_list]
-        assert names == ["Аарон", "Яна"]
+        assert names == ["Яна", "Аарон"]
 
-    @pytest.mark.parametrize("sort", ["name", "photos"])
+    def test_first_name_only_with_same_initial_sorts_by_first_name(self, client):
+        published_person(
+            first_name="Борис",
+            last_name="Яковлева",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+        )
+        published_person(
+            first_name="Аарон",
+            last_name="Яблокова",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+        )
+
+        response = client.get(reverse("catalog:person_list"))
+
+        names = [p.first_name for p in response.context["page_obj"].object_list]
+        assert names == ["Аарон", "Борис"]
+
+    @pytest.mark.parametrize("sort", [value for value, _ in PERSON_SORT_CHOICES])
     def test_hidden_person_is_last(self, client, sort):
         published_person(first_name="Яя", last_name="Яковлев")
         hidden = published_person(
@@ -529,7 +556,37 @@ class TestPersonSort:
 
         assert listed_pks(response)[-1] == hidden.pk
 
-    def test_sort_by_photos_counts_only_visible_photos(self, client):
+    def test_birth_asc_puts_older_first_and_empty_last(self, client):
+        young = published_person(last_name="Абрамов", birth_year=2000)
+        old = published_person(last_name="Яковлев", birth_year=1970)
+        unknown = published_person(last_name="Борисов", birth_year=None)
+
+        response = client.get(reverse("catalog:person_list"), {"sort": "birth_asc"})
+
+        assert listed_pks(response) == [old.pk, young.pk, unknown.pk]
+
+    def test_birth_desc_puts_younger_first_and_empty_last(self, client):
+        young = published_person(last_name="Абрамов", birth_year=2000)
+        old = published_person(last_name="Яковлев", birth_year=1970)
+        unknown = published_person(last_name="Борисов", birth_year=None)
+
+        response = client.get(reverse("catalog:person_list"), {"sort": "birth_desc"})
+
+        assert listed_pks(response) == [young.pk, old.pk, unknown.pk]
+
+    def test_equal_birth_year_sorts_by_surname(self, client):
+        second = published_person(
+            first_name="Яна", last_name="Яковлева", birth_year=1990
+        )
+        first = published_person(
+            first_name="Алла", last_name="Абрамова", birth_year=1990
+        )
+
+        response = client.get(reverse("catalog:person_list"), {"sort": "birth_asc"})
+
+        assert listed_pks(response) == [first.pk, second.pk]
+
+    def test_photos_desc_counts_only_visible_photos(self, client):
         few = published_person(first_name="Алла", last_name="Абрамова")
         many = published_person(first_name="Яна", last_name="Яковлева")
         PhotoPersonFactory(photo=PhotoFactory(), person=few)
@@ -542,9 +599,20 @@ class TestPersonSort:
         PhotoPersonFactory(photo=PhotoFactory(), person=many)
         PhotoPersonFactory(photo=PhotoFactory(), person=many)
 
-        response = client.get(reverse("catalog:person_list"), {"sort": "photos"})
+        response = client.get(reverse("catalog:person_list"), {"sort": "photos_desc"})
 
         assert listed_pks(response) == [many.pk, few.pk]
+
+    def test_photos_asc_puts_fewer_first(self, client):
+        few = published_person(first_name="Алла", last_name="Абрамова")
+        many = published_person(first_name="Яна", last_name="Яковлева")
+        PhotoPersonFactory(photo=PhotoFactory(), person=few)
+        for _ in range(3):
+            PhotoPersonFactory(photo=PhotoFactory(), person=many)
+
+        response = client.get(reverse("catalog:person_list"), {"sort": "photos_asc"})
+
+        assert listed_pks(response) == [few.pk, many.pk]
 
     def test_equal_photo_count_sorts_by_name(self, client):
         second = published_person(first_name="Яна", last_name="Яковлева")
@@ -552,11 +620,42 @@ class TestPersonSort:
         for person in (first, second):
             PhotoPersonFactory(photo=PhotoFactory(), person=person)
 
-        response = client.get(reverse("catalog:person_list"), {"sort": "photos"})
+        response = client.get(reverse("catalog:person_list"), {"sort": "photos_desc"})
 
         assert listed_pks(response) == [first.pk, second.pk]
 
-    def test_unknown_sort_falls_back_to_name(self, client):
+    def test_recent_puts_newest_first(self, client):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.catalog.models import Person
+
+        old = published_person(last_name="Абрамов")
+        new = published_person(last_name="Яковлев")
+        now = timezone.now()
+        Person.objects.filter(pk=old.pk).update(created_at=now - timedelta(days=5))
+        Person.objects.filter(pk=new.pk).update(created_at=now)
+
+        response = client.get(reverse("catalog:person_list"), {"sort": "recent"})
+
+        assert listed_pks(response) == [new.pk, old.pk]
+
+    def test_old_sort_values_are_aliases(self, client):
+        first = published_person(first_name="Алла", last_name="Абрамова")
+        second = published_person(first_name="Яна", last_name="Яковлева")
+        PhotoPersonFactory(photo=PhotoFactory(), person=first)
+        PhotoPersonFactory(photo=PhotoFactory(), person=second)
+        PhotoPersonFactory(photo=PhotoFactory(), person=second)
+
+        by_name = client.get(reverse("catalog:person_list"), {"sort": "name"})
+        by_photos = client.get(reverse("catalog:person_list"), {"sort": "photos"})
+
+        assert listed_pks(by_name) == [first.pk, second.pk]
+        assert listed_pks(by_photos) == [second.pk, first.pk]
+        assert by_photos.context["filters"].sort.selected == "photos_desc"
+
+    def test_unknown_sort_falls_back_to_surname_asc(self, client):
         published_person(first_name="Яна", last_name="Яковлева")
         published_person(first_name="Алла", last_name="Абрамова")
 
@@ -568,18 +667,25 @@ class TestPersonSort:
     def test_sort_is_not_an_active_filter(self, client):
         published_person()
 
-        response = client.get(reverse("catalog:person_list"), {"sort": "photos"})
+        response = client.get(reverse("catalog:person_list"), {"sort": "photos_desc"})
 
         assert response.context["filters"].has_active is False
 
     def test_reset_url_keeps_sort(self, client):
         published_person()
 
-        response = client.get(reverse("catalog:person_list"), {"sort": "photos"})
+        response = client.get(reverse("catalog:person_list"), {"sort": "photos_desc"})
 
         assert response.context["filters"].reset_url == (
-            f"{reverse('catalog:person_list')}?sort=photos"
+            f"{reverse('catalog:person_list')}?sort=photos_desc"
         )
+
+    def test_reset_url_drops_default_sort(self, client):
+        published_person()
+
+        response = client.get(reverse("catalog:person_list"), {"sort": "name"})
+
+        assert response.context["filters"].reset_url == reverse("catalog:person_list")
 
 
 # --- невалидные параметры -----------------------------------------------
@@ -651,6 +757,16 @@ class TestCanonical:
         expected = f"http://testserver/people/?{urlencode({'team': str(team.pk)})}"
         assert canonical_href(html) == expected
 
+    def test_canonical_uses_normalized_sort_alias(self, client):
+        published_person()
+
+        html = client.get(
+            reverse("catalog:person_list"), {"sort": "photos"}
+        ).content.decode()
+
+        expected = f"http://testserver/people/?{urlencode({'sort': 'photos_desc'})}"
+        assert canonical_href(html) == expected
+
     def test_second_page_is_noindex(self, client):
         for _ in range(25):
             person = published_person()
@@ -695,14 +811,14 @@ class TestPanelAndEmpty:
 
         response = client.get(
             reverse("catalog:person_list"),
-            {"team": team.pk, "year": "1994", "sort": "photos"},
+            {"team": team.pk, "year": "1994", "sort": "photos_desc"},
         )
         panel = response.context["filters"]
         fields = {field.name: field for field in panel.fields}
 
         assert fields["team"].selected == str(team.pk)
         assert fields["year"].selected == "1994"
-        assert panel.sort.selected == "photos"
+        assert panel.sort.selected == "photos_desc"
 
     def test_empty_result_with_active_filters(self, client):
         team_a = published_team()

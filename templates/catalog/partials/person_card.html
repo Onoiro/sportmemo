@@ -27,5 +27,14 @@
                 </span>
             </p>
         {% endif %}
+        <p class="entity-card__meta">
+            <span><i class="bi bi-images" aria-hidden="true"></i>
+                {% if person.photos_total %}
+                    {% blocktranslate count counter=person.photos_total %}{{ counter }} фото{% plural %}{{ counter }} фото{% endblocktranslate %}
+                {% else %}
+                    {% trans "Пока нет снимков" %}
+                {% endif %}
+            </span>
+        </p>
     </div>
 </a>

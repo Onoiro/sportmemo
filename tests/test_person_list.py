@@ -15,7 +15,7 @@ pytestmark = pytest.mark.django_db
 
 
 class TestPublicPeopleOrder:
-    def test_first_name_only_sorts_by_first_name_not_last_name(self):
+    def test_first_name_only_sorts_by_last_name_initial(self):
         full = PersonFactory(
             first_name="Яна",
             last_name="Абрамова",
@@ -29,7 +29,7 @@ class TestPublicPeopleOrder:
             status=Status.PUBLISHED,
         )
 
-        assert list(public_people()) == [only_name, full]
+        assert list(public_people()) == [full, only_name]
 
     def test_hidden_person_is_last(self):
         full = PersonFactory(
@@ -188,6 +188,25 @@ class TestPeopleEntryPoints:
         html = client.get(reverse("core:home")).content.decode()
 
         assert f'href="{url}"' in html
+
+
+class TestPersonCardPhotoCount:
+    def test_card_shows_visible_photo_count(self, client):
+        person = published_person()
+        PhotoFactory().photo_persons.create(person=person)
+        PhotoFactory().photo_persons.create(person=person)
+        PhotoFactory(status=Status.DRAFT).photo_persons.create(person=person)
+
+        html = client.get(reverse("catalog:person_list")).content.decode()
+
+        assert "2 фото" in html
+
+    def test_card_without_photos_says_so(self, client):
+        published_person()
+
+        html = client.get(reverse("catalog:person_list")).content.decode()
+
+        assert "Пока нет снимков" in html
 
 
 class TestPersonCardImages:
