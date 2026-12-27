@@ -88,17 +88,20 @@ def _person_text(person) -> str:
 
     При `hidden` текст пустой: индексировать подпись «Имя не указано» значит
     находить всех скрытых людей по слову «Имя». При `first_name_only` в текст
-    не попадают ни фамилия, ни варианты имён — прозвище или фамилия
-    при рождении раскрыли бы скрытую фамилию.
+    не попадают ни фамилия, ни отчество, ни варианты имён: отчество и
+    прозвище часто раскрывают фамилию, а публичное имя уже несёт её первую
+    букву (`public_name`). Поиск по первой букве фамилии — не обещание
+    продукта: буква живёт в тексте как отдельный токен, и его совпадение
+    зависит от словаря PostgreSQL.
     """
     from apps.catalog.models import NameVisibility
 
     if person.name_visibility == NameVisibility.HIDDEN:
         return ""
 
-    parts = [person.public_name, person.first_name, person.middle_name, person.bio]
+    parts = [person.public_name, person.first_name, person.bio]
     if person.is_full_name_public:
-        parts.append(person.last_name)
+        parts.extend([person.middle_name, person.last_name])
         parts.extend(name.value for name in person.names.all())
     return _join(parts)
 

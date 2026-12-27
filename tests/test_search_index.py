@@ -168,6 +168,33 @@ class TestSearchText:
         assert "Иван" in text
         assert "Громов" not in text
 
+    def test_first_name_only_hides_middle_name(self, user):
+        """Отчество при `first_name_only` в текст индекса не попадает.
+
+        Оно часто раскрывает фамилию, а публичное имя несёт лишь её первую
+        букву. При `full` отчество индексируется как раньше.
+        """
+        person = Person.objects.create(
+            first_name="Иван",
+            middle_name="Петрович",
+            last_name="Громов",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+            created_by=user,
+        )
+
+        text = build_search_text(person)
+
+        assert "Петрович" not in text
+        assert "Громов" not in text
+        assert "Иван" in text
+
+    def test_full_name_indexes_middle_name(self, user):
+        person = Person.objects.create(
+            first_name="Иван", middle_name="Петрович", created_by=user
+        )
+
+        assert "Петрович" in build_search_text(person)
+
     def test_hidden_name_gives_empty_text(self, user):
         """При `hidden` текст пустой: «Имя не указано» не индексируется."""
         person = Person.objects.create(
@@ -378,6 +405,32 @@ class TestPrivacy:
 
         assert search(Person, "громыч") == []
         assert search(Person, "иван") == [person]
+
+    def test_first_name_only_is_not_found_by_middle_name(self, user):
+        person = Person.objects.create(
+            first_name="Иван",
+            middle_name="Петрович",
+            last_name="Громов",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+            created_by=user,
+        )
+
+        assert search(Person, "петрович") == []
+        assert search(Person, "иван") == [person]
+
+    def test_first_name_only_text_has_no_last_name_token(self, user):
+        """Публичное имя несёт лишь первую букву фамилии, не саму фамилию."""
+        person = Person.objects.create(
+            first_name="Иван",
+            last_name="Громов",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+            created_by=user,
+        )
+
+        text = build_search_text(person)
+
+        assert "Громов" not in text
+        assert person.public_name in text
 
     def test_hidden_person_is_not_found_at_all(self, user):
         Person.objects.create(

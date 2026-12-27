@@ -193,7 +193,7 @@
 - tests/test_seed_demo.py
 - tests/test_catalog.py
 
-### 3. [ ] **Поисковый индекс и Schema.org**
+### 3. [x] **Поисковый индекс и Schema.org**
 
 - `apps/search/indexing.py` `_person_text()`: при `first_name_only`
   исключить `middle_name`, `last_name` и варианты имён; оставить
@@ -488,7 +488,7 @@
 |---|---|---|
 | 1 | Документы-задачи | [x] |
 | 2 | Публичное имя `first_name_only` и инициалы | [x] |
-| 3 | Поисковый индекс и Schema.org | [ ] |
+| 3 | Поисковый индекс и Schema.org | [x] |
 | 4 | Сортировка и счётчик фото | [ ] |
 | 5 | Поиск по списку и SEO | [ ] |
 | 6 | Мобильный фильтр-бар | [ ] |

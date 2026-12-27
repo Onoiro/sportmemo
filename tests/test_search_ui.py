@@ -372,7 +372,7 @@ class TestSuggestions:
 
         labels = [item.label for item in result.suggestions]
 
-        assert "Иван" in labels
+        assert "Иван Г." in labels
         assert "Иван Громов" not in labels
 
     def test_hidden_person_is_not_suggested(self, client, user):
