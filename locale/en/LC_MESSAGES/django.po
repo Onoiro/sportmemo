@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 00:34+0300\n"
+"POT-Creation-Date: 2026-12-27 01:52+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -237,10 +237,10 @@ msgstr "Profile updated"
 #: apps/catalog/views.py:367 apps/catalog/views.py:411
 #: apps/catalog/views.py:448 apps/catalog/views.py:517
 #: apps/catalog/views.py:644 apps/catalog/views.py:773
-#: apps/catalog/views.py:993 apps/catalog/views.py:1092
-#: apps/catalog/views.py:1156 apps/catalog/views.py:1201
-#: apps/catalog/views.py:1232 apps/catalog/views.py:1295
-#: apps/catalog/views.py:1338 apps/catalog/views.py:1365 apps/core/views.py:136
+#: apps/catalog/views.py:993 apps/catalog/views.py:1102
+#: apps/catalog/views.py:1166 apps/catalog/views.py:1211
+#: apps/catalog/views.py:1242 apps/catalog/views.py:1305
+#: apps/catalog/views.py:1348 apps/catalog/views.py:1375 apps/core/views.py:136
 #: apps/core/views.py:164 apps/core/views.py:187 apps/core/views.py:260
 #: apps/core/views.py:306 apps/moderation/views.py:194
 #: apps/moderation/views.py:241 apps/moderation/views.py:398
@@ -1053,7 +1053,7 @@ msgstr "By name"
 
 #: apps/catalog/person_rules.py:34 apps/catalog/views.py:254
 #: apps/catalog/views.py:262 apps/catalog/views.py:368
-#: apps/catalog/views.py:1157 apps/catalog/views.py:1202
+#: apps/catalog/views.py:1167 apps/catalog/views.py:1212
 #: apps/photos/models.py:432 apps/search/services.py:108
 #: templates/catalog/team_list.html:11 templates/core/home.html:153
 #: templates/partials/footer.html:12 templates/partials/navbar.html:15
@@ -1094,8 +1094,8 @@ msgid "Команды архива SportMemo: города, годы основ�
 msgstr "Teams in the SportMemo archive: cities, founding years and photos."
 
 #: apps/catalog/views.py:281 apps/catalog/views.py:287
-#: apps/catalog/views.py:412 apps/catalog/views.py:1296
-#: apps/catalog/views.py:1339 apps/search/services.py:114
+#: apps/catalog/views.py:412 apps/catalog/views.py:1306
+#: apps/catalog/views.py:1349 apps/search/services.py:114
 #: templates/catalog/event_list.html:11 templates/partials/footer.html:13
 #: templates/partials/navbar.html:18
 msgid "События"
@@ -1167,13 +1167,13 @@ msgstr "Edit details"
 msgid "Дополнение сведений"
 msgstr "Add details"
 
-#: apps/catalog/views.py:775 apps/catalog/views.py:1204
-#: apps/catalog/views.py:1341
+#: apps/catalog/views.py:775 apps/catalog/views.py:1214
+#: apps/catalog/views.py:1351
 msgid "Редактирование"
 msgstr "Edit"
 
-#: apps/catalog/views.py:860 apps/catalog/views.py:1182
-#: apps/catalog/views.py:1319 apps/photos/views.py:496
+#: apps/catalog/views.py:860 apps/catalog/views.py:1192
+#: apps/catalog/views.py:1329 apps/photos/views.py:496
 msgid "Изменения сохранены."
 msgstr "Changes saved."
 
@@ -1218,77 +1218,78 @@ msgstr "This photo is already the main one."
 msgid "Фото стало главным."
 msgstr "The photo is now the main one."
 
-#: apps/catalog/views.py:1066
+#: apps/catalog/views.py:1074
 msgid "Рамка сброшена."
 msgstr "The crop is reset."
 
-#: apps/catalog/views.py:1069
+#: apps/catalog/views.py:1077
 msgid "Рамка сохранена."
 msgstr "The crop is saved."
 
-#: apps/catalog/views.py:1086 apps/catalog/views.py:1094
+#: apps/catalog/views.py:1096 apps/catalog/views.py:1104
 #: templates/catalog/person_avatar_crop.html:11
-#: templates/catalog/person_avatar_crop.html:48
+#: templates/catalog/person_avatar_crop.html:44
+#: templates/catalog/person_avatar_crop.html:102
 #: templates/catalog/person_claim.html:24
 #: templates/catalog/person_detail.html:19
 #: templates/photos/partials/people.html:51
 msgid "Главное фото"
 msgstr "Main photo"
 
-#: apps/catalog/views.py:1127
+#: apps/catalog/views.py:1137
 msgid "Команда создана и опубликована."
 msgstr "The team is created and published."
 
-#: apps/catalog/views.py:1131
+#: apps/catalog/views.py:1141
 msgid "Команда создана и отправлена на проверку модератору."
 msgstr "The team is created and sent to a moderator for review."
 
-#: apps/catalog/views.py:1146 apps/catalog/views.py:1151
-#: apps/catalog/views.py:1158
+#: apps/catalog/views.py:1156 apps/catalog/views.py:1161
+#: apps/catalog/views.py:1168
 msgid "Новая команда"
 msgstr "New team"
 
-#: apps/catalog/views.py:1147 apps/catalog/views.py:1286
+#: apps/catalog/views.py:1157 apps/catalog/views.py:1296
 msgid "Создать"
 msgstr "Create"
 
-#: apps/catalog/views.py:1191 apps/catalog/views.py:1196
+#: apps/catalog/views.py:1201 apps/catalog/views.py:1206
 msgid "Редактирование команды"
 msgstr "Edit team"
 
-#: apps/catalog/views.py:1192 apps/catalog/views.py:1329
+#: apps/catalog/views.py:1202 apps/catalog/views.py:1339
 #: templates/accounts/profile.html:111
-#: templates/catalog/person_avatar_crop.html:60
+#: templates/catalog/person_avatar_crop.html:114
 #: templates/catalog/person_edit.html:129 templates/photos/contribute.html:47
 #: templates/photos/partials/people.html:135
 #: templates/photos/photo_details.html:57
 msgid "Сохранить"
 msgstr "Save"
 
-#: apps/catalog/views.py:1227 apps/catalog/views.py:1233
+#: apps/catalog/views.py:1237 apps/catalog/views.py:1243
 #: templates/accounts/profile.html:68 templates/accounts/profile.html:74
 #: templates/catalog/my_teams.html:11 templates/partials/navbar.html:167
 msgid "Мои команды"
 msgstr "My teams"
 
-#: apps/catalog/views.py:1266
+#: apps/catalog/views.py:1276
 msgid "Событие создано и опубликовано."
 msgstr "The event is created and published."
 
-#: apps/catalog/views.py:1270
+#: apps/catalog/views.py:1280
 msgid "Событие создано и отправлено на проверку модератору."
 msgstr "The event is created and sent to a moderator for review."
 
-#: apps/catalog/views.py:1285 apps/catalog/views.py:1290
-#: apps/catalog/views.py:1297
+#: apps/catalog/views.py:1295 apps/catalog/views.py:1300
+#: apps/catalog/views.py:1307
 msgid "Новое событие"
 msgstr "New event"
 
-#: apps/catalog/views.py:1328 apps/catalog/views.py:1333
+#: apps/catalog/views.py:1338 apps/catalog/views.py:1343
 msgid "Редактирование события"
 msgstr "Edit event"
 
-#: apps/catalog/views.py:1360 apps/catalog/views.py:1366
+#: apps/catalog/views.py:1370 apps/catalog/views.py:1376
 #: templates/accounts/profile.html:79 templates/accounts/profile.html:85
 #: templates/catalog/my_events.html:11 templates/partials/navbar.html:170
 msgid "Мои события"
@@ -3355,7 +3356,7 @@ msgstr "Save password"
 #: templates/admin/moderation/reject_form.html:47
 #: templates/admin/moderation/report_decide.html:52
 #: templates/catalog/event_form.html:101
-#: templates/catalog/person_avatar_crop.html:63
+#: templates/catalog/person_avatar_crop.html:117
 #: templates/catalog/person_claim.html:79
 #: templates/catalog/person_edit.html:131
 #: templates/catalog/person_form.html:110 templates/catalog/team_form.html:102
@@ -3964,30 +3965,40 @@ msgid "осн. %(year)s"
 msgstr "founded %(year)s"
 
 #: templates/catalog/person_avatar_crop.html:13
-msgid "Рамка меняет только главное фото карточки, сам снимок не меняется."
-msgstr ""
-"The crop changes only the main photo of the card. The photo itself does not "
-"change."
-
-#: templates/catalog/person_avatar_crop.html:19
 msgid ""
-"Это фото ещё не закреплено за карточкой: при сохранении рамки оно станет "
-"главным."
+"Сначала выберите снимок, потом поправьте рамку. Рамка меняет только главное "
+"фото карточки, сам снимок не меняется."
 msgstr ""
-"This photo is not yet set as the card's main photo: saving the crop makes it "
-"the main photo."
+"First pick a photo, then adjust the crop. The crop changes only the main "
+"photo of the card. The photo itself does not change."
 
-#: templates/catalog/person_avatar_crop.html:25
+#: templates/catalog/person_avatar_crop.html:24
+msgid "Снимок"
+msgstr "Photo"
+
+#: templates/catalog/person_avatar_crop.html:26
+msgid "Сначала выберите снимок, потом поправьте рамку."
+msgstr "First pick a photo, then adjust the crop."
+
+#: templates/catalog/person_avatar_crop.html:73
+msgid ""
+"Это фото ещё не закреплено за карточкой: оно станет главным при сохранении "
+"рамки или при выборе снимка в списке выше."
+msgstr ""
+"This photo is not yet set as the card's main photo: it becomes the main "
+"photo when you save the crop or pick a photo in the list above."
+
+#: templates/catalog/person_avatar_crop.html:79
 msgid "Не удалось сохранить рамку. Проверьте форму и попробуйте ещё раз."
 msgstr "Could not save the crop. Check the form and try again."
 
-#: templates/catalog/person_avatar_crop.html:54
+#: templates/catalog/person_avatar_crop.html:108
 msgid "Без JavaScript рамку не изменить. Сбросить рамку можно кнопкой ниже."
 msgstr ""
 "Without JavaScript you cannot change the crop. Use the button below to reset "
 "it."
 
-#: templates/catalog/person_avatar_crop.html:74
+#: templates/catalog/person_avatar_crop.html:128
 msgid "Сбросить рамку"
 msgstr "Reset crop"
 

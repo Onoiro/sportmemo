@@ -1057,6 +1057,14 @@ def person_avatar_crop(request, slug):
     if photo is None:
         raise Http404("У человека нет фотографий")
     is_fallback = not (person.avatar_id and person.avatar.is_public)
+    photo_options = [
+        {
+            "photo": item,
+            "is_current": item.pk == photo.pk,
+            "caption": item.display_caption or f"Фото #{item.pk}",
+        }
+        for item in photos.order_by(*PHOTO_ORDERING)
+    ]
 
     if request.method == "POST":
         form = AvatarCropForm(request.POST)
@@ -1081,6 +1089,8 @@ def person_avatar_crop(request, slug):
         # Текущую рамку кропер получает готовым JSON: шаблон не собирает
         # словарь и не решает, что показать.
         "current_crop": json.dumps(person.avatar_crop) if person.avatar_crop else "",
+        "photo_options": photo_options,
+        "avatar_page_url": request.get_full_path(),
         "meta": page_meta(
             request,
             title=_("Главное фото"),

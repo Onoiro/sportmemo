@@ -253,7 +253,7 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.66.0; development branch `feature/person-avatar-crop`; tests
+- Version: 0.67.0; development branch `feature/person-avatar-choose-photo`; tests
   pass on 3.12 and 3.13 (`make test`); linter clean (`make lint`).
   Portrait crop (plan
   [`plans/person-avatar-crop.md`](.koda/plans/person-avatar-crop.md)):
@@ -271,6 +271,12 @@ constructor". Legal pages and SMTP are stage 5.
   the crop and rebuilds previews, `Person.merge_into` moves the crop with
   `avatar`, `process_photo` refreshes previews, and `manage.py people_avatars`
   rebuilds them.
+  Main photo choice (plan
+  [`plans/person-avatar-choose-photo.md`](.koda/plans/person-avatar-choose-photo.md))
+  is done: above the cropper on the crop page there is a thumbnail strip of
+  the person's visible photos (`photo_options`, `thumbnail`), the current main
+  photo is marked, and choosing another is a POST to `catalog:person_avatar_set`
+  with `next` back to the crop page; the cropper shows the new photo at once.
   The home scoreboard shows four counters (teams, photos, people, years), and
   its labels are pluralized by number via `ngettext` in `archive_stats()`;
   "в архиве" is dropped from the years label. Plan
@@ -728,6 +734,17 @@ Components and pages. The rules for visibility, privacy and their reasoning live
   visibility. The daily limit `DAILY_PEOPLE_LIMIT` (20 per rolling 24 hours) applies to
   ordinary accounts; a trusted author and a moderator have no limit. The "This is me" button
   creates the card and goes to `/people/<slug>/claim/`; it never creates a claim silently.
+- `/people/<slug>/avatar/` — the main photo of the card: first a strip of thumbnails
+  of the person's visible photos, then the crop of the chosen one (Cropper.js).
+  The view builds the strip from the same query as the card gallery
+  (`visible_photos().filter(photo_persons__person=person)` in `PHOTO_ORDERING`);
+  drafts, hidden, deleted, merged photos and photos without a mark of the person
+  are not listed. The current main photo is marked and has no button; the rest
+  are thumbnail buttons: POST to `catalog:person_avatar_set` with a hidden `next`
+  pointing back to this page. Picking a photo sets `avatar`, resets the crop, and the
+  cropper shows the new photo. Thumbnails are `thumbnail` only; the original
+  and `display` are not served in the strip. The right is the same as the page:
+  `get_avatar_person_or_404`, strangers get 404.
 - Attributes (`Team.attributes`, `Event.attributes`) are rendered as "label, value" pairs via
   `attribute_items()` (`apps/catalog/views.py`): the service key `demo` is hidden, known keys
   are translated, unknown keys are shown as is, lists are joined with commas.
@@ -1313,7 +1330,10 @@ chosen automatically. The DNS zone and its gotchas are in the README section
   only `display`; the original is never shown. Saving the crop pins the
   fallback photo as `Person.avatar`, changing the main photo and
   `Photo.merge_into` reset the crop, and `process_photo` plus the
-  `people_avatars` command rebuild previews.
+  `people_avatars` command rebuild previews. The view builds the photo
+  choice list from `visible_photos()` in `PHOTO_ORDERING`; the template
+  prints ready data (`photo_options`: `photo`, `is_current`, `caption`),
+  and thumbnails are `thumbnail` only, not `display` and not the original.
 - **The main photo fallback lives in `apps/catalog/person_hero.py`:**
   a visible `avatar` → the first visible photo with a single mark of the
   person → the first visible photo. A single photo is preferred because the

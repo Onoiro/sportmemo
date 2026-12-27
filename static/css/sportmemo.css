@@ -1794,6 +1794,114 @@ body.photo-lightbox-open {
     font-size: 0.875rem;
 }
 
+/* Полоса миниатюр выбора главного снимка: квадраты в сетке, текущий
+   помечен плашкой. Только переменные Bootstrap — оформление работает
+   в сепии, бейсболе и тёмной оси. */
+.person-avatar-choose {
+    margin-bottom: 1.25rem;
+}
+
+.person-avatar-choose__title {
+    margin: 0 0 0.25rem;
+    font-size: 1.125rem;
+}
+
+.person-avatar-choose__lead {
+    margin: 0 0 0.75rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.9375rem;
+}
+
+.person-avatar-choose__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.person-avatar-choose__item {
+    min-width: 0;
+}
+
+.person-avatar-choose__form {
+    margin: 0;
+}
+
+.person-avatar-choose__button {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    width: 100%;
+    padding: 0.375rem;
+    color: inherit;
+    background-color: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--sm-radius);
+    cursor: pointer;
+    text-align: left;
+}
+
+.person-avatar-choose__button:hover {
+    border-color: var(--bs-primary);
+}
+
+.person-avatar-choose__button:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 2px;
+}
+
+.person-avatar-choose__current {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    padding: 0.375rem;
+    background-color: var(--bs-body-bg);
+    border: 2px solid var(--bs-primary);
+    border-radius: var(--sm-radius);
+}
+
+.person-avatar-choose__thumb,
+.person-avatar-choose__placeholder {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: calc(var(--sm-radius) - 0.125rem);
+}
+
+.person-avatar-choose__thumb {
+    object-fit: cover;
+    background-color: var(--bs-tertiary-bg);
+}
+
+.person-avatar-choose__placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--bs-secondary-color);
+    background-color: var(--bs-tertiary-bg);
+    font-size: 1.5rem;
+}
+
+.person-avatar-choose__caption {
+    display: block;
+    overflow: hidden;
+    color: var(--bs-secondary-color);
+    font-size: 0.8125rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.person-avatar-choose__badge {
+    align-self: flex-start;
+    padding: 0.125rem 0.5rem;
+    color: var(--bs-body-bg);
+    background-color: var(--bs-primary);
+    border-radius: 999px;
+    font-size: 0.75rem;
+}
+
 /* --- Второй шаг загрузки: снимок рядом с полями --- */
 
 /* Снимок слева, поля справа: человек видит, к чему относится год

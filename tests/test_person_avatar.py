@@ -348,6 +348,158 @@ class TestAvatarCropView:
         assert response.status_code == 400
 
 
+class TestAvatarPhotoChoice:
+    def _avatar_url(self, person):
+        return reverse("catalog:person_avatar_crop", args=[person.slug])
+
+    def _photo_with_person(self, person, baseball, **overrides):
+        photo = PhotoFactory(sport=baseball, **overrides)
+        PhotoPersonFactory(photo=photo, person=person)
+        return photo
+
+    def test_lists_visible_photos_with_thumbnails(self, client, user, baseball):
+        person = make_person(user)
+        first = self._photo_with_person(person, baseball)
+        second = self._photo_with_person(person, baseball)
+        client.force_login(user)
+
+        response = client.get(self._avatar_url(person))
+        html = response.content.decode()
+        options = response.context["photo_options"]
+
+        assert response.status_code == 200
+        assert {o["photo"].pk for o in options} == {first.pk, second.pk}
+        for photo in (first, second):
+            assert photo.thumbnail.url in html
+            # `display` отдаётся только кроперу текущего снимка.
+            expected = 1 if photo.pk == response.context["photo"].pk else 0
+            assert html.count(photo.display.url) == expected
+
+    def test_current_photo_has_badge_and_no_set_form(self, client, user, baseball):
+        person = make_person(user)
+        current = self._photo_with_person(person, baseball)
+        other = self._photo_with_person(person, baseball)
+        person.avatar = current
+        person.save(update_fields=["avatar", "updated_at"])
+        client.force_login(user)
+
+        response = client.get(self._avatar_url(person))
+        html = response.content.decode()
+        options = {o["photo"].pk: o for o in response.context["photo_options"]}
+
+        assert options[current.pk]["is_current"] is True
+        assert options[other.pk]["is_current"] is False
+        assert "person-avatar-choose__badge" in html
+        current_url = reverse(
+            "catalog:person_avatar_set", args=[person.slug, current.pk]
+        )
+        other_url = reverse("catalog:person_avatar_set", args=[person.slug, other.pk])
+        assert current_url not in html
+        assert other_url in html
+
+    def test_hidden_draft_deleted_merged_and_unmarked_excluded(
+        self, client, user, baseball
+    ):
+        person = make_person(user)
+        visible = self._photo_with_person(person, baseball)
+        draft = self._photo_with_person(person, baseball, status=Status.DRAFT)
+        hidden = self._photo_with_person(person, baseball, status=Status.HIDDEN)
+        deleted = self._photo_with_person(person, baseball)
+        deleted.soft_delete("модератор")
+        canon = PhotoFactory(sport=baseball)
+        merged = self._photo_with_person(person, baseball)
+        merged.merge_into(canon)
+        unmarked = PhotoFactory(sport=baseball)
+        client.force_login(user)
+
+        response = client.get(self._avatar_url(person))
+        pks = {o["photo"].pk for o in response.context["photo_options"]}
+
+        assert visible.pk in pks
+        for excluded in (draft, hidden, deleted, merged, unmarked):
+            assert excluded.pk not in pks
+
+    def test_fallback_photo_is_marked_current(self, client, user, baseball):
+        person = make_person(user)
+        group = self._photo_with_person(person, baseball)
+        PhotoPersonFactory(photo=group, person=PersonFactory())
+        single = self._photo_with_person(person, baseball)
+        client.force_login(user)
+
+        response = client.get(self._avatar_url(person))
+        options = {o["photo"].pk: o for o in response.context["photo_options"]}
+
+        assert response.context["photo"].pk == single.pk
+        assert options[single.pk]["is_current"] is True
+        assert options[group.pk]["is_current"] is False
+
+    def test_choosing_photo_sets_avatar_and_redirects_back(
+        self, client, user, baseball
+    ):
+        person = make_person(user)
+        first = self._photo_with_person(person, baseball)
+        second = self._photo_with_person(person, baseball)
+        save_avatar_crop(person, first, square_crop(x=10, y=10, width=100))
+        client.force_login(user)
+        avatar_url = self._avatar_url(person)
+
+        response = client.post(
+            reverse("catalog:person_avatar_set", args=[person.slug, second.pk]),
+            {"next": avatar_url},
+        )
+
+        assert response.status_code == 302
+        assert response["Location"] == avatar_url
+        person.refresh_from_db()
+        assert person.avatar_id == second.pk
+        assert person.avatar_crop == {}
+        assert person.avatar_preview.name
+
+        page = client.get(avatar_url)
+        html = page.content.decode()
+        assert page.context["photo"].pk == second.pk
+        assert second.display.url in html
+        assert first.display.url not in html
+
+    def test_choosing_unmarked_photo_is_rejected(self, client, user, baseball):
+        person = make_person(user)
+        first = self._photo_with_person(person, baseball)
+        person.avatar = first
+        person.save(update_fields=["avatar", "updated_at"])
+        stranger_photo = PhotoFactory(sport=baseball)
+        client.force_login(user)
+        avatar_url = self._avatar_url(person)
+
+        response = client.post(
+            reverse(
+                "catalog:person_avatar_set",
+                args=[person.slug, stranger_photo.pk],
+            ),
+            {"next": avatar_url},
+            follow=True,
+        )
+
+        person.refresh_from_db()
+        assert person.avatar_id == first.pk
+        assert "Человек не отмечен" in response.content.decode()
+
+    def test_stranger_cannot_choose_photo(self, client, other_user, baseball):
+        author = UserFactory()
+        person = make_person(author)
+        first = self._photo_with_person(person, baseball)
+        second = self._photo_with_person(person, baseball)
+        client.force_login(other_user)
+
+        response = client.post(
+            reverse("catalog:person_avatar_set", args=[person.slug, second.pk])
+        )
+
+        assert response.status_code == 404
+        person.refresh_from_db()
+        assert person.avatar_id != second.pk
+        assert first.pk != second.pk
+
+
 class TestPersonHeroFallback:
     def test_fallback_prefers_single_photo_over_newer_group(self, client, user):
         person = make_person(user)

@@ -10,13 +10,66 @@
     <header class="page-header">
         <h1 class="page-header__title">{% trans "Главное фото" %}</h1>
         <p class="page-header__lead">
-            {% trans "Рамка меняет только главное фото карточки, сам снимок не меняется." %}
+            {% trans "Сначала выберите снимок, потом поправьте рамку. Рамка меняет только главное фото карточки, сам снимок не меняется." %}
         </p>
     </header>
 
+    {% comment %}
+    Список снимков готовит представление по той же выборке, что галерея
+    карточки: шаблон печатает готовое и не решает, что видимо.
+    Миниатюры — только `thumbnail`: оригинал не отдаётся никому.
+    {% endcomment %}
+    <section class="person-avatar-choose">
+        <h2 class="person-avatar-choose__title">{% trans "Снимок" %}</h2>
+        <p class="person-avatar-choose__lead">
+            {% trans "Сначала выберите снимок, потом поправьте рамку." %}
+        </p>
+        <ul class="person-avatar-choose__list">
+            {% for option in photo_options %}
+                <li class="person-avatar-choose__item{% if option.is_current %} person-avatar-choose__item--current{% endif %}">
+                    {% if option.is_current %}
+                        <div class="person-avatar-choose__current">
+                            {% if option.photo.thumbnail %}
+                                <img class="person-avatar-choose__thumb"
+                                     src="{{ option.photo.thumbnail.url }}"
+                                     alt="{{ option.photo.alt_text }}"
+                                     loading="lazy" decoding="async">
+                            {% else %}
+                                <span class="person-avatar-choose__placeholder">
+                                    <i class="bi bi-image" aria-hidden="true"></i>
+                                </span>
+                            {% endif %}
+                            <span class="person-avatar-choose__caption">{{ option.caption }}</span>
+                            <span class="person-avatar-choose__badge">{% trans "Главное фото" %}</span>
+                        </div>
+                    {% else %}
+                        <form class="person-avatar-choose__form" method="post"
+                              action="{% url 'catalog:person_avatar_set' person.slug option.photo.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ avatar_page_url }}">
+                            <button class="person-avatar-choose__button" type="submit">
+                                {% if option.photo.thumbnail %}
+                                    <img class="person-avatar-choose__thumb"
+                                         src="{{ option.photo.thumbnail.url }}"
+                                         alt="{{ option.photo.alt_text }}"
+                                         loading="lazy" decoding="async">
+                                {% else %}
+                                    <span class="person-avatar-choose__placeholder">
+                                        <i class="bi bi-image" aria-hidden="true"></i>
+                                    </span>
+                                {% endif %}
+                                <span class="person-avatar-choose__caption">{{ option.caption }}</span>
+                            </button>
+                        </form>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    </section>
+
     {% if is_fallback %}
         <p class="person-avatar-crop__notice">
-            {% trans "Это фото ещё не закреплено за карточкой: при сохранении рамки оно станет главным." %}
+            {% trans "Это фото ещё не закреплено за карточкой: оно станет главным при сохранении рамки или при выборе снимка в списке выше." %}
         </p>
     {% endif %}
 
