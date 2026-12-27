@@ -248,7 +248,7 @@ UI, «конструктор видов спорта». Юридические �
 
 ## Текущее состояние
 
-- Версия: 0.67.0; ветка `feature/person-avatar-choose-photo`; тесты проходят
+- Версия: 0.67.0; ветка `master`; тесты проходят
   на Python 3.12 и 3.13 (`make test`), линтер чист (`make lint`).
   Рамка портрета (план
   [`plans/person-avatar-crop.md`](.koda/plans/person-avatar-crop.md)):
