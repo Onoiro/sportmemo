@@ -13,12 +13,14 @@
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from urllib.parse import urlencode
 
 from django.db.models import F
 from django.http import QueryDict
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
-from apps.catalog.models import Event, EventType, Team
+from apps.catalog.models import Event, EventType, NameVisibility, Team
 from apps.catalog.person_list import (
     DEFAULT_PERSON_SORT,
     PERSON_SORT_CHOICES,
@@ -84,18 +86,35 @@ class SelectField:
 
 
 @dataclass(frozen=True)
+class SearchField:
+    """Поле поиска панели: имя, подпись, введённое значение и подсказка."""
+
+    name: str
+    label: str
+    value: str = ""
+    placeholder: str = ""
+
+
+@dataclass(frozen=True)
 class FilterPanel:
     """Готовая панель фильтров для шаблона.
 
     Шаблон только выводит поля: ни одного сравнения `request.GET` в разметке.
     `has_active` не учитывает сортировку — порядок выдачи не сужает выборку,
-    и «Сбросить фильтры» не должен его менять.
+    и «Сбросить фильтры» не должен его менять. `search` есть только у списка
+    людей, остальные панели оставляют `None`. `active_count` считает выбранные
+    фильтры без поиска и сортировки: подпись «Фильтры (N)» обещает число
+    условий отбора, а не всех параметров адреса.
     """
 
     fields: tuple
     sort: SelectField
     has_active: bool
     reset_url: str
+    search: SearchField | None = None
+    collapsible: bool = False
+    active_count: int = 0
+    search_url: str = ""
 
 
 @dataclass(frozen=True)
@@ -409,11 +428,23 @@ def person_year_choices():
 
 
 def person_filters(request):
-    """Фильтры списка людей: команда, событие, год и сортировка.
+    """Фильтры списка людей: поиск, команда, событие, год и сортировка.
 
     Справочники считаются по всей публичной выборке, а не по отфильтрованной:
     иначе выбранная команда исчезла бы из списка после выбора года.
+
+    Поиск идёт через `search_vector` и `build_search_query()` — то же
+    правило, что у общего поиска: регистр, «е/ё», порядок слов и частичные
+    слова работают одинаково. Скрытые имена исключаются отдельно: их текст
+    индекса пуст, но пустой запрос или мусор не должны показывать карточку
+    без имени. Запрос в `canonical` не входит: адресов с произвольным
+    поиском быть не должно.
     """
+    # Импорт внутри функции: `search` зависит от `catalog`, и импорт
+    # на уровне модуля дал бы цикл при загрузке приложений.
+    from apps.search.indexing import build_search_query
+    from apps.search.services import normalize_query
+
     teams = person_team_choices()
     events = person_event_choices()
     years = person_year_choices()
@@ -422,6 +453,8 @@ def person_filters(request):
     event = selected_value(request, "event", {value for value, _ in events})
     year = selected_value(request, "year", {value for value, _ in years})
     sort = normalize_person_sort(request.GET.get("sort"))
+    q = normalize_query(request.GET.get("q"))
+    search_query = build_search_query(q)
 
     queryset = public_people()
     if team:
@@ -430,7 +463,19 @@ def person_filters(request):
         queryset = filter_by_event(queryset, int(event))
     if year:
         queryset = filter_by_year(queryset, int(year))
+    if q:
+        if search_query is None:
+            queryset = queryset.none()
+        else:
+            queryset = queryset.filter(search_vector=search_query).exclude(
+                name_visibility=NameVisibility.HIDDEN
+            )
     queryset = queryset.order_by(*PERSON_SORT_ORDER[sort])
+
+    active_count = sum(bool(value) for value in (team, event, year))
+    search_url = ""
+    if q:
+        search_url = f"{reverse('search:index')}?{urlencode({'q': q})}"
 
     panel = FilterPanel(
         fields=(
@@ -439,8 +484,16 @@ def person_filters(request):
             _select("year", _("Год"), _("Все годы"), years, year),
         ),
         sort=_sort_field(PERSON_SORT_CHOICES, sort),
-        has_active=bool(team or event or year),
+        has_active=bool(team or event or year or q),
         reset_url=_reset_url(request, sort, DEFAULT_PERSON_SORT),
+        search=SearchField(
+            name="q",
+            label=_("Поиск"),
+            value=q,
+            placeholder=_("Имя или фамилия"),
+        ),
+        active_count=active_count,
+        search_url=search_url,
     )
     query = _query(
         {

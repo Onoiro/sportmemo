@@ -419,12 +419,15 @@ def event_detail(request, slug):
 
 @require_GET
 def person_list(request):
-    """Список опубликованных людей с фильтрами по команде, событию и году.
+    """Список опубликованных людей с поиском, фильтрами и сортировкой.
 
     Отбор и порядок разбирает `apps/catalog/filters.py`: там же живут
     справочники вариантов и нормализованный запрос для `canonical`.
+    При поисковом запросе страница закрыта от индексации и не выводит
+    `canonical`: адреса с произвольным запросом поисковику не нужны.
     """
     filters = person_filters(request)
+    has_query = bool(filters.panel.search.value)
     page_obj = paginate(
         request, filters.queryset.select_related("avatar"), PERSON_PAGE_SIZE
     )
@@ -442,6 +445,8 @@ def person_list(request):
             description=_(
                 "Люди в архиве SportMemo: игроки, тренеры и участники команд."
             ),
+            noindex=has_query,
+            include_canonical=not has_query,
             canonical_query=filters.query,
         ),
         "breadcrumbs": [

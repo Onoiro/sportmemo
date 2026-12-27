@@ -137,6 +137,7 @@ def page_meta(
     nofollow: bool = False,
     append_site_name: bool = True,
     canonical_query=None,
+    include_canonical: bool = True,
 ) -> dict:
     """Полный словарь метатегов страницы.
 
@@ -149,6 +150,10 @@ def page_meta(
     («SportMemo — архив спортивных фотографий»), а не в конце.
     `canonical_query` — нормализованные параметры для страниц, которые
     отбрасывают мусор из адреса (списки каталога).
+    `include_canonical=False` — страница с поисковым запросом: `canonical`
+    не выводится вовсе, иначе поисковик склеил бы все запросы в один адрес,
+    а `og:url` остаётся текущим полным адресом, чтобы карточка ссылки вела
+    на ту же выдачу.
     `image_path` — картинка из `static` на замену заглушке (главная
     с hero-кадром). Своя картинка объекта (`image`) важнее: `image_path`
     работает только когда её нет.
@@ -161,7 +166,11 @@ def page_meta(
     description = _clip(description) if description else str(DEFAULT_DESCRIPTION)
     # Карточка ведёт на первую страницу списка: страницы пагинации
     # закрыты от индексации.
-    canonical = absolute(request, canonical_url(request, query=canonical_query))
+    if include_canonical:
+        canonical = absolute(request, canonical_url(request, query=canonical_query))
+    else:
+        canonical = ""
+    og_url = canonical or absolute(request, request.get_full_path())
     if is_paginated_beyond_first(request):
         noindex = True
 
@@ -184,7 +193,7 @@ def page_meta(
         "og_type": og_type,
         "og_title": title,
         "og_description": description,
-        "og_url": canonical,
+        "og_url": og_url,
         "og_image": image_data["url"],
         "og_image_alt": image_data["alt"],
         "og_image_width": image_data["width"],

@@ -833,15 +833,15 @@ class TestPanelAndEmpty:
             {"team": team_a.pk, "year": "1995"},
         ).content.decode()
 
-        assert "По выбранным условиям ничего не найдено" in html
+        assert "Ничего не найдено" in html
         assert "В архиве пока нет людей" not in html
-        assert "Сбросить фильтры" in html
+        assert "Сбросить фильтры и искать по всему списку людей" in html
 
     def test_empty_archive_message(self, client):
         html = client.get(reverse("catalog:person_list")).content.decode()
 
         assert "В архиве пока нет людей" in html
-        assert "По выбранным условиям ничего не найдено" not in html
+        assert "Ничего не найдено" not in html
 
 
 # --- число запросов -----------------------------------------------------

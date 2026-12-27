@@ -7,6 +7,12 @@
 не сравнивает с `request.GET` и не решает, какое значение валидно.
 {% endcomment %}
 <form class="filter-bar" method="get" role="search">
+    {% if filters.search %}
+        <div class="filter-bar__field">
+            <label class="filter-bar__label" for="filter-{{ filters.search.name }}">{{ filters.search.label }}</label>
+            <input class="form-control filter-bar__input" type="search" id="filter-{{ filters.search.name }}" name="{{ filters.search.name }}" value="{{ filters.search.value }}" placeholder="{{ filters.search.placeholder }}">
+        </div>
+    {% endif %}
     {% for field in filters.fields %}
         <div class="filter-bar__field">
             <label class="filter-bar__label" for="filter-{{ field.name }}">{{ field.label }}</label>

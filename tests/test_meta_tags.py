@@ -114,6 +114,26 @@ class TestCanonical:
 
         assert robots_content(html) is None
 
+    def test_include_canonical_false_drops_canonical(self):
+        """Страница с поиском: canonical нет, og:url — свой адрес."""
+        from django.test import RequestFactory
+
+        from apps.core.seo import page_meta
+
+        request = RequestFactory().get("/people/", {"q": "Иванов"})
+        meta = page_meta(
+            request,
+            title="Люди",
+            noindex=True,
+            include_canonical=False,
+        )
+
+        assert meta["canonical"] == ""
+        assert meta["noindex"] is True
+        assert meta["nofollow"] is False
+        assert meta["og_url"] == request.build_absolute_uri()
+        assert meta["og_url"]
+
 
 class TestOpenGraph:
     def test_home_has_full_card(self, client):
