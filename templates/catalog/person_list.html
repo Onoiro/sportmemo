@@ -27,7 +27,7 @@
     {% endif %}
 
     {% if page_obj.object_list %}
-        <div class="entity-grid">
+        <div class="entity-grid entity-grid--people">
             {% for person in page_obj %}
                 {% include "catalog/partials/person_card.html" %}
             {% endfor %}

@@ -7,10 +7,10 @@
 `display_name` не выводится никогда: он содержит полную фамилию,
 а публичный контекст использует только `public_name`.
 {% endcomment %}
-<a class="entity-card" href="{{ person.get_absolute_url }}">
+<a class="entity-card entity-card--person" href="{{ person.get_absolute_url }}">
     {% if person.image_url %}
         <img class="entity-card__photo" src="{{ person.image_url }}"
-             alt="" loading="lazy" width="300" height="300">
+             alt="" loading="lazy" width="128" height="128">
     {% endif %}
     <div class="entity-card__body">
         <h2 class="entity-card__title">{{ person.public_name }}</h2>

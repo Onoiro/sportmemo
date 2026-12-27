@@ -1163,6 +1163,37 @@ body.photo-lightbox-open {
     overflow: hidden;
 }
 
+/* Карточка человека: компактная плитка с портретом 128 px.
+   Крупное фото во всю ширину плитки было больше, чем на странице
+   человека, и растягивало список. */
+
+.entity-grid--people {
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: 1rem;
+}
+
+.entity-card--person .entity-card__photo {
+    width: 8rem;
+    height: 8rem;
+    aspect-ratio: auto;
+    margin: 0.75rem auto 0;
+    border-radius: var(--sm-radius);
+}
+
+.entity-card--person .entity-card__body {
+    padding: 0.625rem 0.75rem 0.875rem;
+    text-align: center;
+}
+
+.entity-card--person .entity-card__title {
+    font-size: 1rem;
+    margin: 0.25rem 0;
+}
+
+.entity-card--person .entity-card__meta {
+    justify-content: center;
+}
+
 /* --- Детальные страницы: команда и событие --- */
 
 .detail-header {
