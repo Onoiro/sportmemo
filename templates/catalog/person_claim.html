@@ -19,11 +19,8 @@
     {% endif %}
 
     <div class="person-claim__card">
-        {% if hero_image_url %}
-            <img class="person-claim__photo" src="{{ hero_image_url }}"
-                 alt="{% trans "Главное фото" %}"
-                 width="120" height="120" decoding="async">
-        {% endif %}
+        {% trans "Главное фото" as hero_alt %}
+        {% include "partials/person_avatar.html" with image_url=hero_image_url initials=person.initials tone=person.avatar_tone alt=hero_alt %}
         <div class="person-claim__body">
             <p class="person-claim__name">{{ person.public_name }}</p>
             {% if person.birth_year and person.death_year %}

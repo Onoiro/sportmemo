@@ -1,0 +1,15 @@
+{% comment %}
+Аватар человека: снимок, если он есть, иначе инициалы из публичного
+имени. Полная фамилия сюда не попадает: `initials` берёт только первую
+букву, а при скрытом имени возвращает пустую строку и остаётся иконка.
+{% endcomment %}
+{% if image_url %}
+    <img class="person-avatar" src="{{ image_url }}" alt="{{ alt }}"
+         loading="lazy" decoding="async">
+{% elif initials %}
+    <span class="person-avatar person-avatar--initials person-avatar--tone-{{ tone }}" aria-hidden="true">{{ initials }}</span>
+{% else %}
+    <span class="person-avatar person-avatar--icon person-avatar--tone-{{ tone }}" aria-hidden="true">
+        <i class="bi bi-person" aria-hidden="true"></i>
+    </span>
+{% endif %}

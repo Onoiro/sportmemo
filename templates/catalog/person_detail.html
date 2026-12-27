@@ -12,16 +12,9 @@
     содержит полную фамилию и в разметку не попадает ни при какой
     видимости имени.
     {% endcomment %}
+    {% trans "Главное фото" as hero_alt %}
     <header class="person-header person-sheet">
-        {% if hero_image_url %}
-            <img class="person-header__photo" src="{{ hero_image_url }}"
-                 alt="{% trans "Главное фото" %}"
-                 width="200" height="200" decoding="async">
-        {% else %}
-            <div class="person-header__placeholder">
-                <i class="bi bi-person" aria-hidden="true"></i>
-            </div>
-        {% endif %}
+        {% include "partials/person_avatar.html" with image_url=hero_image_url initials=person.initials tone=person.avatar_tone alt=hero_alt %}
         <div class="person-header__body">
             <h1 class="person-header__title">{{ person.public_name }}</h1>
             {% if owner_label %}
@@ -152,6 +145,16 @@
             <h2 class="section-title h5">{% trans "Фотографии" %}</h2>
             {% include "photos/partials/grid.html" with photos=page_obj %}
             {% pagination page_obj %}
+        </section>
+    {% else %}
+        <section class="detail-section person-no-photos">
+            <h2 class="section-title h5">{% trans "Фотографий пока нет" %}</h2>
+            <p class="detail-section__text">
+                {% trans "Есть фото с этим человеком? Загрузите в архив." %}
+            </p>
+            <a class="btn btn-primary btn-sm" href="{% url 'photos:photo_upload' %}">
+                {% trans "Загрузить фото" %}
+            </a>
         </section>
     {% endif %}
 

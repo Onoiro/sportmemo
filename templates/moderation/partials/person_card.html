@@ -20,18 +20,11 @@
 {% endcomment %}
 <li class="person-card">
     <div class="person-card__media">
-        {% if card.image_url %}
-            <img class="person-card__image" src="{{ card.image_url }}"
-                 alt="" loading="lazy" decoding="async">
-        {% else %}
-            {% comment %}
-            Человека завели без снимка или файл в хранилище битый: заглушка
-            честнее битой картинки, а очередь не должна падать из-за файла.
-            {% endcomment %}
-            <span class="person-card__placeholder">
-                <i class="bi bi-person" aria-hidden="true"></i>
-            </span>
-        {% endif %}
+        {% comment %}
+        Человека завели без снимка или файл в хранилище битый: инициалы
+        честнее битой картинки, а очередь не должна падать из-за файла.
+        {% endcomment %}
+        {% include "partials/person_avatar.html" with image_url=card.image_url initials=card.initials tone=card.tone alt="" %}
     </div>
     <div class="person-card__body">
         <p class="person-card__name">{{ card.name }}</p>

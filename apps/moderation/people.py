@@ -213,6 +213,8 @@ class PersonCard:
 
     pk: int
     name: str
+    initials: str
+    tone: int
     last_name: str
     visibility_label: str
     visibility_choices: tuple[VisibilityChoice, ...]
@@ -249,6 +251,8 @@ def build_card(person, photo=None) -> PersonCard:
     return PersonCard(
         pk=person.pk,
         name=person.public_name,
+        initials=person.initials,
+        tone=person.avatar_tone,
         last_name=person.last_name,
         visibility_label=str(person.get_name_visibility_display()),
         visibility_choices=visibility_choices(person),

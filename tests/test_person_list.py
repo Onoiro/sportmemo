@@ -209,6 +209,41 @@ class TestPersonCardPhotoCount:
         assert "Пока нет снимков" in html
 
 
+class TestPersonCardAvatar:
+    def test_full_name_shows_initials(self, client):
+        published_person(first_name="Алексей", last_name="Громов")
+
+        html = client.get(reverse("catalog:person_list")).content.decode()
+
+        assert "person-avatar--initials" in html
+        assert ">АГ<" in html
+        assert "person-avatar--tone-" in html
+
+    def test_first_name_only_shows_last_name_initial_only(self, client):
+        published_person(
+            first_name="Алексей",
+            last_name="Скрытая",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+        )
+
+        html = client.get(reverse("catalog:person_list")).content.decode()
+
+        assert ">АС<" in html
+        assert "Скрытая" not in html
+
+    def test_hidden_person_uses_icon(self, client):
+        published_person(
+            first_name="Секрет",
+            last_name="Секретов",
+            name_visibility=NameVisibility.HIDDEN,
+        )
+
+        html = client.get(reverse("catalog:person_list")).content.decode()
+
+        assert "person-avatar--icon" in html
+        assert "person-avatar--initials" not in html
+
+
 class TestPersonCardImages:
     def test_card_shows_avatar_preview(self, client):
         person = PersonFactory(status=Status.PUBLISHED)

@@ -191,6 +191,47 @@ class TestPersonNamePrivacy:
         assert "Прохоров" not in html
 
 
+class TestPersonAvatar:
+    """Инициалы вместо пустого места и приватность фамилии в них."""
+
+    def test_full_name_shows_two_initials(self, client, user):
+        person = make_person(user, "Алексей", "Громов")
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "person-avatar--initials" in html
+        assert ">АГ<" in html
+        assert "person-avatar--tone-" in html
+
+    def test_first_name_only_shows_initial_of_last_name_only(self, client, user):
+        person = make_person(
+            user,
+            "Кирилл",
+            "Прохоров",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+        )
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert ">КП<" in html
+        assert "Прохоров" not in html
+
+    def test_hidden_name_uses_icon(self, client, user):
+        person = make_person(
+            user,
+            "Станислав",
+            "Юдин",
+            name_visibility=NameVisibility.HIDDEN,
+        )
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "person-avatar--icon" in html
+        assert "person-avatar--initials" not in html
+        assert "Станислав" not in html
+        assert "Юдин" not in html
+
+
 class TestPersonNameVariants:
     def test_variants_are_shown_for_full_name(self, client, user):
         person = make_person(user, "Игорь", "Веселов")
@@ -272,14 +313,34 @@ class TestPersonHeroPhoto:
 
         assert response.context["hero_photo"] == photo
 
-    def test_no_photos_gives_placeholder(self, client, user):
+    def test_visible_avatar_is_shown_as_image(self, client, user):
+        person = make_person(user)
+        person.avatar = PhotoFactory()
+        person.save()
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert '<img class="person-avatar"' in html
+
+    def test_no_photos_gives_initials_avatar(self, client, user):
         person = make_person(user)
 
         response = client.get(person.get_absolute_url())
         html = response.content.decode()
 
         assert response.context["hero_photo"] is None
-        assert "person-header__placeholder" in html
+        assert "person-avatar--initials" in html
+        assert ">ИС<" in html
+        assert "person-header__placeholder" not in html
+
+    def test_no_photos_asks_to_upload(self, client, user):
+        person = make_person(user)
+
+        html = client.get(person.get_absolute_url()).content.decode()
+
+        assert "Фотографий пока нет" in html
+        assert "Есть фото с этим человеком? Загрузите в архив." in html
+        assert reverse("photos:photo_upload") in html
 
 
 class TestPersonPhotos:
@@ -996,6 +1057,25 @@ class TestPersonClaimOnPage:
         assert person.public_name in html
         assert 'name="message"' in html
         assert "Отправить заявку" in html
+
+    def test_confirmation_page_shows_initials_without_last_name(
+        self, client, user, other_user
+    ):
+        person = make_person(
+            user,
+            "Кирилл",
+            "Прохоров",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+        )
+        client.force_login(other_user)
+
+        html = client.get(
+            reverse("catalog:person_claim", args=[person.slug])
+        ).content.decode()
+
+        assert "person-avatar--initials" in html
+        assert ">КП<" in html
+        assert "Прохоров" not in html
 
     def test_post_creates_claim_with_message_and_redirects_back(
         self, client, person, other_user

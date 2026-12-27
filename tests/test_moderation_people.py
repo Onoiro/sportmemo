@@ -223,6 +223,18 @@ class TestCard:
         assert card.last_name == "Петров"
         assert "Петров" not in card.name
 
+    def test_card_has_initials_and_tone(self, moderator):
+        PersonFactory(
+            first_name="Алексей",
+            last_name="Петров",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+        )
+
+        card = page_cards(moderator)[0]
+
+        assert card.initials == "АП"
+        assert 1 <= card.tone <= 6
+
     def test_card_offers_two_visibility_choices(self, moderator):
         """Выбор — «только имя» и «полное имя», текущее отмечено."""
         PersonFactory(name_visibility=NameVisibility.FIRST_NAME_ONLY)
@@ -766,6 +778,20 @@ class TestPeopleTemplate:
         assert photo.get_absolute_url() in html
         # Фамилия видна отдельной строкой: модератор решает, открывать ли её.
         assert "Фамилия: Петров" in html
+
+    def test_card_shows_initials_without_photo(self, client, moderator):
+        person = PersonFactory(
+            first_name="Алексей",
+            last_name="Петров",
+            name_visibility=NameVisibility.FIRST_NAME_ONLY,
+        )
+        client.force_login(moderator)
+
+        html = client.get(PEOPLE_URL).content.decode()
+
+        assert "person-avatar--initials" in html
+        assert ">АП<" in html
+        assert f"person-avatar--tone-{person.avatar_tone}" in html
 
     def test_card_offers_visibility_select(self, client, moderator):
         person = PersonFactory(
