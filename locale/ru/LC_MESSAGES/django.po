@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SportMemo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 23:48+0300\n"
+"POT-Creation-Date: 2026-12-28 00:27+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2975,21 +2975,25 @@ msgstr "люди на фото"
 msgid "Эта команда не указана на снимке."
 msgstr "Эта команда не указана на снимке."
 
-#: apps/photos/share.py:34 tests/test_photo_actions.py:413
-msgid "Узнаёте кого-то на фото? Помогите опознать в архиве SportMemo."
-msgstr "Узнаёте кого-то на фото? Помогите опознать в архиве SportMemo."
+#: apps/photos/share.py:35 tests/test_photo_actions.py:413
+msgid "Фото из архива SportMemo"
+msgstr "Фото из архива SportMemo"
 
-#: apps/photos/share.py:55
+#: apps/photos/share.py:56
 msgid "Поделиться в Telegram"
 msgstr "Поделиться в Telegram"
 
-#: apps/photos/share.py:62
+#: apps/photos/share.py:63
 msgid "Поделиться в WhatsApp"
 msgstr "Поделиться в WhatsApp"
 
-#: apps/photos/share.py:70
+#: apps/photos/share.py:71
 msgid "Поделиться во ВКонтакте"
 msgstr "Поделиться во ВКонтакте"
+
+#: apps/photos/share.py:79
+msgid "Поделиться в MAX"
+msgstr "Поделиться в MAX"
 
 #: apps/photos/similar.py:78
 msgid "вероятный дубликат"
@@ -5606,6 +5610,9 @@ msgstr "Показаны первые %(shown)s из %(total)s"
 #: templates/search/partials/suggestions.html:12
 msgid "Возможно, вы искали"
 msgstr "Возможно, вы искали"
+
+#~ msgid "Узнаёте кого-то на фото? Помогите опознать в архиве SportMemo."
+#~ msgstr "Узнаёте кого-то на фото? Помогите опознать в архиве SportMemo."
 
 #~ msgid "По имени"
 #~ msgstr "По имени"

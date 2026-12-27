@@ -16,6 +16,7 @@ from django.utils.translation import gettext as _
 TELEGRAM_URL = "https://t.me/share/url?url={url}&text={text}"
 WHATSAPP_URL = "https://wa.me/?text={text}"
 VK_URL = "https://vk.com/share.php?url={url}&title={text}"
+MAX_URL = "https://max.ru/:share?text={text}"
 
 
 @dataclass(frozen=True)
@@ -30,12 +31,12 @@ class ShareLink:
 
 
 def share_text() -> str:
-    """Текст приглашения: почему стоит открыть снимок и что сделать."""
-    return str(_("Узнаёте кого-то на фото? Помогите опознать в архиве SportMemo."))
+    """Нейтральный текст ссылки: фото делят и не только ради опознания."""
+    return str(_("Фото из архива SportMemo"))
 
 
 def share_links(request, photo) -> tuple[ShareLink, ...]:
-    """Три ссылки «Поделиться» или пустой кортеж у непубличного фото.
+    """Четыре ссылки «Поделиться» или пустой кортеж у непубличного фото.
 
     Параметры кодируются `quote(..., safe="")`: кириллица в заголовке
     и в адресе иначе разорвала бы ссылку на первом пробеле.
@@ -71,5 +72,14 @@ def share_links(request, photo) -> tuple[ShareLink, ...]:
             # Фирменной иконки ВКонтакте в Bootstrap Icons нет.
             icon="bi-chat-square-text",
             url=VK_URL.format(url=url, text=encoded_text),
+        ),
+        ShareLink(
+            key="max",
+            label="MAX",
+            title=str(_("Поделиться в MAX")),
+            # Фирменной иконки MAX в Bootstrap Icons нет.
+            icon="bi-chat-dots",
+            # MAX принимает адрес и текст одним параметром.
+            url=MAX_URL.format(text=quote(f"{text} {absolute}", safe="")),
         ),
     )

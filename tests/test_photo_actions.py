@@ -352,9 +352,9 @@ class TestPhotoDetailActions:
 
 
 class TestShareBlock:
-    """Блок «Поделиться»: только публичное фото, три сети."""
+    """Блок «Поделиться»: только публичное фото, четыре сети."""
 
-    def test_public_photo_has_three_share_links(self, client, baseball):
+    def test_public_photo_has_four_share_links(self, client, baseball):
         photo = PhotoFactory(
             uploaded_by=UserFactory(),
             sport=baseball,
@@ -367,6 +367,7 @@ class TestShareBlock:
         assert "t.me/share/url" in page
         assert "wa.me/?text=" in page
         assert "vk.com/share.php" in page
+        assert "max.ru/:share?text=" in page
 
     def test_share_urls_carry_absolute_url_and_text(self, client, baseball):
         photo = PhotoFactory(
@@ -409,9 +410,7 @@ class TestShareBlock:
     def test_share_text_is_translated(self, baseball):
         # Текст приглашения идёт через gettext: строка в адресе — результат
         # перевода, а не литерал из кода.
-        assert share_text() == gettext(
-            "Узнаёте кого-то на фото? Помогите опознать в архиве SportMemo."
-        )
+        assert share_text() == gettext("Фото из архива SportMemo")
 
     def test_share_links_are_empty_for_draft(self, baseball):
         request = RequestFactory().get("/")
@@ -709,7 +708,7 @@ class TestPhotoPageQueryBudget:
         with django_assert_num_queries(0):
             links = share_links(request, photo)
 
-        assert len(links) == 3
+        assert len(links) == 4
 
     def test_caption_base_does_not_query_for_author(
         self, baseball, django_assert_num_queries
