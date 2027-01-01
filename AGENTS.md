@@ -195,7 +195,9 @@ convenience:** PWA cannot be tested without HTTPS, backups cannot wait until aft
 first real data, and the staging server is needed before production so that the deploy is
 rehearsed on a machine that does not matter. Order: 5.0 docs → 5.1 mail and domain →
 5.2 storage → 5.3 staging → 5.4 backups → 5.5 legal pages → 5.6 account deletion →
-5.7 production, then improvements 5.8–5.12. A sub-stage plan is created as a separate file
+5.7 production, then improvements 5.8–5.12. State on 2027-01-02: 5.0–5.6 are closed,
+5.7 is ready in code (branch `feature/prod-deploy`), the owner's actions and the first
+deploy are still ahead. A sub-stage plan is created as a separate file
 when work on it starts (`plans/mobile-legal-deploy-5.N-<name>.md`). Gates: after 5.3 —
 check if the staging server and the current VPS are good enough; after 5.4 — check that a
 restore works; before 5.5 — the data-protection notice is filed and sign-up is closed on
@@ -253,7 +255,7 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.68.0; branch `master`; tests
+- Version: 0.68.2; 3382 tests; branch `master`; tests
   pass on 3.12 and 3.13 (`make test`); linter clean (`make lint`).
   Portrait crop (plan
   [`plans/person-avatar-crop.md`](.koda/plans/person-avatar-crop.md)):
@@ -505,8 +507,20 @@ constructor". Legal pages and SMTP are stage 5.
   confirmation, `anonymize_user()` as the only place that erases data, a letter to
   the old address queued as a background task, `User.__str__` for an anonymised
   account returns "Удалённый пользователь" (P5-19), and the admin forbids physical
-  deletion in favour of the "Анонимизировать аккаунт" action. Next is 5.7
-  (production).
+  deletion in favour of the "Анонимизировать аккаунт" action.
+- Sub-stage 5.7 (production) is ready in code; branch `feature/prod-deploy`, plan
+  [`plans/mobile-legal-deploy-5.7-prod.md`](.koda/plans/mobile-legal-deploy-5.7-prod.md).
+  It adds:
+  `docker-compose.prod.yml` with `gunicorn -w 2 --max-requests 500`, memory limits
+  and its own PostgreSQL without published ports, `CELERY_WORKER_CONCURRENCY` read
+  from env, the production nginx reference with HSTS `max-age=86400` and `www` → 301,
+  `scripts/deploy-prod.sh` with `check --deploy` and a `staticfiles.json` check,
+  `Makefile` targets (`deploy`, `prod-*`), `collectstatic` in `Dockerfile` (P5-14),
+  `tests/test_prod_config.py`, the "Прод" section in README and the checklist
+  [`scripts/deploy.md`](scripts/deploy.md). Next are the owner's actions: DNS, Yandex
+  Object Storage buckets, `.env`, swap, certificate, first deploy, backups and timers.
+  The "after 5.7" gate is not passed yet; the site stays closed (stage A) until the
+  lawyer approves the texts and the data-protection notice is filed.
 - Stage 6 (0.40.0, 2026-12-03) is approved and starts before production: the
   master plan is [`plans/community-contribution.md`](.koda/plans/community-contribution.md),
   sub-stages 6.0–6.8. The core is 6.1 "Add details" (any signed-in user fills
@@ -2235,9 +2249,10 @@ differs on purpose.
   cannot clash with future allauth versions.
 - **`collectstatic` is mandatory at `DEBUG=False`.** Without a manifest,
   `CompressedManifestStaticFilesStorage` raises `ValueError: Missing staticfiles manifest entry`
-  on any `{% static %}`, which means a 500 on every page, not an ugly look. Today the command is
-  a step of `scripts/deploy-stage.sh`; moving it into the image and the deploy checklist is
-  task `P5-14` of stage 5.7.
+  on any `{% static %}`, which means a 500 on every page, not an ugly look. The command
+  runs in `Dockerfile`, as a step of `scripts/deploy-stage.sh` and as a step of
+  `scripts/deploy-prod.sh`; the production deploy checks
+  `staticfiles/staticfiles.json` before starting `web` (P5-14 closed in 5.7).
 - **`gzip_static` in nginx is mandatory.** `whitenoise` writes a `.gz` file next to every CSS and
   JS at `collectstatic` time, but without the directive nginx sends the uncompressed file
   (232 KB instead of 31 KB). `gzip_types` is commented out in the system `nginx.conf`, so the
