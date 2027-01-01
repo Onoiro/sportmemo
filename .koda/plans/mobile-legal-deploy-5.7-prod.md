@@ -1087,7 +1087,7 @@ prod-ps / prod-logs / prod-shell / prod-restart (up -d web worker)
 
 Файлы: `scripts/deploy-prod.sh`, `Makefile`, `.env.example`
 
-### 7. [ ] Тесты конфигурации прода
+### 7. [x] Тесты конфигурации прода
 
 Новый `tests/test_prod_config.py` — текстовые «сторожа», как
 `tests/test_backup_script.py`:
