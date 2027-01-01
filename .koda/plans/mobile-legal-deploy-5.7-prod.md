@@ -1047,7 +1047,7 @@ df -h /          # свободно > 5Gi
 
 Файлы: `docker/nginx/sportmemo.conf`, `docker/nginx/sportmemo-bootstrap.conf`
 
-### 6. [ ] `scripts/deploy-prod.sh`, `Makefile`, `.env.example`
+### 6. [x] `scripts/deploy-prod.sh`, `Makefile`, `.env.example`
 
 `scripts/deploy-prod.sh` (по образцу `deploy-stage.sh`):
 

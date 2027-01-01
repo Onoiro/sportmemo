@@ -4,7 +4,8 @@ DC := docker compose
 .PHONY: help install lint format format-check test test-fresh test-cov migrate migrations shell superuser \
         run collectstatic messages compile i18n seed-demo seed-demo-flush search-reindex \
         photos-backfill photos-previews up down down-clean restart build rebuild logs ps \
-        stage-deploy stage-ps stage-logs stage-shell stage-restart backup restore-check \
+        stage-deploy stage-ps stage-logs stage-shell stage-restart \
+        deploy prod-ps prod-logs prod-shell prod-restart backup restore-check \
         plan-list plan-dry plan-step plan-from plan-all
 
 help: ## Показать доступные команды
@@ -195,6 +196,35 @@ stage-shell: ## Открыть Django shell на стейдже (на серве
 
 stage-restart: ## Перезапустить контейнеры стейджа (на сервере)
 	$(STAGE_DC) restart web worker
+
+# ======================================================================
+# Прод
+# ======================================================================
+
+# `--ff-only` намеренно: если на сервере правка, сделанная руками,
+# деплой должен остановиться, а не сливать ветки вслепую. Ветка задана
+# явно: `git pull` в рабочей ветке задеплоил бы старый код.
+deploy: ## Задеплоить прод (git pull + сборка + миграции + проверки)
+	ssh taskman-prod 'cd ~/sportmemo && git fetch origin && git switch master && git pull --ff-only && ./scripts/deploy-prod.sh'
+
+# Прод — отдельный compose-файл и отдельное имя проекта (`sportmemo`).
+# Без `-f` compose читает `docker-compose.yml` и ищет minio с media,
+# которых на проде нет.
+PROD_DC := docker compose -f docker-compose.prod.yml
+
+prod-ps: ## Показать статус контейнеров прода (на сервере)
+	$(PROD_DC) ps
+
+prod-logs: ## Показать логи контейнеров прода (на сервере)
+	$(PROD_DC) logs -f
+
+prod-shell: ## Открыть Django shell на проде (на сервере)
+	$(PROD_DC) exec web python manage.py shell
+
+# `up -d`, а не `restart`: restart не перечитывает `.env`, и смена
+# LEGAL_DRAFT / SIGNUP_OPEN / NOINDEX_ALL не подхватилась бы.
+prod-restart: ## Пересоздать контейнеры прода с новым .env (на сервере)
+	$(PROD_DC) up -d web worker
 
 # ======================================================================
 # Бэкапы
