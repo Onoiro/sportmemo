@@ -949,7 +949,7 @@ df -h /          # свободно > 5Gi
 
 Файлы: `.koda/plans/mobile-legal-deploy-5.7-prod.md`
 
-### 2. [ ] `Dockerfile`: `collectstatic` в образе и безопасный CMD (P5-14)
+### 2. [x] `Dockerfile`: `collectstatic` в образе и безопасный CMD (P5-14)
 
 1. После `COPY . .` добавить `RUN python manage.py collectstatic --noinput`.
 2. Сменить `CMD` на `gunicorn -w 2 --max-requests 500 --timeout 60 -b

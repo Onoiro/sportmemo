@@ -36,6 +36,11 @@ RUN uv sync --frozen --no-install-project --no-dev
 
 COPY . .
 
+# Манифест статики нужен образу: при DEBUG=False хранилище с манифестом
+# отдаёт 500 на любом {% static %}, если `staticfiles.json` нет.
+# Команда не ходит ни в БД, ни в S3 — ей хватает дефолтов настроек.
+RUN python manage.py collectstatic --noinput
+
 RUN adduser --disabled-password --gecos "" --uid 1000 appuser \
     && mkdir -p /app/staticfiles /app/media \
     && chown -R appuser:appuser /app
@@ -44,4 +49,7 @@ USER appuser
 
 EXPOSE 8000
 
-CMD ["gunicorn", "-w", "4", "-b", "0.0.0.0:8000", "--access-logfile", "-", "--error-logfile", "-", "config.wsgi:application"]
+# Два воркера — безопасный дефолт для 2 vCPU, даже если compose
+# не переопределит команду. Локальная разработка берёт runserver
+# из docker-compose.yml.
+CMD ["gunicorn", "-w", "2", "--max-requests", "500", "--timeout", "60", "-b", "0.0.0.0:8000", "--access-logfile", "-", "--error-logfile", "-", "config.wsgi:application"]
