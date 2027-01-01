@@ -1017,7 +1017,7 @@ df -h /          # свободно > 5Gi
 
 Файлы: `docker-compose.prod.yml`
 
-### 5. [ ] nginx-эталон прода и bootstrap
+### 5. [x] nginx-эталон прода и bootstrap
 
 `docker/nginx/sportmemo.conf`:
 
