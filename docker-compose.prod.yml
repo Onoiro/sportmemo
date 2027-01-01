@@ -1,0 +1,155 @@
+# Прод: `sportmemo.ru` на общем сервере `taskman-prod` рядом с соседями.
+#
+# Файл самодостаточный, без `-f docker-compose.yml`: наследование не
+# умеет убрать лишние сервисы, а на проде медиа живёт в Yandex Object
+# Storage (`USE_S3=True`), локальное хранилище здесь не нужно. Цена — дублирование
+# блоков, поэтому при изменении сервисов правьте и `docker-compose.yml`,
+# и `docker-compose.stage.yml`, и этот файл.
+#
+# Запуск: `docker compose -f docker-compose.prod.yml up -d` (или
+# `make deploy`, который на сервере вызывает `scripts/deploy-prod.sh`).
+
+# Имя проекта задаёт имена контейнеров и томов (`sportmemo-web-1`): без
+# него они столкнулись бы с `taskman_*` и `lex-*` на том же сервере.
+name: sportmemo
+
+x-logging: &prod_logging
+  driver: json-file
+  options:
+    # Диск 29 ГБ делится с соседями: без лимита логи съедят его первыми.
+    max-size: "10m"
+    max-file: "3"
+
+x-django-env: &prod_django_env
+  DEBUG: "False"
+  # Два имени намеренно: сертификат на `www` и 301 на канон, иначе
+  # Django отдавал бы 400 на `www.sportmemo.ru`.
+  ALLOWED_HOSTS: ${ALLOWED_HOSTS:-sportmemo.ru,www.sportmemo.ru}
+  CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-https://sportmemo.ru,https://www.sportmemo.ru}
+  # Медиа в Yandex Object Storage: публичный бакет для превью, приватный
+  # для оригиналов (решение 5.2). `S3_ENDPOINT` обязателен: settings.py
+  # читает его без дефолта, и пустое значение дало бы ошибку запуска.
+  USE_S3: "True"
+  S3_ENDPOINT: ${S3_ENDPOINT:-https://storage.yandexcloud.net}
+  S3_REGION: ${S3_REGION:-ru-central1}
+  S3_USE_SSL: "True"
+  # `:?` — не косметика: без ключей ошибка всплыла бы на первом обращении
+  # к хранилищу, а не при запуске контейнера.
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set in .env}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?set in .env}
+  S3_BUCKET: ${S3_BUCKET:-sportmemo}
+  S3_PRIVATE_BUCKET: ${S3_PRIVATE_BUCKET:-sportmemo-private}
+  # Имена сервисов, а не localhost: у каждого контейнера свой network.
+  DATABASE_URL: postgres://${POSTGRES_USER:-sportmemo}:${POSTGRES_PASSWORD:?set in .env}@db:5432/${POSTGRES_DB:-sportmemo}
+  REDIS_URL: redis://redis:6379/0
+  CACHE_URL: redis://redis:6379/1
+  # 2 vCPU на общем сервере: второй воркер только делил бы память
+  # с соседями и не ускорял обработку.
+  CELERY_WORKER_CONCURRENCY: "1"
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sportmemo}
+      POSTGRES_USER: ${POSTGRES_USER:-sportmemo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+    # Портов нет намеренно: наружу смотрит только nginx, а 5432 на общем
+    # сервере открыт не должен быть ни у кого.
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          pg_isready -U ${POSTGRES_USER:-sportmemo}
+          -d ${POSTGRES_DB:-sportmemo}
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # Лимит — потолок, а не резервация: распухший контейнер должен упасть
+    # сам, а не утянуть за собой OOM-киллером соседний проект.
+    mem_limit: 256m
+    restart: unless-stopped
+    logging: *prod_logging
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    # Кеш превью и брокер: наружу не нужны, ходят только по сети compose.
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 96m
+    restart: unless-stopped
+    logging: *prod_logging
+
+  web:
+    build: .
+    # Один образ на оба сервиса. Без общего `image:` compose собирает
+    # `web` и `worker` отдельно, хотя Dockerfile у них один: на диске
+    # 29 ГБ это дало бы два образа по 1.65 ГБ вместо одного.
+    image: sportmemo-prod:latest
+    # Два воркера: на 2 vCPU, занятых соседями, лишние только делят
+    # память. `--max-requests` прикрывает утечки Django-процессов.
+    command: >
+      gunicorn -w 2 --max-requests 500 --timeout 60
+      -b 0.0.0.0:8000
+      --access-logfile - --error-logfile -
+      config.wsgi:application
+    env_file: .env
+    environment: *prod_django_env
+    # Только loopback: снаружи сайт открывает nginx на 80/443, и порт
+    # контейнера не должен быть виден никому, кроме него.
+    ports:
+      - "127.0.0.1:8005:8000"
+    volumes:
+      # Код внутрь не монтируется: образ содержит код, а «что задеплоено»
+      # должно оставаться известным. Медиа в S3, поэтому `media/` не
+      # монтируется; общая с хостом только статика.
+      # Каталог должен существовать на хосте до первого запуска:
+      # отсутствующий bind-mount docker создаёт от root, и appuser (uid 1000)
+      # не смог бы писать туда `collectstatic`.
+      - ./staticfiles:/app/staticfiles
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    mem_limit: 384m
+    restart: unless-stopped
+    logging: *prod_logging
+
+  worker:
+    # Образ уже собран сервисом `web`: второй `build: .` дал бы вторую
+    # копию тех же 1.65 ГБ. `depends_on` на `web` не ставим: воркер
+    # должен подниматься и без него, а образ к этому моменту готов,
+    # потому что `deploy-prod.sh` собирает всё до запуска.
+    image: sportmemo-prod:latest
+    # `--concurrency=1` и перезапуск процесса каждые 50 задач: Pillow
+    # течёт на больших снимках, а лишние процессы только мешают соседям.
+    command: >
+      celery -A config worker -l info
+      --concurrency=1 --max-tasks-per-child=50
+    env_file: .env
+    environment: *prod_django_env
+    # Томов нет: оригинал и производные живут в S3, на хосте воркер
+    # ничего не пишет.
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    mem_limit: 512m
+    restart: unless-stopped
+    logging: *prod_logging
+
+volumes:
+  # Имена томов получают префикс проекта: данные прода не пересекаются
+  # с базами соседних проектов на этом сервере.
+  postgres_data:
+  redis_data:

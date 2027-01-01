@@ -977,7 +977,7 @@ df -h /          # свободно > 5Gi
 
 Файлы: `config/settings.py`
 
-### 4. [ ] `docker-compose.prod.yml`
+### 4. [x] `docker-compose.prod.yml`
 
 Самодостаточный файл по образцу `docker-compose.stage.yml`:
 
