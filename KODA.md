@@ -1316,6 +1316,14 @@ Postbox (`postbox.cloud.yandex.net:465`, `EMAIL_USE_SSL=True`). Postbox
 включает настоящий SMTP; на стейдже и на проде она не нужна — при
 `DEBUG=False` SMTP выбирается сам. DNS-зона и го́тчи — в README, раздел
 «Почта и домен».
+**Письма allauth не роняют запрос.** `AccountAdapter.send_mail()`
+(`apps/accounts/adapters.py`) ловит ошибку отправки и логирует её: родной
+`send_mail()` allauth вызывает `msg.send()` без обработки, а при
+`ACCOUNT_EMAIL_VERIFICATION="mandatory"` вход с неподтверждённым адресом
+шлёт письмо синхронно, и недоступный SMTP давал 500 на POST входа (P5-17,
+найдено на стейдже). Правило действует только для писем самого allauth:
+письма проекта идут через `apps/core/emails.py`, где обработка ошибок
+разная и намеренная.
 
 ### Правила для кода
 

@@ -5,11 +5,14 @@
 что страница отрисовалась нашим каркасом, а не штатным шаблоном allauth.
 """
 
+import logging
 import re
+import smtplib
 
 import pytest
 from allauth.account.models import EmailAddress
 from django.core import mail
+from django.core.mail.backends.base import BaseEmailBackend
 from django.urls import reverse
 
 from apps.accounts.models import User
@@ -36,6 +39,17 @@ def confirm_email(client, address="new@example.com"):
     """Перейти по ссылке из письма и подтвердить адрес."""
     url = re.search(r"http\S+", mail.outbox[-1].body).group(0)
     return client.post(url.replace("http://testserver", ""), follow=True)
+
+
+class BrokenEmailBackend(BaseEmailBackend):
+    """Бэкенд, который всегда падает: SMTP недоступен.
+
+    Так выглядит сервер, который не отвечает: на стейдже хостер закрыл
+    исходящие порты, и это давало 500 на входе (P5-17).
+    """
+
+    def send_messages(self, email_messages):
+        raise smtplib.SMTPException("SMTP недоступен")
 
 
 class TestLayout:
@@ -216,6 +230,49 @@ class TestLogin:
         html = client.get(LOGIN_URL).content.decode()
 
         assert html.count(reverse("account_reset_password")) == 1
+
+
+class TestBrokenMail:
+    """Недоступная почта не роняет страницы аккаунта (P5-17).
+
+    При обязательном подтверждении адреса вход с неподтверждённым адресом
+    синхронно шлёт письмо подтверждения. Родной `send_mail()` allauth не
+    обрабатывает ошибки, и такой вход падал с 500.
+    """
+
+    BROKEN = f"{__name__}.BrokenEmailBackend"
+
+    def test_unverified_login_survives_broken_smtp(self, client, user, settings):
+        settings.EMAIL_BACKEND = self.BROKEN
+
+        response = client.post(
+            LOGIN_URL, {"login": user.email, "password": "test-pass-12345"}
+        )
+
+        assert response.status_code == 302
+        assert response["Location"] == "/accounts/confirm-email/"
+
+    def test_signup_survives_broken_smtp(self, client, settings):
+        settings.EMAIL_BACKEND = self.BROKEN
+
+        response = client.post(SIGNUP_URL, SIGNUP_DATA)
+
+        assert response.status_code in (200, 302)
+
+    def test_password_reset_survives_broken_smtp(self, client, user, settings):
+        settings.EMAIL_BACKEND = self.BROKEN
+
+        response = client.post(RESET_URL, {"email": user.email})
+
+        assert response.status_code == 302
+
+    def test_broken_smtp_is_logged(self, client, user, settings, caplog):
+        settings.EMAIL_BACKEND = self.BROKEN
+
+        with caplog.at_level(logging.ERROR, logger="apps.accounts.adapters"):
+            client.post(LOGIN_URL, {"login": user.email, "password": "test-pass-12345"})
+
+        assert "account/email" in caplog.text
 
 
 class TestPasswordReset:

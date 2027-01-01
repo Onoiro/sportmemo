@@ -1332,7 +1332,14 @@ the letter goes to the terminal. The line
 `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` in `.env` turns on
 real SMTP; staging and production do not need it — with `DEBUG=False` SMTP is
 chosen automatically. The DNS zone and its gotchas are in the README section
-"Mail and domain".
+"Mail and domain". **allauth letters cannot break a request.**
+`AccountAdapter.send_mail()` (`apps/accounts/adapters.py`) catches a send error
+and logs it: the native allauth `send_mail()` calls `msg.send()` without any
+handling, and with `ACCOUNT_EMAIL_VERIFICATION="mandatory"` a login with an
+unverified address sends a letter synchronously, so an unreachable SMTP gave a
+500 on the login POST (P5-17, found on staging). The rule covers allauth letters
+only: project letters go through `apps/core/emails.py`, where error handling
+differs on purpose.
 
 ### Code rules
 
