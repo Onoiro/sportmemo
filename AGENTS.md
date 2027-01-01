@@ -255,7 +255,7 @@ constructor". Legal pages and SMTP are stage 5.
 
 ## Current state
 
-- Version: 0.68.2; 3382 tests; branch `master`; tests
+- Version: 0.68.3; 3382 tests; branch `master`; tests
   pass on 3.12 and 3.13 (`make test`); linter clean (`make lint`).
   Portrait crop (plan
   [`plans/person-avatar-crop.md`](.koda/plans/person-avatar-crop.md)):
