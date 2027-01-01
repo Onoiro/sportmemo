@@ -914,7 +914,7 @@ df -h /          # свободно > 5Gi
 
 ## 5. Шаги (код и коммиты)
 
-### 1. [ ] Ветка и замеры прода
+### 1. [x] Ветка и замеры прода
 
 1. `git status` — дерево чистое (допускается только файл этого плана).
 2. `git switch master && git pull --ff-only`.
@@ -929,6 +929,23 @@ df -h /          # свободно > 5Gi
    ```
    Проверить: порт 8005 свободен, swap 0, места ≥ 3000 МБ, `~/sportmemo`
    ещё нет, `uv`/`rclone` на хосте отсутствуют.
+
+**Замеры 2027-01-02** (`taskman-prod`, hostname `abo-vm-cloud`, uptime
+494 дня, load 0.09):
+
+- память: 3.8 Gi всего, 1.4 Gi занято, 2.1 Gi доступно;
+- swap: 0 (нет);
+- диск: 29G всего, 13G занято, **17G свободно** (43%);
+- контейнеры (8, все `Up`): `taskman_web`, `taskman_db`,
+  `lex-lex-proxy-1`, `radio_api`, `radio_liquidsoap`, `weban_app`,
+  `weban_postgres`, `radio_icecast`;
+- порты: `127.0.0.1:5432` (postgres); **8005 и 6379 свободны**;
+- nginx 1.30.2, certbot 1.21.0;
+- `~/.local/bin`: только `poetry` и argcomplete — **`uv` и `rclone` нет**;
+- `~/sportmemo` отсутствует.
+
+Условия шага выполнены: 8005 свободен, swap 0, свободно ≥ 3000 МБ,
+каталога ещё нет, `uv`/`rclone` на хосте отсутствуют.
 
 Файлы: `.koda/plans/mobile-legal-deploy-5.7-prod.md`
 
