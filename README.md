@@ -90,6 +90,14 @@ nginx-эталон, `make stage-deploy`) готова и закрыта от и�
 остаются в архиве без указания имени автора, на прежний адрес уходит письмо.
 Подробности — раздел «Удаление аккаунта».
 
+**Подэтап 5.7 (прод) готов в коде:** `docker-compose.prod.yml` с лимитами памяти
+и своим PostgreSQL без портов, nginx-эталон прода с HSTS и редиректом `www` → 301,
+`scripts/deploy-prod.sh` и цель `make deploy`, `collectstatic` в образе и проверка
+манифеста в деплое, тесты конфигурации. Раздел «Прод», чек-лист
+[`scripts/deploy.md`](scripts/deploy.md); дальше — действия владельца (DNS, бакеты,
+`.env`, swap, сертификат) и деплой. Сайт остаётся закрытым (этап A) до утверждения
+текстов юристом и подачи уведомления в РКН.
+
 **Этап 6 (дополнение архива сообществом) начат 2026-12-03 и идёт до прода:**
 мастер-план — [`community-contribution.md`](.koda/plans/community-contribution.md).
 Принцип — асимметрия: дополнить пустое поле опубликованного фото может любой вошедший
@@ -99,7 +107,7 @@ nginx-эталон, `make stage-deploy`) готова и закрыта от и�
 `/people/`, правка карточки человека, заявка «это я», портретная рамка, поиск
 и сортировка людей. Подэтап P6-17 (поиск и сортировка списка людей) закрыт в 0.68.0.
 
-Версия: 0.68.1; тестов 3358.
+Версия: 0.68.2; тестов 3382.
 
 ## Стек
 
@@ -519,8 +527,9 @@ curl -s -o /dev/null -D - -u sportmemo:$STAGE_PASS -H 'Accept-Encoding: gzip' \
 ValueError: Missing staticfiles manifest entry for 'css/sportmemo.css'
 ```
 
-Команда не запускается ни в `Dockerfile`, ни в CI — это дефект `P5-14` в бэклоге.
-На стейдже он закрыт шагом скрипта деплоя, в боевом образе будет закрыт в 5.7.
+На стейдже манифест закрыт шагом скрипта деплоя, на проде — ещё и `RUN collectstatic`
+в `Dockerfile` плюс проверкой `staticfiles/staticfiles.json` в `deploy-prod.sh`
+(дефект `P5-14` закрыт в 5.7).
 
 ### Регистрация закрыта
 
@@ -589,6 +598,201 @@ docker compose -f docker-compose.stage.yml run --rm web \
 | `…/accounts/signup/` | «Регистрация закрыта» |
 | `/static/css/sportmemo.<hash>.css` | `200`, `text/css` |
 
+## Прод
+
+Прод живёт на том же сервере, что TaskMan, Lex и radio_andrews: на одном nginx
+шесть сайтов и один системный PostgreSQL. Любая ошибка в нашем конфиге или
+перерасход памяти может уронить соседей, поэтому всё, что касается сервера,
+идёт осторожно: `nginx -t` до `reload`, лимиты памяти на каждый контейнер,
+swap 2 ГБ, порт только на loopback.
+
+| Что | Значение |
+|---|---|
+| Адрес | `https://sportmemo.ru` (`www.sportmemo.ru` → 301 на канон) |
+| Сервер | `taskman-prod` (45.155.204.194, Cloud.ru), 2 vCPU, 3.9 ГБ RAM, общий с соседями |
+| Каталог | `~/sportmemo` на сервере |
+| Проект compose | `sportmemo` (контейнеры `sportmemo-web-1` и т. д.) |
+| Порт приложения | `127.0.0.1:8005` — только loopback, снаружи открывает nginx |
+| Файл compose | `docker-compose.prod.yml`, самодостаточный (без `-f docker-compose.yml`) |
+| Конфигурация nginx | `docker/nginx/sportmemo.conf` — эталон; на сервере копия в `/etc/nginx/conf.d/sportmemo.ru.conf` |
+| Чек-лист деплоя | [`scripts/deploy.md`](scripts/deploy.md) |
+
+Как и на стейдже, прод-файл compose не наследует dev-файл: override не умеет
+убрать `minio`, а на проде медиа живёт в S3. **При изменении сервисов правьте
+три файла** — `docker-compose.yml`, `docker-compose.stage.yml` и
+`docker-compose.prod.yml`.
+
+Отличия прода от стейджа:
+
+- `USE_S3=True`: публичный бакет для превью, приватный для оригиналов, MinIO нет;
+- нет basic auth — сайт закрыт от индексации (`NOINDEX_ALL=True`) и от
+  посторонних закрытой регистрацией, а не паролем на весь сайт;
+- `db` и `redis` портов не публикуют, свой `postgres:17-alpine` в томе compose;
+- `web` — `gunicorn -w 2 --max-requests 500`, `worker` — `--concurrency=1`
+  и `--max-tasks-per-child=50`: Pillow течёт на больших снимках, и воркер
+  перезапускается после пятидесяти задач;
+- `mem_limit` у всех четырёх сервисов (`db` 256m, `redis` 96m, `web` 384m,
+  `worker` 512m) и логи с ротацией `10m × 3`;
+- swap 2 ГБ: без него при пике Pillow OOM-киллер выбирает самый крупный
+  процесс на сервере, и им может оказаться соседний проект.
+
+### DNS-записи
+
+| Хост | Тип | Значение |
+|---|---|---|
+| корень зоны (в R01 поле пустое) | A | `45.155.204.194` |
+| `www` | A | `45.155.204.194` |
+
+`MX`, `TXT` (SPF, DMARC, DKIM) не трогаются: почта работает до деплоя и после
+него. Проверка: `dig +short A sportmemo.ru @8.8.8.8` и то же для `www`.
+
+### nginx и сертификат: порядок из трёх шагов
+
+Полный конфиг ссылается на сертификат, которого при первом деплое ещё нет, и
+`nginx -t` падает на `BIO_new_file() failed`. Невалидный конфиг на диске уронит
+все шесть сайтов при следующей перезагрузке, поэтому порядок такой же, как на
+стейдже:
+
+```bash
+# 1. Bootstrap: только HTTP и acme-challenge
+sudo cp ~/sportmemo/docker/nginx/sportmemo-bootstrap.conf \
+         /etc/nginx/conf.d/sportmemo.ru.conf
+sudo nginx -t && sudo systemctl reload nginx
+
+# 2. Сертификат на два имени через --webroot, не --nginx
+sudo certbot certonly --webroot -w /home/abo/sportmemo \
+     -d sportmemo.ru -d www.sportmemo.ru \
+     --non-interactive --agree-tos -m info@sportmemo.ru
+
+# 3. Полный конфиг с TLS
+sudo cp ~/sportmemo/docker/nginx/sportmemo.conf \
+         /etc/nginx/conf.d/sportmemo.ru.conf
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+`restart` nginx не используется: `reload` не рвёт соединения соседей. HSTS
+короткий (`max-age=86400`), без `includeSubDomains` (стейдж живёт на другом
+сервере) и без `preload`: при ошибке браузеры забудут заголовок через день.
+Заголовок в nginx, а не в Django: статику отдаёт nginx, и `SecurityMiddleware`
+до неё не доходит. Поэтому `check --deploy` на проде даёт ровно два
+предупреждения — `security.W004` (HSTS) и `security.W008` (SSL-редирект), и
+оба закрыты nginx-эталоном. Ошибка (например, `accounts.E001` — регистрация
+открыта при черновике) останавливает деплой.
+
+### Деплой
+
+С рабочей машины: `make deploy` — заходит по ssh, переключает сервер на
+`master`, делает `git fetch && git pull --ff-only` и запускает
+`scripts/deploy-prod.sh`. Скрипт проверяет ветку `master`, чистит кеш сборки
+(`docker builder prune -af` в `trap ... EXIT`) и место на диске, собирает
+образ, поднимает `db` и `redis`, выполняет `migrate`, `check --deploy`,
+`collectstatic`, проверяет `staticfiles/staticfiles.json`, ставит права
+`o+rX` на статику, поднимает `web` и `worker`, ждёт `/healthz/` с
+`Host: sportmemo.ru` и в конце печатает `df -h`, `free -h` и статус
+контейнеров.
+
+`collectstatic` выполняется дважды и намеренно: в `Dockerfile` (образ
+самодостаточен) и в деплое — в смонтированный `./staticfiles`, откуда статику
+читает nginx на хосте. Пустой манифест останавливает деплой до запуска `web`.
+
+Домен `Site` на проде не правится: data-миграция ставит `sportmemo.ru`, это и
+нужно. `media/` не создаётся и не монтируется: медиа в S3.
+
+`docker system prune -a` на общем сервере запрещён — он сносит образы и
+остановленные контейнеры соседей (на стейдже так пропал `lex-lex:latest`).
+В скрипте стоят две узкие команды: `docker builder prune -af` и
+`docker image prune -f`.
+
+### Проверка после деплоя
+
+| Что | Ожидание |
+|---|---|
+| `curl -sI https://sportmemo.ru` | `200`, `Strict-Transport-Security: max-age=86400` |
+| `curl -sI https://www.sportmemo.ru` | `301` на `https://sportmemo.ru` |
+| `curl -sI https://sportmemo.ru` (этап A) | `X-Robots-Tag: noindex, nofollow` |
+| `curl -s https://sportmemo.ru/healthz/` | `{"app": "ok", "db": "ok"}` |
+| `curl -s https://sportmemo.ru/robots.txt` (этап A) | `Disallow: /`, без `Sitemap:` |
+| `/accounts/signup/` (этап A) | «Регистрация закрыта» |
+| `/static/css/sportmemo.<hash>.css` с `Accept-Encoding: gzip` | `200`, `text/css`, `content-encoding: gzip` |
+| `check --deploy` | без ошибок; W004 и W008 — норма |
+| `Site` и `pg_trgm` | `sportmemo.ru`; строка `pg_trgm` в `pg_extension` |
+| демо-данные | таблицы команд, событий и фото пусты до первой загрузки |
+| `mail_check <адрес>` | письмо пришло, `spf=pass`, `dkim=pass`, `dmarc=pass` |
+| загрузка снимка | `processed`; `display` открывается без подписи, оригинал — только подписанной ссылкой |
+| поиск и страница фото | снимок находится, лайтбокс показывает `display` |
+
+Демо-архив `seed_demo` на прод не переносится и не запускается: на проде
+только настоящие данные владельца. Тестовый снимок после проверки скрывается
+в админке, файлы удаляются из обоих бакетов.
+
+### Бэкапы на проде
+
+Медиа на проде в S3, поэтому бэкап идёт веткой `S3 → S3`: `rclone copy` из
+`yandex:<S3_PRIVATE_BUCKET>` в `cloudru:sportmemo-backup/originals/` и из
+`yandex:<S3_BUCKET>` в `cloudru:sportmemo-backup/public/`, дамп БД — в `db/`.
+Для этого в `rclone.conf` два remote: `cloudru` (приёмник) и `yandex`
+(источник медиа). `BACKUP_COMPOSE_FILE=docker-compose.prod.yml`,
+`RCLONE_BIN=/home/abo/.local/bin/rclone`, `TELEGRAM_PROXY` — tinyproxy на
+стейдже, потому что с прода Telegram закрыт ТСПУ. `BACKUP_ALLOW_RESTORE_CHECK`
+на проде **не задаётся**: временную базу создавать и удалять можно только на
+стейдже.
+
+Первый прогон проверяется вручную: `./scripts/backup.sh --dry-run` показывает
+два `rclone copy` и путь дампа, `./scripts/backup.sh` завершается `OK`, а в
+Cloud.ru появляются `db/`, `originals/` и `public/`.
+
+### Таймеры и cron
+
+- `sportmemo-backup.timer` — ежедневно 03:30 UTC, `Persistent=true`;
+- `sportmemo-digest.timer` — ежедневно 06:00 UTC (09:00 МСК);
+- `/etc/cron.d/sportmemo-reports` — раз в сутки `reports_escalate` через
+  `docker compose -f docker-compose.prod.yml exec -T web`, лог в
+  `backups/reports-escalate.log`.
+
+Для дайджеста и эскалации на хосте нужен `uv` в `~/.local/bin` (ставится без
+sudo, затем `uv sync --frozen` в каталоге репозитория) и `rclone` там же.
+
+### Два состояния прода
+
+| | Этап A: закрытый деплой | Этап B: открытие сайта |
+|---|---|---|
+| `NOINDEX_ALL` | `True` — поисковики сайт не видят | `False` — robots и sitemap открыты |
+| `SIGNUP_OPEN` | `False` — регистрация закрыта | `True` — регистрация открыта |
+| `LEGAL_DRAFT` | `True` — баннер «черновик» | `False` — документы действующие |
+
+Пока не утверждены тексты юристом и не подано уведомление в РКН, сайт остаётся
+закрытым (этап A): согласие под документом с пометкой «черновик» не является
+информированным, а первая реальная обработка ПДн требует уведомления.
+Открытие — правка `.env` и `make prod-restart` (`up -d web worker`), а не
+`restart`: `restart` не перечитывает `.env`. Проверка после открытия:
+`robots.txt` содержит `Sitemap:`, заголовка `X-Robots-Tag: noindex` нет, на
+`/privacy/` нет слова «черновик», тестовая регистрация проходит с письмом.
+
+### Го́тчи
+
+- **`Host` в проверке `/healthz/`.** `ALLOWED_HOSTS` содержит только домен,
+  и запрос на `127.0.0.1` без `Host: sportmemo.ru` получает 400.
+- **Порт 8005 мог занять сосед.** Проверять `sudo ss -tlnp | grep ':8005'`
+  до деплоя; занят — взять следующий и поправить compose и nginx.
+- **Имена бакетов S3 глобально уникальны.** Занято `sportmemo` — взять
+  свободные и поменять `S3_BUCKET`, `S3_PRIVATE_BUCKET` в `.env` и имена
+  в `rclone.conf`; код от имён не зависит.
+- **Пароль БД без спецсимволов.** `POSTGRES_PASSWORD` генерируется
+  `openssl rand -hex 16`: `@`, `/`, `#` сломали бы `DATABASE_URL`.
+- **Каталог `staticfiles/` создаётся до первого деплоя.** Отсутствующий
+  bind-mount Docker создаст от `root`, и `appuser` не смог бы писать туда
+  `collectstatic`.
+- **Права на статику ставятся до запуска `web`.** Между `up -d` и `chmod`
+  nginx отдавал бы 403 на CSS и JS.
+- **`check --deploy` до запуска `web`.** `accounts.E001` останавливает деплой
+  до переключения сайта, а не после.
+- **Ворота по соседям** после деплоя: `curl -sI` на `taskman.tech`, `lextr.ru`
+  и `andrews.2-way.ru`, `free -h` (used < 3.0Gi), `df -h /` (свободно > 5Gi).
+  Сосед не отвечает или память в красной зоне — `down` наши контейнеры.
+- **Откат** — `docker compose -f docker-compose.prod.yml down` (порт
+  освобождён, соседи не затронуты); сломанный nginx-конфиг —
+  `sudo rm /etc/nginx/conf.d/sportmemo.ru.conf` и `nginx -t && reload`.
+
 ## Бэкапы
 
 Потеря сервера не должна означать потерю архива, а о сбое бэкапа владелец узнаёт
@@ -628,7 +832,7 @@ systemd, проверяет восстановление `scripts/restore-check.
 | `TELEGRAM_BOT_TOKEN` | `@BotFather` → `/newbot`, свой бот только для SportMemo |
 | `TELEGRAM_CHAT_ID` | `https://api.telegram.org/bot<TOKEN>/getUpdates`, у группы id отрицательный |
 | `TELEGRAM_PROXY` | только для прода: `http://89.125.130.69:8888` — tinyproxy на стейдже, с прода Telegram блокируется ТСПУ. На стейдже не задаётся: Telegram доступен напрямую, а tinyproxy пускает только прод-IP |
-| `BACKUP_COMPOSE_FILE` | `docker-compose.stage.yml` на стейдже, `docker-compose.yml` на проде |
+| `BACKUP_COMPOSE_FILE` | `docker-compose.stage.yml` на стейдже, `docker-compose.prod.yml` на проде |
 | `BACKUP_RCLONE_REMOTE` | `cloudru` — имя remote из `~/.config/rclone/rclone.conf` |
 | `BACKUP_BUCKET` | `sportmemo-backup` |
 | `BACKUP_KEEP_LOCAL` | сколько дампов держать локально, по умолчанию `7` |
@@ -756,7 +960,21 @@ region = ru-central-1
 endpoint = https://s3.cloud.ru
 force_path_style = true
 v2_auth = false
+
+[yandex]
+type = s3
+provider = Yandex
+access_key_id = <key_id сервисного аккаунта storage.editor>
+secret_access_key = <secret того же ключа>
+endpoint = https://storage.yandexcloud.net
+region = ru-central1
 ```
+
+Remote `yandex` нужен только на проде: на стейдже медиа лежит на диске.
+Ветка бэкапа `S3 → S3` в `backup.sh` проверяется ручным прогоном на проде
+(`./scripts/backup.sh --dry-run`, затем `./scripts/backup.sh`): в плане
+`media` должно быть два `rclone copy` — из `yandex` в `cloudru`, в
+`originals/` и `public/`.
 
 ### Таймер
 
@@ -843,8 +1061,13 @@ systemd-таймер, рядом с бэкапом:
 
 ```cron
 # /etc/cron.d/sportmemo-reports: раз в сутки, утром после бэкапа
-30 4 * * * abo cd /home/abo/sportmemo && docker compose exec -T web python manage.py reports_escalate >> /var/log/sportmemo-reports.log 2>&1
+30 4 * * * abo cd /home/abo/sportmemo && docker compose -f docker-compose.prod.yml exec -T web python manage.py reports_escalate >> /home/abo/sportmemo/backups/reports-escalate.log 2>&1
 ```
+
+`-f docker-compose.prod.yml` обязателен: без него compose берёт
+`docker-compose.yml` и ищет проект по имени каталога, а контейнеры прода
+принадлежат проекту `sportmemo` с другим набором сервисов. Лог лежит в
+`backups/`, потому что cron работает от `abo` и писать в `/var/log` не может.
 
 Команда идемпотентна: второй запуск в тот же день ничего не находит
 и печатает `Уточнений передано модераторам: 0`.
@@ -1389,7 +1612,8 @@ Postbox **не принимает входящие**: MX-записей в ег�
 
 ### Записи DNS
 
-Состояние зоны `sportmemo.ru`, проверено 2026-11-15:
+Состояние зоны `sportmemo.ru`, проверено 2026-11-15; A-записи `sportmemo.ru`
+и `www` добавлены на подэтапе 5.7:
 
 | Запись | Значение | Состояние |
 |---|---|---|
@@ -1397,7 +1621,8 @@ Postbox **не принимает входящие**: MX-записей в ег�
 | TXT (SPF) | `v=spf1 include:_spf.mail.ru include:spf.postbox.yandexcloud.net ~all` | есть, ровно одна |
 | TXT `_dmarc` | `v=DMARC1; p=none` | есть |
 | TXT `mailru._domainkey` | `v=DKIM1; k=rsa; p=MIGf…` | есть, DKIM VK для ответов и пересылки |
-| A `sportmemo.ru` | — | нет, появится на подэтапе деплоя (5.7) |
+| A `sportmemo.ru` | `45.155.204.194` | есть (подэтап 5.7) |
+| A `www.sportmemo.ru` | `45.155.204.194` | есть (подэтап 5.7) |
 
 Кроме SPF и DMARC, в корне зоны лежат служебные TXT (`_globalsign-domain-verification`,
 `mailru-domain`) — это подтверждение владения доменом, на почту они не влияют.

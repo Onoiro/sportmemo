@@ -1116,7 +1116,7 @@ prod-ps / prod-logs / prod-shell / prod-restart (up -d web worker)
 
 Файлы: `tests/test_prod_config.py`
 
-### 8. [ ] Документация: README «Прод» и чек-лист `scripts/deploy.md`
+### 8. [x] Документация: README «Прод» и чек-лист `scripts/deploy.md`
 
 1. `README.md` — новый раздел «Прод» после «Стейдж» (по образцу):
    таблица (адрес, сервер, каталог, проект, порт, файлы), DNS-записи,
