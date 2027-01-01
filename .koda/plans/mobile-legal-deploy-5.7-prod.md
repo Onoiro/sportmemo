@@ -964,7 +964,7 @@ df -h /          # свободно > 5Gi
 
 Файлы: `Dockerfile`
 
-### 3. [ ] Настройки: env для `CELERY_WORKER_CONCURRENCY`
+### 3. [x] Настройки: env для `CELERY_WORKER_CONCURRENCY`
 
 1. `config/settings.py`: `CELERY_WORKER_CONCURRENCY = env.int(
    "CELERY_WORKER_CONCURRENCY", default=2)` вместо константы `2`.

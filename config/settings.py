@@ -373,7 +373,9 @@ CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 30 * 60
 # Два воркера, а не по числу ядер: декодирование 48 Мпикс в RGB — это ~144 МБ
 # на фото, и на VPS с 4 ГБ памяти воркер по числу ядер падал бы по OOM.
-CELERY_WORKER_CONCURRENCY = 2
+# На проде и стейдже воркер запускается с флагом `--concurrency=1`, но env
+# не должен быть мёртвым: compose передаёт его, и настройка обязана его читать.
+CELERY_WORKER_CONCURRENCY = env.int("CELERY_WORKER_CONCURRENCY", default=2)
 
 # --- Логирование ---
 LOGGING = {
